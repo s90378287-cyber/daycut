@@ -1,0 +1,70 @@
+# CLAUDE.md — DAYCUT (데이컷)
+
+> 기획 · 화면 · 기술 방침의 원본은 `docs/DAYCUT-개발지침.md` (MVP 1.0). 이 파일은 그 지침을 코드로 옮길 때의 작업 규칙이다.
+
+## 프로젝트 개요
+- 앱 이름: **DAYCUT** (데이컷) · 슬로건 `RECORD DAILY. RELIVE MONTHLY.`
+- 매일 운동한 순간을 사진 1장 또는 1~3초 영상으로 남기고, 한 달 기록을 9:16 숏폼 영상으로 만드는 iOS 네이티브 앱 (SwiftUI)
+- 최소 지원: iOS 17 (Observation, PhotosUI, AVFoundation)
+- 번들 ID: `com.hanwool.daycut`
+- 저장: 회원가입 · 서버 없이 기기 안 `Documents/cuts/` 에 저장한다.
+  - `index.json` = 모든 컷의 메타데이터 (`JSONCutRepository`), 미디어 = `cuts/yyyy-MM/<id>.jpg|mp4`, 썸네일 = `<id>-thumb.jpg`
+  - 사진첩 원본을 지워도 기록이 깨지지 않도록 앱 폴더에 복사본을 둔다.
+  - `WorkoutCut` · `CutMedia` · `StampSelection` 의 속성 이름 · 타입, `WorkoutCategory` rawValue, `StampPreset.id` 는 저장 파일에 들어간다. 바꾸기 전에 기존 파일을 읽는 방법(`formatVersion`)을 먼저 정한다.
+  - `index.json` 을 읽지 못하면 덮어쓰지 않고 저장을 막는다 (`CutStore.storageProblem`). 이 보호를 없애지 않는다.
+- 하루에 한 컷. 같은 날 다시 남기면 확인 후 바꾸고 이전 파일은 지운다.
+- 오디오: 내장 BGM 은 넣지 않는다. 월간 영상은 `원본 현장 소리` / `무음` 두 가지만 (`RecapAudioMode`).
+- 스탬프: 한글 감성 + 영어 미니멀 모두 기본 제공 (`StampPreset`). 사진 주인공을 가리지 않는 작은 타이포 · 라인 스타일.
+
+## 개발 · 검증 환경
+- **Mac 없음.** 클라우드/Windows 에서 Claude Code 로 코드 작성 → GitHub → GitHub Actions(macOS) 로 컴파일 · 시뮬레이터 검사.
+- `.github/workflows/ios-build.yml` (`macos-26-intel`, 작업 150분): `main` push · PR · 수동 실행 때
+  1) `DAYCUT.swiftpm` 시뮬레이터 빌드 2) 자체 점검(`-runSelfTest YES`) 3) 화면 캡처 4) UI 테스트 5) `screenshots` 브랜치에 결과 게시.
+- 자체 점검(`App/DebugSelfTest.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호를 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
+- UI 테스트: `ci/project.yml`(XcodeGen, CI 전용)이 같은 앱 소스 + `ci/UITests` 로 Xcode 프로젝트를 만든다.
+  **`DAYCUT.swiftpm` 에 새 최상위 폴더를 만들면 `ci/project.yml` sources 에도 추가한다.** UI 테스트가 찾는 accessibilityIdentifier 를 지우거나 바꾸지 않는다.
+- 러너가 느려서 UI 테스트는 최소 15초 폴링(`waitFor`, `waitForLabelContaining`)을 쓰고, 실패한 테스트는 1번 다시 돌린다.
+  실패하면 screenshots 브랜치 `uitest/failures.txt` · `results.txt` · `*-zz-fail.png` 를 먼저 본다.
+- 화면을 바꾸면 push 후 `screenshots` 브랜치 이미지를 직접 확인한다 (`git fetch origin screenshots`).
+- 문서만 바꾼 push 는 커밋 메시지에 CI 건너뛰기 표시를 넣는다. 코드가 바뀐 커밋 메시지에는 그 표시를 (설명으로라도) 쓰지 않는다 — 메시지 어디에 있어도 CI 가 건너뛰어진다.
+- 캡처용 실행 인자는 `App/LaunchOptions.swift` (DEBUG 전용).
+
+## 절대 규칙
+1. **실제 근거 없이 "빌드 성공", "동작 확인" 같은 표현을 쓰지 않는다.** 컴파일 · 시뮬레이터 동작은 GitHub Actions 결과, 실기기 동작은 사용자가 확인한 결과만 근거로 인정한다.
+   검증 결과는 `docs/VERIFICATION.md` 표에 근거와 함께 기록한다.
+2. **가짜 사용자 기록을 실제 데이터처럼 화면에 넣지 않는다.** 데이터가 없으면 빈 상태 화면을 보여 준다.
+   `#Preview` 에 예시가 필요하면 이름으로 예시임을 드러내고(`PreviewSamples`), 앱 실행 경로에서는 쓰지 않는다.
+3. 아직 구현되지 않은 기능은 `Models/FeatureFlags.swift` 로 끄고, UI 에서 **비활성 + "준비 중" 배지**로 표시한다.
+4. 비밀 값(API 키 등)은 커밋하지 않는다. `.gitignore` 를 지킨다.
+5. 음악 · 폰트 · 이미지 등 저작권이 있는 외부 자산을 넣지 않는다 (BGM 금지 방침).
+
+## 구조
+```
+DAYCUT.swiftpm/   Swift Playgrounds 앱 패키지 (iPad Playgrounds · Mac Xcode 둘 다 이 폴더를 연다)
+  Package.swift   앱 이름 · 번들 ID · 아이콘 · 권한(카메라 · 마이크 · 사진 추가)
+  App/            앱 진입점, 실행 인자(LaunchOptions), 자체 점검(DebugSelfTest)
+  DesignSystem/   색 · 글꼴 · 간격 토큰(DCColor, DCFont, DCSpacing, DCRadius, DCLayout) + 공통 컴포넌트(접두사 DC)
+  Models/         CutDay/CutMonth, WorkoutCut, WorkoutCategory, StampPreset, FeatureFlags
+  Data/           CutRepository(JSON), CutStore(@Observable), MediaImporter(사진 저장 · 영상 트림), ThumbnailLoader
+  Features/       Home(캘린더), AddCut(기록 추가 · 트림), CutDetail(상세 · 삭제)
+ci/               XcodeGen 설정 + UI 테스트 (CI 전용)
+docs/             개발 지침 원본, 검증 기록
+```
+
+## 코딩 규칙
+- 화면은 기능별 작은 컴포넌트로 나눈다. 한 파일에 한 주요 View.
+- 색 · 글꼴 · 간격은 반드시 `DCColor`, `DCFont`, `DCSpacing`, `DCRadius`, `DCLayout` 토큰을 쓴다. 하드코딩 금지.
+- View 는 저장소 구현을 직접 알지 않는다. `@Environment(CutStore.self)` 만 쓴다.
+- 사용자에게 보이는 문구: 한국어 해요체. 브랜드 · 스탬프 글자(`DONE.`, `14 CUTS` 등)는 영어 대문자 미니멀.
+- 날짜: 앱 안 계산은 `Calendar.daycut`(그레고리력, 일요일 시작, 기기 시간대). 스탬프 날짜는 `2026.12.17 THU` 형식(`StampFormat`).
+- 영상은 회전 메타데이터(`preferredTransform`)와 가로/세로 비율을 반드시 반영한다 (눕거나 찌그러지지 않게).
+- Swift 언어 모드 5 (`swift-tools-version: 5.9`). 무거운 파일 · 영상 처리는 메인 스레드 밖(`MediaImporter` async)에서 한다.
+
+## 디자인 방향
+- 성별 · 종목에 치우치지 않는 중성적 미니멀 스포츠/에디토리얼.
+- 다크 고정: 거의 검정 바탕 + 오프화이트 글자 + 포인트 1색(라임 `DCColor.accent`). 시스템 서체만 사용, 숫자는 고정폭.
+
+## Swift Playgrounds 호환 규칙
+- 모든 Swift 파일은 `DAYCUT.swiftpm/` 아래에 둔다. 외부 패키지 의존성은 꼭 필요할 때만 추가한다.
+- 앱 확장(위젯 등)이 필요한 기능은 Playgrounds 에서 만들 수 없다. 추가 전에 사용자에게 Mac 필요 여부를 알린다.
+- 권한은 Package.swift capabilities 와 `ci/project.yml` Info.plist 문구를 함께 바꾼다.

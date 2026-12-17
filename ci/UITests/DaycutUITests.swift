@@ -1,0 +1,234 @@
+import XCTest
+
+/// 사람이 쓰듯 앱을 조작하는 자동 테스트 (GitHub Actions 의 iPhone 시뮬레이터에서 실행).
+///
+/// - testA: 빈 홈 (이번 달 제목 · 0 CUTS · 빈 안내 · 결산 배너 "준비 중") + 달 이동
+/// - testB: 기록 추가 화면 열기 · 종목 선택 · 닫기 (아직 고른 사진이 없으면 저장 비활성)
+/// - testC: 사진첩에서 고르기 → 저장 → 캘린더 오늘 칸에 기록 → 앱 재시작 후 유지 → 상세 → 삭제
+///   (CI 가 시뮬레이터 사진첩에 캡처 이미지를 넣어 둔다. 테스트가 만든 기록은 마지막에 지운다)
+///
+/// 단계별 화면은 UITEST_SCREENSHOT_DIR 폴더(PNG)와 테스트 결과 첨부로 남긴다.
+final class DaycutUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private var shotIndex = 0
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    // MARK: - 홈
+
+    func testAEmptyHomeAndMonthNavigation() throws {
+        app.launch()
+        let title = element("home.monthTitle")
+        XCTAssertTrue(title.waitForExistence(timeout: 30), "홈의 연/월 제목이 없어요")
+        XCTAssertTrue(waitForLabelContaining(title, Self.monthTitle(offset: 0), timeout: 15), "이번 달이 아니에요: \(title.label)")
+
+        let count = element("home.cutCount")
+        XCTAssertTrue(count.exists, "컷 수 배지가 없어요")
+        XCTAssertTrue(count.label.hasSuffix("CUTS") || count.label.hasSuffix("CUT"), "배지 글자가 이상해요: \(count.label)")
+
+        let add = element("home.addCutButton")
+        XCTAssertTrue(add.exists && add.isEnabled, "오늘의 컷 남기기 버튼이 없거나 꺼져 있어요")
+
+        let recap = element("home.recapPreview")
+        XCTAssertTrue(recap.exists, "이번 달 영상 미리보기 배너가 없어요")
+        XCTAssertFalse(recap.isEnabled, "준비 중인 결산 배너가 눌려요")
+        XCTAssertTrue(recap.label.contains("준비 중") || app.staticTexts["준비 중"].exists, "'준비 중' 배지가 없어요: \(recap.label)")
+
+        XCTAssertFalse(element("home.nextMonth").isEnabled, "이번 달에서 다음 달로 갈 수 있어요")
+        XCTAssertTrue(element("calendar.day.\(Self.todayKey())").exists, "캘린더에 오늘 칸이 없어요")
+        shot("home")
+
+        element("home.previousMonth").tap()
+        XCTAssertTrue(waitForLabelContaining(title, Self.monthTitle(offset: -1), timeout: 15), "이전 달로 가지 않았어요: \(title.label)")
+        XCTAssertTrue(element("home.nextMonth").isEnabled, "지난달에서 다음 달 버튼이 꺼져 있어요")
+        shot("home-previous-month")
+
+        element("home.nextMonth").tap()
+        XCTAssertTrue(waitForLabelContaining(title, Self.monthTitle(offset: 0), timeout: 15), "이번 달로 돌아오지 않았어요: \(title.label)")
+    }
+
+    // MARK: - 기록 추가 화면
+
+    func testBAddCutScreenOpensAndCloses() throws {
+        app.launch()
+        let add = element("home.addCutButton")
+        XCTAssertTrue(add.waitForExistence(timeout: 30), "오늘의 컷 남기기 버튼이 없어요")
+        add.tap()
+
+        let library = element("addCut.pickFromLibrary")
+        XCTAssertTrue(library.waitForExistence(timeout: 15), "기록 추가 화면이 열리지 않았어요")
+        XCTAssertTrue(element("addCut.canvas").exists, "9:16 미리보기 칸이 없어요")
+        XCTAssertFalse(element("addCut.save").isEnabled, "사진·영상 없이 저장할 수 있어요")
+        XCTAssertTrue(element("addCut.camera").exists, "카메라 버튼이 없어요")
+        XCTAssertTrue(element("addCut.stamp").exists, "스탬프 꾸미기 줄이 없어요")
+
+        let running = element("addCut.category.running")
+        XCTAssertTrue(running.exists, "러닝 종목 칩이 없어요")
+        running.tap()
+        XCTAssertTrue(waitFor { running.isSelected }, "러닝을 눌러도 선택되지 않았어요")
+        shot("add-cut-empty")
+
+        running.tap()
+        XCTAssertTrue(waitFor { !running.isSelected }, "러닝을 다시 눌러도 선택이 풀리지 않았어요")
+
+        element("addCut.close").tap()
+        XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 15), "닫아도 홈으로 돌아오지 않았어요")
+    }
+
+    // MARK: - 사진 기록 저장 · 유지 · 삭제
+
+    func testCPickPhotoSaveRelaunchAndDelete() throws {
+        app.launch()
+        let todayCell = element("calendar.day.\(Self.todayKey())")
+        XCTAssertTrue(todayCell.waitForExistence(timeout: 30), "캘린더에 오늘 칸이 없어요")
+        if todayCell.label.contains("기록 있음") {
+            // 이전 실행이 남긴 기록이 있으면 먼저 지운다 (테스트 기록만 있는 시뮬레이터)
+            deleteCut(in: todayCell)
+        }
+        let startCount = cutCount()
+
+        element("home.addCutButton").tap()
+        let library = element("addCut.pickFromLibrary")
+        XCTAssertTrue(library.waitForExistence(timeout: 15), "기록 추가 화면이 열리지 않았어요")
+        element("addCut.category.gym").tap()
+        library.tap()
+
+        // 시스템 사진 고르기 화면에서 첫 사진(또는 영상)을 누른다
+        var asset: XCUIElement?
+        XCTAssertTrue(waitFor(timeout: 30) {
+            asset = firstPickerAsset()
+            return asset != nil
+        }, "사진 고르기 화면에 사진이 없어요")
+        shot("photo-picker")
+        asset?.tap()
+
+        let save = element("addCut.save")
+        XCTAssertTrue(waitFor(timeout: 60) { save.exists && save.isEnabled }, "사진을 골라도 저장 버튼이 켜지지 않았어요")
+        shot("add-cut-picked")
+        save.tap()
+
+        XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 60), "저장 후 홈으로 돌아오지 않았어요")
+        XCTAssertTrue(waitForLabelContaining(todayCell, "기록 있음", timeout: 60), "오늘 칸에 기록이 없어요: \(todayCell.label)")
+        XCTAssertEqual(cutCount(), startCount + 1, "컷 수가 1 늘지 않았어요")
+        shot("home-saved")
+
+        // 앱을 완전히 껐다 켜도 남아 있는지
+        app.terminate()
+        app.launch()
+        let relaunchedCell = element("calendar.day.\(Self.todayKey())")
+        XCTAssertTrue(relaunchedCell.waitForExistence(timeout: 30))
+        XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 있음", timeout: 15), "다시 켜니 기록이 사라졌어요")
+        XCTAssertEqual(cutCount(), startCount + 1, "다시 켠 뒤 컷 수가 달라요")
+        shot("home-after-relaunch")
+
+        // 상세 → 삭제
+        relaunchedCell.tap()
+        let detailDate = element("detail.date")
+        XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "상세 화면이 열리지 않았어요")
+        XCTAssertTrue(app.staticTexts["헬스"].exists, "고른 종목(헬스)이 상세에 없어요")
+        shot("detail")
+        deleteFromDetail()
+        XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 없음", timeout: 15), "삭제해도 오늘 칸에 기록이 남아 있어요")
+        XCTAssertEqual(cutCount(), startCount, "삭제 후 컷 수가 그대로예요")
+        shot("home-deleted")
+    }
+
+    // MARK: - 도우미
+
+    private func deleteCut(in cell: XCUIElement) {
+        cell.tap()
+        XCTAssertTrue(element("detail.date").waitForExistence(timeout: 15), "상세 화면이 열리지 않았어요")
+        deleteFromDetail()
+        XCTAssertTrue(waitForLabelContaining(cell, "기록 없음", timeout: 15), "남아 있던 기록을 지우지 못했어요")
+    }
+
+    private func deleteFromDetail() {
+        element("detail.delete").tap()
+        // 확인 창의 "삭제" (상세 화면의 삭제 버튼과 이름이 같아 식별자로 구분한다)
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "삭제", "detail.delete")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 15), "삭제 확인 창이 없어요")
+        confirm.tap()
+        XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 15), "삭제 후 홈으로 돌아오지 않았어요")
+    }
+
+    /// 시스템 사진 고르기 화면의 사진 칸 (우리 화면의 작은 아이콘 그림은 빼고, 누를 수 있는 큰 그림)
+    private func firstPickerAsset() -> XCUIElement? {
+        app.images.allElementsBoundByIndex.first { image in
+            image.exists && image.frame.width > 60 && image.frame.height > 60 && image.isHittable
+        }
+    }
+
+    /// "3 CUTS" → 3
+    private func cutCount() -> Int {
+        let label = element("home.cutCount").label
+        return Int(label.split(separator: " ").first ?? "") ?? -1
+    }
+
+    private func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    private static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+
+    private static func todayKey() -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: Date())
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    private static func monthTitle(offset: Int) -> String {
+        let date = calendar.date(byAdding: .month, value: offset, to: Date()) ?? Date()
+        let parts = calendar.dateComponents([.year, .month], from: date)
+        return String(format: "%04d.%02d", parts.year ?? 0, parts.month ?? 0)
+    }
+
+    /// 느린 러너에서는 화면을 한 번 읽는 데도 몇 초 걸려서, 최소 15초는 기다린다
+    private func waitForLabelContaining(_ element: XCUIElement, _ text: String, timeout: TimeInterval) -> Bool {
+        waitFor(timeout: timeout) { element.exists && element.label.contains(text) }
+    }
+
+    private func waitFor(timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(max(timeout, 15))
+        repeat {
+            if condition() { return true }
+            usleep(500_000)
+        } while Date() < deadline
+        return condition()
+    }
+
+    private func shot(_ name: String) {
+        shotIndex += 1
+        let testName = String(name.prefix(40))
+        let fileName = String(format: "%@-%02d-%@", Self.testPrefix(for: self.name), shotIndex, testName)
+        let png = XCUIScreen.main.screenshot().pngRepresentation
+
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = fileName
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        guard let dir = ProcessInfo.processInfo.environment["UITEST_SCREENSHOT_DIR"], !dir.isEmpty else { return }
+        let folder = URL(fileURLWithPath: dir, isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? png.write(to: folder.appendingPathComponent("\(fileName).png"))
+    }
+
+    /// "-[DaycutUITests testAEmptyHome…]" → "A"
+    private static func testPrefix(for name: String) -> String {
+        guard let range = name.range(of: " test") else { return "X" }
+        return String(name[range.upperBound...].prefix(1))
+    }
+
+    override func tearDownWithError() throws {
+        // 실패한 순간의 화면을 남긴다
+        if let run = testRun, run.failureCount > 0 {
+            shot("zz-fail")
+        }
+    }
+}

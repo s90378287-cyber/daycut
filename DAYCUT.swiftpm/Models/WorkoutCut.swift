@@ -1,0 +1,75 @@
+import Foundation
+
+/// 하루의 운동 기록 한 컷 (사진 1장 또는 1~3초 영상 1개).
+///
+/// 저장 파일(`Documents/cuts/index.json`)에 그대로 들어가므로
+/// 속성 이름·타입을 바꿀 때는 기존 사용자 파일을 읽을 수 있는지 먼저 확인한다.
+/// 하루에 한 컷만 둔다. 같은 날 다시 남기면 이전 컷을 바꾼다.
+struct WorkoutCut: Identifiable, Codable, Hashable {
+    var id: UUID
+    /// 기록한 날
+    var day: CutDay
+    var media: CutMedia
+    /// 운동 종목 (선택)
+    var category: WorkoutCategory?
+    /// 스탬프 (스탬프 편집기에서 고른다 — 아직 없으면 nil)
+    var stamp: StampSelection?
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: UUID = UUID(),
+        day: CutDay,
+        media: CutMedia,
+        category: WorkoutCategory? = nil,
+        stamp: StampSelection? = nil,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.day = day
+        self.media = media
+        self.category = category
+        self.stamp = stamp
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+/// 컷에 담긴 사진 · 영상 파일 정보. 경로는 `Documents/cuts/` 기준 상대 경로다.
+struct CutMedia: Codable, Hashable {
+    enum Kind: String, Codable {
+        case photo
+        case video
+    }
+
+    var kind: Kind
+    /// 예) "2026-12/1F2E….jpg", "2026-12/1F2E….mp4"
+    var filePath: String
+    /// 캘린더 썸네일 (사진 축소본 또는 영상 첫 프레임). 예) "2026-12/1F2E…-thumb.jpg"
+    var thumbnailPath: String
+    /// 영상 길이(초). 사진은 0.
+    var duration: Double
+    /// 영상에 소리 트랙이 있는지 (월간 영상의 "원본 현장 소리" 옵션에 쓴다)
+    var hasAudio: Bool
+    /// 원본의 가로·세로 픽셀 (회전 반영 후)
+    var pixelWidth: Int
+    var pixelHeight: Int
+}
+
+/// 월간 결산 영상의 오디오 선택. 내장 BGM 은 넣지 않는다 (저작권 방침).
+enum RecapAudioMode: String, Codable, CaseIterable, Identifiable {
+    /// 각 영상 컷의 현장 소리를 그대로 쓴다 (사진 컷 구간은 무음)
+    case original
+    /// 소리 없이 내보낸다
+    case muted
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .original: return "원본 현장 소리"
+        case .muted: return "무음"
+        }
+    }
+}

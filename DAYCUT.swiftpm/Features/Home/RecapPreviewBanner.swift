@@ -1,0 +1,50 @@
+import SwiftUI
+
+/// "이번 달 영상 미리보기" 배너. 월말을 기다리지 않고 지금까지 모인 컷으로 결산 영상을 본다.
+/// 월간 결산(화면 4)을 만들기 전까지는 비활성 + "준비 중".
+struct RecapPreviewBanner: View {
+    let month: CutMonth
+    let cutCount: Int
+
+    var body: some View {
+        let isReady = FeatureFlags.monthlyRecap
+        let isCurrent = month == CutMonth.current()
+
+        Button {
+            // 화면 4. 월간 결산 — FeatureFlags.monthlyRecap 을 켤 때 연결한다.
+        } label: {
+            HStack(spacing: DCSpacing.m) {
+                Image(systemName: "film.stack")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(isReady ? DCColor.accent : DCColor.textTertiary)
+                    .frame(width: 40)
+
+                VStack(alignment: .leading, spacing: DCSpacing.xxs) {
+                    HStack(spacing: DCSpacing.s) {
+                        Text(isCurrent ? "이번 달 영상 미리보기" : "\(month.month)월 영상 미리보기")
+                            .font(DCFont.bodyStrong)
+                            .foregroundStyle(isReady ? DCColor.textPrimary : DCColor.textSecondary)
+                        if !isReady {
+                            DCComingSoonBadge()
+                        }
+                    }
+                    Text(cutCount == 0
+                         ? "컷이 모이면 9:16 영상으로 이어 붙여요."
+                         : "지금까지 모인 \(cutCount)컷을 9:16 영상으로 이어 붙여요.")
+                        .font(DCFont.caption)
+                        .foregroundStyle(DCColor.textTertiary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(DCSpacing.m)
+            .background(RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous).fill(DCColor.surface))
+            .overlay(
+                RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
+                    .strokeBorder(DCColor.line, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(!isReady || cutCount == 0)
+        .accessibilityIdentifier("home.recapPreview")
+    }
+}

@@ -1,0 +1,18 @@
+import Foundation
+
+/// 화면 캡처용 실행 옵션 (DEBUG 빌드에서만 동작).
+///
+/// GitHub Actions 가 시뮬레이터에서 화면을 캡처할 때 실행 인자로 넘긴다.
+///   예) 앱 실행 인자: -openAddCut YES
+/// 실행 인자는 UserDefaults 의 인자 영역으로 들어오므로 UserDefaults 로 읽는다.
+/// 릴리스(App Store) 빌드에서는 항상 기본값을 쓴다. 가짜 기록은 넣지 않는다.
+enum LaunchOptions {
+    /// 앱을 켜자마자 기록 추가 화면을 연다
+    static var opensAddCut: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "openAddCut")
+        #else
+        return false
+        #endif
+    }
+}

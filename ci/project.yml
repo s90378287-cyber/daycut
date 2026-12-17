@@ -1,0 +1,78 @@
+# GitHub Actions 전용 Xcode 프로젝트 설정 (XcodeGen).
+#
+# 앱 코드는 DAYCUT.swiftpm 의 소스를 그대로 쓰고, 여기에 UI 자동 테스트 타깃을 더한다.
+# iPad Swift Playgrounds·Xcode 에서 여는 앱 패키지(DAYCUT.swiftpm)는 이 파일의 영향을 받지 않는다.
+# 생성 위치: ci/DaycutCI.xcodeproj (커밋하지 않음)
+
+name: DaycutCI
+options:
+  bundleIdPrefix: com.hanwool
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: ko
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  DAYCUT:
+    type: application
+    platform: iOS
+    # 주의: ".swiftpm" 으로 끝나는 폴더를 통째로 지정하면 XcodeGen 이 하나의 파일(번들)로 취급해
+    #       소스가 컴파일되지 않는다. 그래서 하위 폴더를 하나씩 지정한다.
+    #       DAYCUT.swiftpm 에 새 최상위 폴더를 만들면 여기에도 추가해야 한다.
+    sources:
+      - ../DAYCUT.swiftpm/App
+      - ../DAYCUT.swiftpm/Data
+      - ../DAYCUT.swiftpm/DesignSystem
+      - ../DAYCUT.swiftpm/Features
+      - ../DAYCUT.swiftpm/Models
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: DAYCUT
+        CFBundleDevelopmentRegion: ko
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Package.swift 의 capabilities 와 같은 문구
+        NSCameraUsageDescription: 운동한 순간을 바로 찍어 남기려면 카메라 권한이 필요해요.
+        NSMicrophoneUsageDescription: 영상을 찍을 때 현장 소리를 함께 남기려면 마이크 권한이 필요해요.
+        NSPhotoLibraryAddUsageDescription: DAYCUT 카드와 월간 영상을 사진 앱에 저장하려면 사진 추가 권한이 필요해요.
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_NAME: DAYCUT
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanwool.daycut
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+
+  DaycutUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: DAYCUT
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hanwool.daycut.uitests
+        TEST_TARGET_NAME: DAYCUT
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  DaycutCI:
+    build:
+      targets:
+        DAYCUT: all
+        DaycutUITests: [test]
+    test:
+      targets:
+        - DaycutUITests
