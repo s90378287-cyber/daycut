@@ -222,13 +222,50 @@ extension DebugSelfTest {
 
     // MARK: - 도우미
 
+    /// 영상의 한 장면 픽셀. 이미지 생성기(앞뒤 1프레임 허용)를 먼저 쓰고,
+    /// 시뮬레이터에서 생성기가 실패하면(-12780 등) AVAssetReader 로 직접 디코딩한다.
     private static func frame(of url: URL, at seconds: Double) async throws -> SelfTestPixels? {
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        let asset = AVURLAsset(url: url)
+        let time = CMTime(seconds: seconds, preferredTimescale: 600)
+        let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
-        generator.requestedTimeToleranceBefore = .zero
-        generator.requestedTimeToleranceAfter = .zero
-        let (image, _) = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600))
-        return SelfTestPixels(image)
+        let oneFrame = CMTime(value: 1, timescale: 30)
+        generator.requestedTimeToleranceBefore = oneFrame
+        generator.requestedTimeToleranceAfter = oneFrame
+        let generatorError: Error
+        do {
+            let (image, _) = try await generator.image(at: time)
+            return SelfTestPixels(image)
+        } catch {
+            generatorError = error
+        }
+        print("[selftest] image generator failed at \(seconds)s (\((generatorError as NSError).code)), decoding with AVAssetReader")
+        do {
+            return try await readerFrame(of: asset, at: time)
+        } catch {
+            throw SelfTestFrameError(seconds: seconds, generator: generatorError, reader: error)
+        }
+    }
+
+    /// AVAssetReader 로 time 이후 첫 프레임을 BGRA 로 읽는다 (회전 메타데이터는 반영하지 않음 — 합성 결과는 회전이 없다).
+    private static func readerFrame(of asset: AVURLAsset, at time: CMTime) async throws -> SelfTestPixels? {
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else { return nil }
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ])
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else { return nil }
+        reader.add(output)
+        reader.timeRange = CMTimeRange(start: time, duration: CMTime(seconds: 1, preferredTimescale: 600))
+        guard reader.startReading() else { throw reader.error ?? SelfTestFrameError.readerNotStarted }
+        defer { reader.cancelReading() }
+        while let sample = output.copyNextSampleBuffer() {
+            if let buffer = CMSampleBufferGetImageBuffer(sample) {
+                return SelfTestPixels(buffer)
+            }
+        }
+        throw reader.error ?? SelfTestFrameError.readerNotStarted
     }
 }
 
@@ -249,6 +286,32 @@ struct SelfTestPixels {
     init?(_ image: UIImage) {
         guard let cgImage = image.cgImage else { return nil }
         self.init(cgImage)
+    }
+
+    /// BGRA 픽셀 버퍼에서 읽는다
+    init?(_ buffer: CVPixelBuffer) {
+        guard CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA else { return nil }
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+        let w = CVPixelBufferGetWidth(buffer)
+        let h = CVPixelBufferGetHeight(buffer)
+        let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+        let source = base.assumingMemoryBound(to: UInt8.self)
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        for y in 0..<h {
+            for x in 0..<w {
+                let s = y * rowBytes + x * 4
+                let d = (y * w + x) * 4
+                data[d] = source[s + 2]
+                data[d + 1] = source[s + 1]
+                data[d + 2] = source[s]
+                data[d + 3] = source[s + 3]
+            }
+        }
+        width = w
+        height = h
+        bytes = data
     }
 
     init?(_ cgImage: CGImage) {
@@ -331,3 +394,16 @@ struct SelfTestPixels {
     }
 }
 #endif
+
+/// 자체 점검에서 영상 장면을 못 읽었을 때 (생성기 · 리더 오류를 함께 남긴다)
+struct SelfTestFrameError: Error, CustomStringConvertible {
+    static let readerNotStarted = NSError(domain: "SelfTestFrame", code: 1, userInfo: [NSLocalizedDescriptionKey: "reader produced no frame"])
+
+    let seconds: Double
+    let generator: Error
+    let reader: Error
+
+    var description: String {
+        "frame at \(seconds)s — generator: \(generator) — reader: \(reader)"
+    }
+}
