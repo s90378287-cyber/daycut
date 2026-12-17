@@ -94,8 +94,11 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
 
           echo "::group::Self-test (dates, stamps, storage, 1-3s trim, 9:16 cards, monthly recap video)"
+          # 자체 점검이 스티커 · 글자 스탬프 모음(sheet-*.png, 1080×1920)을 여기에 남긴다
+          mkdir -p "$RUNNER_TEMP/shots"
           run_selftest() {
-            perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl launch --console-pty "$UDID" "$BUNDLE" -runSelfTest YES 2>&1 || true
+            SIMCTL_CHILD_DAYCUT_EXPORT_DIR="$RUNNER_TEMP/shots" \
+              perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl launch --console-pty "$UDID" "$BUNDLE" -runSelfTest YES 2>&1 || true
           }
           SELFTEST=$(run_selftest)
           echo "$SELFTEST" | tail -20
@@ -222,8 +225,13 @@ jobs:
                   out.append("")
               return out
           screens = [("홈 (빈 상태)", "1-home.png"), ("기록 추가", "2-add-cut.png"), ("월간 결산 (빈 상태)", "3-recap.png")]
+          sheets = [(t, f) for t, f in [("그래픽 · 날짜 스티커", "sheet-1-graphic.png"), ("종목 스티커", "sheet-2-sport.png"),
+                                         ("한글 · ENGLISH · 날짜 글자", "sheet-3-text.png")] if os.path.exists(f)]
           names = {"home": "홈", "home-previous-month": "지난달", "add-cut-empty": "기록 추가 · 종목 선택",
-                   "photo-picker": "사진 고르기", "add-cut-picked": "사진 고른 뒤", "stamp-editor": "스탬프 편집",
+                   "photo-picker": "사진 고르기", "add-cut-picked": "사진 고른 뒤", "stamp-editor": "스탬프 편집 (한글)",
+                   "stamp-sticker": "스티커 탭", "stamp-sport": "종목 스티커 탭", "stamp-date": "날짜 탭",
+                   "stamp-english": "ENGLISH 탭", "theme-sheet": "테마 시트", "home-themed": "바뀐 테마 홈",
+                   "home-themed-relaunch": "테마 유지 (재시작)", "theme-reset": "기본 테마로",
                    "home-saved": "저장 후 홈", "home-after-relaunch": "앱 재시작 후",
                    "recap-options": "월간 결산 옵션", "recap-made": "월간 영상 완성",
                    "detail": "상세", "home-deleted": "삭제 후",
@@ -243,9 +251,12 @@ jobs:
               "## 화면 (빈 상태)", "",
               "실제 SwiftUI 실행 화면이에요. 가짜 기록 없이 비어 있는 상태로 캡처해요.", "",
           ] + table(screens) + [
+              "## 스티커 · 스탬프 그림 (1080×1920 원본)", "",
+              "자체 점검이 `StampRenderer` 로 그린 그대로예요. 화이트 · 블랙을 번갈아 그렸어요.", "",
+          ] + (table(sheets) if sheets else ["(없음)", ""]) + [
               "## 자체 점검", "", "```", selftest, "```", "",
               f"## 자동 사용 테스트: {status}", "",
-              "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집 → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제.",
+              "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제, 그리고 테마 바꾸기(라이트 · 코랄) → 재시작 후 유지 → 되돌리기.",
               "사진첩의 사진은 CI 가 넣은 홈 화면 캡처예요. 테스트가 만든 기록은 마지막에 지워요.", "",
           ] + (table(steps, 4) if steps else ["(캡처 없음)"])
           open("README.md", "w").write("\n".join(lines) + "\n")

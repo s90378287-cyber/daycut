@@ -106,12 +106,12 @@ struct CalendarDayCell: View {
 
     private var numberColor: Color {
         if isFuture { return DCColor.textTertiary }
-        if isToday && thumbnailURL == nil { return DCColor.accent }
+        if isToday && thumbnailURL == nil { return DCColor.accentInk }
         return DCColor.textPrimary
     }
 
     private var borderColor: Color {
-        if isToday { return DCColor.accent }
+        if isToday { return DCColor.accentInk }
         return isFuture ? DCColor.line.opacity(0.5) : Color.clear
     }
 }

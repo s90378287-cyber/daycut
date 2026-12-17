@@ -21,7 +21,7 @@ struct DCBusyOverlay: View {
             Color.black.opacity(0.55).ignoresSafeArea()
             VStack(spacing: DCSpacing.m) {
                 ProgressView()
-                    .tint(DCColor.accent)
+                    .tint(DCColor.accentInk)
                 Text(message)
                     .font(DCFont.bodyStrong)
                     .foregroundStyle(DCColor.textPrimary)

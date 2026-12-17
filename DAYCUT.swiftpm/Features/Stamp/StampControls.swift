@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 스탬프 고르기: 묶음(한글 · ENGLISH · 날짜·종목) → 스탬프 → 색(화이트/블랙) → 위치(네 모서리)
+/// 스탬프 고르기: 탭(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 스탬프 → 색(화이트/블랙) → 위치(네 모서리)
 struct StampControls: View {
     @Binding var stamp: StampSelection?
     @Binding var group: StampPreset.Group
@@ -22,36 +22,25 @@ struct StampControls: View {
                     }
                 }
 
-                ScrollView(.horizontal) {
-                    HStack(spacing: DCSpacing.s) {
-                        Button {
-                            stamp = nil
-                        } label: {
-                            DCChip(title: "없음", isSelected: stamp == nil)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(stamp == nil ? .isSelected : [])
-                        .accessibilityIdentifier("stamp.none")
-
+                if group == .sticker || group == .sport {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: DCSpacing.s)], spacing: DCSpacing.s) {
+                        noneChip
                         ForEach(presets) { preset in
-                            let isSelected = stamp?.presetID == preset.id
-                            Button {
-                                select(preset)
-                            } label: {
-                                DCChip(
-                                    title: preset.text(for: context),
-                                    symbolName: preset.showsSportIcon ? context.category?.symbolName : nil,
-                                    isSelected: isSelected
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(isSelected ? .isSelected : [])
-                            .accessibilityIdentifier("stamp.preset.\(preset.id)")
+                            presetButton(preset, thumbnailHeight: 56)
                         }
                     }
-                    .padding(.vertical, DCSpacing.xxs)
+                } else {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: DCSpacing.s) {
+                            noneChip
+                            ForEach(presets) { preset in
+                                presetButton(preset, thumbnailHeight: 40)
+                            }
+                        }
+                        .padding(.vertical, DCSpacing.xxs)
+                    }
+                    .scrollIndicators(.hidden)
                 }
-                .scrollIndicators(.hidden)
             }
 
             section("색") {
@@ -101,7 +90,47 @@ struct StampControls: View {
     }
 
     private var presets: [StampPreset] {
-        StampPreset.all.filter { $0.group == group }
+        StampPreset.listed(in: group, selectedID: stamp?.presetID, category: context.category)
+    }
+
+    private var noneChip: some View {
+        Button {
+            stamp = nil
+        } label: {
+            DCChip(title: "없음", isSelected: stamp == nil)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(stamp == nil ? .isSelected : [])
+        .accessibilityIdentifier("stamp.none")
+    }
+
+    /// 글자 스탬프는 글자 칩, 스티커는 작은 그림 타일
+    private func presetButton(_ preset: StampPreset, thumbnailHeight: CGFloat) -> some View {
+        let isSelected = stamp?.presetID == preset.id
+        let title = preset.text(for: context)
+        return Button {
+            select(preset)
+        } label: {
+            if preset.isSticker {
+                StickerTile(
+                    image: StickerThumbnails.image(
+                        for: preset, context: context, tone: stamp?.tone ?? StampSelection.default.tone, height: thumbnailHeight
+                    ),
+                    height: thumbnailHeight,
+                    isSelected: isSelected
+                )
+            } else {
+                DCChip(
+                    title: title,
+                    symbolName: preset.showsSportIcon ? context.category?.symbolName : nil,
+                    isSelected: isSelected
+                )
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("stamp.preset.\(preset.id)")
     }
 
     private func select(_ preset: StampPreset) {
@@ -137,5 +166,49 @@ struct StampControls: View {
         case .bottomLeading: return "왼쪽 아래"
         case .bottomTrailing: return "오른쪽 아래"
         }
+    }
+}
+
+/// 스티커 고르기 타일 (선택되면 포인트 색 테두리)
+private struct StickerTile: View {
+    let image: UIImage?
+    let height: CGFloat
+    let isSelected: Bool
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                Color.clear
+            }
+        }
+        .frame(height: height)
+        .frame(minWidth: height)
+        .padding(DCSpacing.s)
+        .background(
+            RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
+                .fill(DCColor.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
+                .strokeBorder(isSelected ? DCColor.accent : DCColor.line, lineWidth: isSelected ? 3 : 1)
+        )
+    }
+}
+
+/// 스티커 칩 그림 캐시 (같은 그림을 화면이 바뀔 때마다 다시 그리지 않는다)
+@MainActor
+enum StickerThumbnails {
+    private static let cache = NSCache<NSString, UIImage>()
+
+    static func image(for preset: StampPreset, context: StampContext, tone: StampSelection.Tone, height: CGFloat) -> UIImage? {
+        let key = "\(preset.id)|\(tone.rawValue)|\(preset.text(for: context))|\(Int(height))" as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        guard let image = StampRenderer.thumbnail(for: preset, context: context, tone: tone, height: height) else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
     }
 }

@@ -18,10 +18,21 @@ struct DaycutApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
-                .environment(store)
-                .preferredColorScheme(.dark)
-                .tint(DCColor.accent)
+            ThemedRoot {
+                HomeView()
+            }
+            .environment(store)
         }
+    }
+}
+
+/// 테마(다크 · 라이트 · 포인트 색)를 앱 전체에 적용한다. 테마가 바뀌면 바로 다시 그린다.
+struct ThemedRoot<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .preferredColorScheme(DCColor.colorScheme)
+            .tint(DCColor.accentInk)
     }
 }

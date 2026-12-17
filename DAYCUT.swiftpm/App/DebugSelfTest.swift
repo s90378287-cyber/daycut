@@ -43,6 +43,8 @@ enum DebugSelfTest {
             ("stamps", stampChecks),
             ("trim", trimMathChecks),
             ("stampRender", stampRenderChecks),
+            ("stickerRender", stickerRenderChecks),
+            ("theme", themeChecks),
         ]
         for (name, check) in syncChecks {
             record(name, check())
@@ -90,34 +92,127 @@ enum DebugSelfTest {
     private static func stampChecks() -> String? {
         let ids = StampPreset.all.map(\.id)
         guard Set(ids).count == ids.count else { return "duplicate preset id" }
-        guard StampPreset.korean.count == 7, StampPreset.english.count == 7 else { return "preset counts" }
+        guard StampPreset.korean.count == 10, StampPreset.english.count == 10 else { return "preset counts" }
+        // 편집기 탭 5개: 스티커(그래픽) · 종목 · 날짜 · 한글 · ENGLISH
+        guard StampPreset.Group.allCases.map(\.title) == ["스티커", "종목", "날짜", "한글", "ENGLISH"] else { return "tab titles" }
+        for group in StampPreset.Group.allCases where StampPreset.listed(in: group, selectedID: nil, category: nil).isEmpty {
+            return "empty tab \(group.rawValue)"
+        }
+        // 종목 12개 이상 (기타 제외) · 종목마다 스티커
+        let sports = WorkoutCategory.allCases.filter { $0 != .other }
+        guard sports.count >= 12 else { return "only \(sports.count) sports" }
+        for category in WorkoutCategory.allCases where StampPreset.preset(id: "sp.\(category.rawValue)") == nil {
+            return "missing sport sticker \(category.rawValue)"
+        }
+        guard GraphicSticker.allCases.count >= 9 else { return "graphic sticker count" }
 
         let context = StampContext(day: CutDay(year: 2026, month: 12, day: 17), countInMonth: 12, category: .tennis)
         let expected: [String: String] = [
-            "ko.done": "오늘도 완료",
-            "ko.ounwan": "오운완",
+            "ko.todayCut": "오늘의 컷",
+            "ko.ounwan": "오운완.",
+            "ko.oneStep": "오늘도 한 걸음",
+            "ko.record": "꾸준함의 기록",
             "ko.monthCount": "이번 달 12번째",
+            "ko.done": "오늘도 완료",
             "ko.plusOne": "꾸준함 +1",
-            "en.done": "DONE.",
-            "en.dayCount": "DAY 12",
-            "en.noZeroDay": "NO ZERO DAY",
+            "en.done": "done.",
+            "en.stillMoving": "still moving.",
+            "en.afterSweat": "after sweat.",
+            "en.noZeroDay": "no zero day",
+            "en.keepGoing": "keep going.",
+            "en.dayCount": "day 12",
             "en.progress": "12 / 17",
-            "en.daycut": "DAYCUT.",
+            "en.daycut": "daycut.",
             "date.sport": "2026.12.17 THU",
             "date.only": "2026.12.17 THU",
+            "date.korean": "12월 17일",
+            "date.enShort": "DEC 17",
+            "date.enLong": "THU, DEC 17",
         ]
         for (id, text) in expected {
             guard let preset = StampPreset.preset(id: id) else { return "missing preset \(id)" }
             let actual = preset.text(for: context)
             guard actual == text else { return "\(id): '\(actual)' != '\(text)'" }
         }
+        guard StampPreset.preset(id: "en.done")?.captionText(for: context) == "// 012" else { return "number caption" }
+        guard StampPreset.preset(id: "en.noZeroDay")?.captionText(for: context) == "today's cut." else { return "today's cut caption" }
         let first = StampContext(day: CutDay(year: 2026, month: 12, day: 3), countInMonth: 1, category: nil)
         guard StampPreset.preset(id: "en.progress")?.text(for: first) == "01 / 03" else { return "progress zero padding" }
         guard StampPreset.preset(id: "date.sport")?.showsSportIcon == true else { return "date.sport icon" }
         guard StampPreset.preset(id: "date.only")?.showsSportIcon == false else { return "date.only must not show icon" }
         // 날짜는 기록하는 그날 (다른 날이면 글자도 바뀐다)
         let otherDay = StampContext(day: CutDay(year: 2027, month: 1, day: 4), countInMonth: 1, category: .running)
-        guard StampPreset.preset(id: "date.only")?.text(for: otherDay) == "2027.01.04 MON" else { return "date.only follows record day" }
+        let otherExpected: [String: String] = [
+            "date.only": "2027.01.04 MON",
+            "date.korean": "1월 4일",
+            "date.enShort": "JAN 4",
+            "date.enLong": "MON, JAN 4",
+        ]
+        for (id, text) in otherExpected where StampPreset.preset(id: id)?.text(for: otherDay) != text {
+            return "\(id) follows record day: expected \(text)"
+        }
+        // 종목 탭은 이 기록의 종목을 맨 앞에
+        guard StampPreset.listed(in: .sport, selectedID: nil, category: .boxing).first?.id == "sp.boxing" else { return "own sport first" }
+        // 목록에서 뺀 문구도 지금 고른 것이면 보인다
+        guard StampPreset.listed(in: .english, selectedID: "en.moveMore", category: nil).contains(where: { $0.id == "en.moveMore" }),
+              !StampPreset.listed(in: .english, selectedID: nil, category: nil).contains(where: { $0.id == "en.moveMore" })
+        else { return "unlisted preset visibility" }
+        // 스티커는 모두 그림이 있고, 글자 스탬프는 그림이 없다
+        for preset in StampPreset.all {
+            let artwork = StickerArtwork.artwork(for: preset, context: context, tone: .white)
+            guard (artwork != nil) == preset.isSticker else { return "artwork mismatch \(preset.id)" }
+        }
+        return nil
+    }
+
+    // MARK: - 앱 테마
+
+    private static func themeChecks() -> String? {
+        guard ThemeRGB(hex: "#FF7A8C")?.hex == "#FF7A8C", ThemeRGB(hex: "dcff3d")?.hex == "#DCFF3D" else { return "hex round trip" }
+        guard ThemeRGB(hex: "#12") == nil else { return "bad hex accepted" }
+        guard AppTheme.Accent.presets.count >= 5 else { return "accent preset count" }
+
+        // 버튼 글자색(검정/흰색)은 포인트 색 위에서 늘 읽혀야 한다
+        let samples = AppTheme.Accent.presets.compactMap(\.presetRGB) + [
+            ThemeRGB(red: 1, green: 0, blue: 0), ThemeRGB(red: 0.1, green: 0.1, blue: 0.5),
+            ThemeRGB(red: 0.5, green: 0.5, blue: 0.5), ThemeRGB(red: 1, green: 1, blue: 0.2), ThemeRGB(red: 0.02, green: 0.02, blue: 0.02),
+        ]
+        for rgb in samples {
+            for mode in AppTheme.Mode.allCases {
+                var theme = AppTheme()
+                theme.mode = mode
+                theme.accent = .custom
+                theme.customRGB = rgb
+                let onAccent = theme.onAccentRGB.contrast(with: theme.accentRGB)
+                guard onAccent >= 4.4 else { return "onAccent contrast \(String(format: "%.2f", onAccent)) for \(rgb.hex)" }
+                // 배경 위 강조 글자(오늘 날짜 등)도 3:1 이상
+                let ink = theme.accentInkRGB.contrast(with: theme.palette.background)
+                guard ink >= 3 else { return "accentInk contrast \(String(format: "%.2f", ink)) for \(rgb.hex) \(mode.rawValue)" }
+            }
+        }
+        var navy = AppTheme()
+        navy.accent = .custom
+        navy.customRGB = ThemeRGB(red: 0.1, green: 0.1, blue: 0.5)
+        guard navy.onAccentRGB == .white else { return "dark accent should get white text" }
+        guard AppTheme().onAccentRGB != .white else { return "lime accent should get dark text" }
+
+        // 저장 → 다시 열기 → 되돌리기 (점검 전용 UserDefaults)
+        let suite = "daycut.selftest.theme"
+        guard let defaults = UserDefaults(suiteName: suite) else { return "defaults suite" }
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = ThemeStore(defaults: defaults)
+        guard store.theme.mode == .dark, store.theme.accent == .lime else { return "default theme is not dark + lime" }
+        store.setMode(.light)
+        store.setAccent(.coral)
+        var reopened = ThemeStore(defaults: defaults)
+        guard reopened.theme.mode == .light, reopened.theme.accent == .coral else { return "theme not persisted" }
+        let custom = ThemeRGB(red: 0.2, green: 0.4, blue: 0.8)
+        reopened.setCustomColor(custom)
+        reopened = ThemeStore(defaults: defaults)
+        guard reopened.theme.accent == .custom, reopened.theme.accentRGB.hex == custom.hex else { return "custom color not persisted" }
+        reopened.reset()
+        guard ThemeStore(defaults: defaults).theme == AppTheme.default else { return "reset not persisted" }
         return nil
     }
 

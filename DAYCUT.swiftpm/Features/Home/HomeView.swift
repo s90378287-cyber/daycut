@@ -14,6 +14,8 @@ struct HomeView: View {
     @State private var pendingRetake: CutDay?
     /// 캡처용 실행 인자(-openAddCut)는 한 번만 처리한다
     @State private var handledLaunchOptions = false
+    /// 테마 고르기 시트
+    @State private var isThemeOpen = false
 
     var body: some View {
         let monthCuts = store.cuts(in: month)
@@ -25,7 +27,8 @@ struct HomeView: View {
                     cutCount: monthCuts.count,
                     canGoForward: month < CutMonth.current(),
                     onPrevious: { month = month.adding(months: -1) },
-                    onNext: { month = month.adding(months: 1) }
+                    onNext: { month = month.adding(months: 1) },
+                    onTheme: { isThemeOpen = true }
                 )
 
                 if let problem = store.storageProblem {
@@ -69,10 +72,14 @@ struct HomeView: View {
             .background(DCColor.background.ignoresSafeArea(edges: .bottom))
         }
         .fullScreenCover(item: $addTarget) { day in
-            AddCutView(initialDay: day)
+            ThemedRoot { AddCutView(initialDay: day) }
         }
         .fullScreenCover(item: $recapMonth) { month in
-            RecapView(month: month)
+            ThemedRoot { RecapView(month: month) }
+        }
+        .sheet(isPresented: $isThemeOpen) {
+            ThemeSheet()
+                .presentationDetents([.large])
         }
         .sheet(item: $detailCut, onDismiss: {
             if let day = pendingRetake {
@@ -80,9 +87,11 @@ struct HomeView: View {
                 addTarget = day
             }
         }) { cut in
-            CutDetailView(cut: cut) {
-                pendingRetake = cut.day
-                detailCut = nil
+            ThemedRoot {
+                CutDetailView(cut: cut) {
+                    pendingRetake = cut.day
+                    detailCut = nil
+                }
             }
         }
         .task {
@@ -107,6 +116,7 @@ private struct MonthHeader: View {
     let canGoForward: Bool
     let onPrevious: () -> Void
     let onNext: () -> Void
+    let onTheme: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.s) {
@@ -121,7 +131,16 @@ private struct MonthHeader: View {
                     .tracking(0.8)
                     .foregroundStyle(DCColor.textTertiary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.6)
+                Button(action: onTheme) {
+                    Image(systemName: "paintpalette.fill")
+                        .font(DCFont.bodyStrong)
+                        .foregroundStyle(DCColor.accentInk)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(DCColor.surface))
+                }
+                .accessibilityLabel("테마 바꾸기")
+                .accessibilityIdentifier("home.theme")
             }
 
             HStack(alignment: .center, spacing: DCSpacing.s) {

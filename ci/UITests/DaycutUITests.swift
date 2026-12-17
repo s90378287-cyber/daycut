@@ -7,6 +7,8 @@ import XCTest
 /// - testC: 사진첩에서 고르기 → [다음] → 스탬프 편집(종류 · 색 · 위치) → 저장 → 캘린더 오늘 칸에 기록
 ///          → 앱 재시작 후 유지 → 월간 결산 영상 만들기 → 상세(스탬프 바꾸기) → 삭제
 ///   (CI 가 시뮬레이터 사진첩에 캡처 이미지를 넣어 둔다. 테스트가 만든 기록은 마지막에 지운다)
+///   스탬프 편집에서는 스티커 · 종목 · 날짜 · 한글 · ENGLISH 탭을 모두 둘러보고 캡처한다.
+/// - testD: 홈 팔레트 버튼 → 테마 시트 → 라이트 · 코랄 핑크 → 홈에 반영 → 재시작 후 유지 → 기본 테마로 되돌리기
 ///
 /// 단계별 화면은 UITEST_SCREENSHOT_DIR 폴더(PNG)와 테스트 결과 첨부로 남긴다.
 final class DaycutUITests: XCTestCase {
@@ -118,19 +120,39 @@ final class DaycutUITests: XCTestCase {
         shot("add-cut-picked")
         next.tap()
 
-        // 스탬프 편집: 영어 NO ZERO DAY · 블랙 · 오른쪽 위
+        // 스탬프 편집: 영어 no zero day · 블랙 · 오른쪽 위 → 탭마다 둘러보기
         XCTAssertTrue(element("stamp.canvas").waitForExistence(timeout: 15), "스탬프 편집 화면이 열리지 않았어요")
         let noZero = element("stamp.preset.en.noZeroDay")
-        XCTAssertTrue(noZero.waitForExistence(timeout: 10), "NO ZERO DAY 스탬프가 없어요")
+        XCTAssertTrue(noZero.waitForExistence(timeout: 10), "no zero day 스탬프가 없어요")
         noZero.tap()
-        XCTAssertTrue(waitFor { noZero.isSelected }, "NO ZERO DAY 가 선택되지 않았어요")
+        XCTAssertTrue(waitFor { noZero.isSelected }, "no zero day 가 선택되지 않았어요")
         element("stamp.tone.black").tap()
         element("stamp.position.topTrailing").tap()
         XCTAssertTrue(waitFor { self.element("stamp.position.topTrailing").isSelected }, "오른쪽 위가 선택되지 않았어요")
         element("stamp.group.korean").tap()
-        XCTAssertTrue(element("stamp.preset.ko.monthCount").waitForExistence(timeout: 10), "한글 스탬프 목록이 없어요")
+        XCTAssertTrue(element("stamp.preset.ko.todayCut").waitForExistence(timeout: 10), "한글 스탬프 목록이 없어요")
+        XCTAssertTrue(element("stamp.preset.ko.monthCount").exists, "이번 달 N번째 스탬프가 없어요")
         shot("stamp-editor")
-        // 날짜만 스탬프: 기록하는 날(오늘)의 날짜가 자동으로 들어간다
+
+        // 그래픽 스티커 탭: 방전 배터리 1% 를 얹어 본다
+        element("stamp.group.sticker").tap()
+        let battery = element("stamp.preset.st.battery")
+        XCTAssertTrue(battery.waitForExistence(timeout: 10), "그래픽 스티커 목록이 없어요")
+        battery.tap()
+        XCTAssertTrue(waitFor { battery.isSelected }, "배터리 스티커가 선택되지 않았어요")
+        XCTAssertTrue(element("stamp.preset.st.pixelHeart").exists, "픽셀 하트 스티커가 없어요")
+        shot("stamp-sticker")
+
+        // 종목 탭: 이 기록의 종목(헬스)이 맨 앞, 테니스 · 복싱 등 12종 이상
+        element("stamp.group.sport").tap()
+        let gym = element("stamp.preset.sp.gym")
+        XCTAssertTrue(gym.waitForExistence(timeout: 10), "종목 스티커 목록이 없어요")
+        XCTAssertTrue(element("stamp.preset.sp.tennis").exists, "테니스 스티커가 없어요")
+        gym.tap()
+        XCTAssertTrue(waitFor { gym.isSelected }, "헬스 스티커가 선택되지 않았어요")
+        shot("stamp-sport")
+
+        // 날짜 탭: 기록하는 날(오늘)의 날짜가 자동으로 들어간다 (숫자 · 한글 · 영문)
         element("stamp.group.dateSport").tap()
         let dateOnly = element("stamp.preset.date.only")
         XCTAssertTrue(dateOnly.waitForExistence(timeout: 10), "날짜만 스탬프가 없어요")
@@ -139,8 +161,26 @@ final class DaycutUITests: XCTestCase {
         dateLine.dateFormat = "yyyy.MM.dd EEE"
         let todayLine = dateLine.string(from: Date()).uppercased()
         XCTAssertTrue(waitForLabelContaining(dateOnly, todayLine, timeout: 15), "날짜만 스탬프에 오늘 날짜가 없어요: \(dateOnly.label)")
+        let shortDate = DateFormatter()
+        shortDate.locale = Locale(identifier: "en_US_POSIX")
+        shortDate.dateFormat = "MMM d"
+        let enShort = element("stamp.preset.date.enShort")
+        XCTAssertTrue(waitForLabelContaining(enShort, shortDate.string(from: Date()).uppercased(), timeout: 15), "영문 날짜 스티커가 오늘이 아니에요: \(enShort.label)")
+        let parts = Self.calendar.dateComponents([.month, .day], from: Date())
+        let korean = element("stamp.preset.date.korean")
+        XCTAssertTrue(waitForLabelContaining(korean, "\(parts.month ?? 0)월 \(parts.day ?? 0)일", timeout: 15), "한글 날짜 스티커가 오늘이 아니에요: \(korean.label)")
+        let enLong = element("stamp.preset.date.enLong")
+        enLong.tap()
+        XCTAssertTrue(waitFor { enLong.isSelected }, "영문 날짜 스티커가 선택되지 않았어요")
         shot("stamp-date")
+
+        // 마지막은 ENGLISH 의 no zero day (블랙 · 오른쪽 위는 그대로) 로 저장한다
         element("stamp.group.english").tap()
+        XCTAssertTrue(noZero.waitForExistence(timeout: 10), "ENGLISH 탭에 no zero day 가 없어요")
+        noZero.tap()
+        XCTAssertTrue(waitFor { noZero.isSelected }, "no zero day 가 다시 선택되지 않았어요")
+        XCTAssertTrue(element("stamp.tone.black").isSelected && element("stamp.position.topTrailing").isSelected, "색 · 위치가 바뀌었어요")
+        shot("stamp-english")
         let save = element("stamp.save")
         XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")
         save.tap()
@@ -183,7 +223,7 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("detail.share").exists, "9:16 저장/공유 버튼이 없어요")
         element("detail.editStamp").tap()
         XCTAssertTrue(element("stamp.preset.en.noZeroDay").waitForExistence(timeout: 15), "스탬프 바꾸기 화면이 열리지 않았어요")
-        XCTAssertTrue(waitFor { self.element("stamp.preset.en.noZeroDay").isSelected }, "저장한 스탬프(NO ZERO DAY)가 남아 있지 않아요")
+        XCTAssertTrue(waitFor { self.element("stamp.preset.en.noZeroDay").isSelected }, "저장한 스탬프(no zero day)가 남아 있지 않아요")
         XCTAssertTrue(element("stamp.tone.black").isSelected, "저장한 색(블랙)이 남아 있지 않아요")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "스탬프 화면에서 상세로 돌아오지 않았어요")
@@ -192,6 +232,49 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 없음", timeout: 15), "삭제해도 오늘 칸에 기록이 남아 있어요")
         XCTAssertEqual(cutCount(), startCount, "삭제 후 컷 수가 그대로예요")
         shot("home-deleted")
+    }
+
+    // MARK: - 앱 테마
+
+    func testDThemeChangesAndPersists() throws {
+        app.launch()
+        let themeButton = element("home.theme")
+        XCTAssertTrue(themeButton.waitForExistence(timeout: 30), "홈에 테마 버튼이 없어요")
+        themeButton.tap()
+        XCTAssertTrue(element("theme.preview").waitForExistence(timeout: 15), "테마 시트가 열리지 않았어요")
+        XCTAssertTrue(element("theme.custom").exists, "직접 고르기(ColorPicker)가 없어요")
+        for accent in ["lime", "coral", "sky", "lavender", "orange"] {
+            XCTAssertTrue(element("theme.accent.\(accent)").exists, "포인트 색 \(accent) 가 없어요")
+        }
+
+        let light = element("theme.mode.light")
+        light.tap()
+        XCTAssertTrue(waitFor { light.isSelected }, "라이트 모드가 선택되지 않았어요")
+        let coral = element("theme.accent.coral")
+        coral.tap()
+        XCTAssertTrue(waitFor { coral.isSelected }, "코랄 핑크가 선택되지 않았어요")
+        shot("theme-sheet")
+
+        element("theme.done").tap()
+        XCTAssertTrue(waitFor { !self.element("theme.preview").exists }, "테마 시트가 닫히지 않았어요")
+        XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 15), "홈으로 돌아오지 않았어요")
+        shot("home-themed")
+
+        // 앱을 껐다 켜도 고른 테마가 남아 있다
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(themeButton.waitForExistence(timeout: 30), "다시 켠 뒤 테마 버튼이 없어요")
+        shot("home-themed-relaunch")
+        themeButton.tap()
+        XCTAssertTrue(element("theme.preview").waitForExistence(timeout: 15), "테마 시트가 다시 열리지 않았어요")
+        XCTAssertTrue(waitFor { light.isSelected && coral.isSelected }, "다시 켜니 테마(라이트 · 코랄)가 풀렸어요")
+
+        // 기본(다크 · 네온 라임)으로 되돌려 다른 테스트 · 캡처에 영향을 주지 않는다
+        element("theme.reset").tap()
+        XCTAssertTrue(waitFor { self.element("theme.mode.dark").isSelected && self.element("theme.accent.lime").isSelected }, "기본 테마로 돌아가지 않았어요")
+        shot("theme-reset")
+        element("theme.done").tap()
+        XCTAssertTrue(waitFor { !self.element("theme.preview").exists }, "테마 시트가 닫히지 않았어요")
     }
 
     // MARK: - 도우미

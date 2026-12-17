@@ -75,6 +75,134 @@ extension DebugSelfTest {
         return nil
     }
 
+    // MARK: - 그래픽 · 종목 · 날짜 스티커
+
+    static func stickerRenderChecks() -> String? {
+        let context = StampContext(day: probeDay, countInMonth: 3, category: .tennis)
+        let stickers = StampPreset.all.filter(\.isSticker)
+        guard stickers.count >= 9 + 12 + 3 else { return "only \(stickers.count) stickers" }
+        let positions = StampSelection.Position.allCases
+        let saturated: (SelfTestPixels.Pixel) -> Bool = { p in
+            p.a > 240 && max(p.r, p.g, p.b) - min(p.r, p.g, p.b) > 100
+        }
+
+        for (index, preset) in stickers.enumerated() {
+            let position = positions[index % positions.count]
+            let tone: StampSelection.Tone = index.isMultiple(of: 2) ? .white : .black
+            let image = StampRenderer.overlayImage(
+                StampSelection(presetID: preset.id, tone: tone, position: position), context: context, canvasSize: canvas
+            )
+            guard let p = SelfTestPixels(image) else { return "\(preset.id): bitmap" }
+            let isTop = position == .topLeading || position == .topTrailing
+            let isLeading = position == .topLeading || position == .bottomLeading
+            let corner = CGRect(x: isLeading ? 0 : 540, y: isTop ? 0 : 1920 - 700, width: 540, height: 700)
+            guard p.maxAlpha(in: corner) > 200 else { return "\(preset.id): nothing at \(position.rawValue)" }
+            let otherBand = CGRect(x: 0, y: isTop ? 1920 - 700 : 0, width: 1080, height: 700)
+            guard p.maxAlpha(in: otherBand) == 0 else { return "\(preset.id): drawn in the opposite band" }
+            let otherSide = CGRect(x: isLeading ? 700 : 0, y: 0, width: 380, height: 1920)
+            guard p.maxAlpha(in: otherSide) == 0 else { return "\(preset.id): drawn on the opposite side" }
+            guard p.maxAlpha(in: CGRect(x: 0, y: 1920 - 180, width: 1080, height: 180)) == 0 else { return "\(preset.id): bottom inset" }
+            // 다이컷 테두리 · 알약 바탕이 고른 색(화이트/블랙)으로 나온다
+            if tone == .white {
+                guard p.containsNearWhite(in: corner) else { return "\(preset.id): no white outline" }
+            } else {
+                guard p.containsOpaqueDark(in: corner) else { return "\(preset.id): no black outline" }
+            }
+            // 그래픽 · 종목 스티커는 단색 아이콘이 아니라 컬러 포인트가 있다
+            if preset.group == .sticker || preset.group == .sport {
+                guard p.contains(in: corner, where: saturated) else { return "\(preset.id): no color accent" }
+            }
+        }
+
+        // 대표 색 확인 (라임 배터리 · 핑크 하트 · 라임 테니스공 · 파란 물결 · 빨간 글러브 · 오렌지 탁구공)
+        let colorChecks: [(String, String, (SelfTestPixels.Pixel) -> Bool)] = [
+            ("st.battery", "lime", { $0.a > 240 && $0.g > 220 && $0.r > 150 && $0.b < 120 }),
+            ("st.pixelHeart", "pink", { $0.a > 240 && $0.r > 220 && $0.g < 120 && $0.b > 90 }),
+            ("sp.tennis", "lime ball", { $0.a > 240 && $0.g > 220 && $0.r > 150 && $0.b < 120 }),
+            ("sp.swimming", "blue", { $0.a > 240 && $0.b > 200 && $0.r < 120 }),
+            ("sp.boxing", "red glove", { $0.a > 240 && $0.r > 200 && $0.g < 80 && $0.b < 90 }),
+            ("sp.tableTennis", "orange ball", { $0.a > 240 && $0.r > 230 && $0.g > 110 && $0.g < 190 && $0.b < 80 }),
+        ]
+        for (id, name, test) in colorChecks {
+            let image = StampRenderer.overlayImage(
+                StampSelection(presetID: id, tone: .white, position: .topLeading), context: context, canvasSize: canvas
+            )
+            guard let p = SelfTestPixels(image), p.contains(in: CGRect(x: 0, y: 0, width: 540, height: 700), where: test) else {
+                return "\(id): no \(name) pixels"
+            }
+        }
+
+        // 벡터라 캔버스가 2배면 스티커도 2배 (흐릿하게 늘리지 않는다)
+        let wideCanvas = CGSize(width: 2160, height: 3840)
+        guard let one = SelfTestPixels(StampRenderer.overlayImage(
+            StampSelection(presetID: "st.heartRate", tone: .white, position: .topLeading), context: context, canvasSize: canvas)),
+            let two = SelfTestPixels(StampRenderer.overlayImage(
+            StampSelection(presetID: "st.heartRate", tone: .white, position: .topLeading), context: context, canvasSize: wideCanvas)),
+            let right1 = one.rightmostOpaqueX(in: CGRect(x: 0, y: 0, width: 1080, height: 700)),
+            let right2 = two.rightmostOpaqueX(in: CGRect(x: 0, y: 0, width: 2160, height: 1400)),
+            abs(Double(right2) - Double(right1) * 2) < 12
+        else { return "sticker does not scale with the canvas" }
+
+        // 편집기 칩 그림 · 글자 스탬프는 그림 없음 · 없는 이미지 스티커는 그리지 않음
+        guard let battery = StampPreset.preset(id: "st.battery"),
+              let thumb = StampRenderer.thumbnail(for: battery, context: context, tone: .white, height: 60),
+              abs(thumb.size.height - 60) < 0.5, thumb.size.width > 60
+        else { return "thumbnail" }
+        guard let done = StampPreset.preset(id: "en.done"),
+              StampRenderer.thumbnail(for: done, context: context, tone: .white, height: 60) == nil
+        else { return "text stamp should have no thumbnail" }
+        guard StickerArtwork.image(name: "daycut.selftest.missing", displayHeight: 200).displaySize(scale: 1) == nil else {
+            return "missing image sticker should have no size"
+        }
+
+        exportSheets(context: context)
+        return nil
+    }
+
+    /// 스티커 · 글자 스탬프 모음을 1080×1920 PNG 로 남긴다 (CI 가 DAYCUT_EXPORT_DIR 를 줄 때만).
+    /// screenshots 브랜치에서 원본 크기로 선명한지 눈으로 확인하는 용도.
+    private static func exportSheets(context: StampContext) {
+        guard let dir = ProcessInfo.processInfo.environment["DAYCUT_EXPORT_DIR"], !dir.isEmpty else { return }
+        let sheets: [(String, [StampPreset], Int, CGFloat)] = [
+            ("sheet-1-graphic", StampPreset.stickers + StampPreset.dateSport.filter(\.isSticker), 3, 0.8),
+            ("sheet-2-sport", StampPreset.sports, 3, 0.8),
+            ("sheet-3-text", (StampPreset.korean + StampPreset.english + StampPreset.dateSport.filter { !$0.isSticker }).filter(\.listed), 2, 0.6),
+        ]
+        for (name, presets, columns, scale) in sheets {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            let image = UIGraphicsImageRenderer(size: canvas, format: format).image { ctx in
+                let colors = [UIColor(red: 0.28, green: 0.33, blue: 0.4, alpha: 1).cgColor, UIColor(red: 0.62, green: 0.6, blue: 0.56, alpha: 1).cgColor]
+                if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1]) {
+                    ctx.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: canvas.height), options: [])
+                }
+                let cellWidth = (canvas.width - 80) / CGFloat(columns)
+                var y: CGFloat = 60
+                var rowHeight: CGFloat = 0
+                for (index, preset) in presets.enumerated() {
+                    let column = index % columns
+                    if column == 0, index > 0 {
+                        y += rowHeight + 44
+                        rowHeight = 0
+                    }
+                    let tone: StampSelection.Tone = (index / columns + column).isMultiple(of: 2) ? .white : .black
+                    let selection = StampSelection(presetID: preset.id, tone: tone, position: .topLeading)
+                    guard let block = StampRenderer.block(for: selection, context: context, scale: scale) else { continue }
+                    block.draw(CGPoint(x: 40 + CGFloat(column) * cellWidth + max(0, (cellWidth - block.size.width) / 2), y: y))
+                    rowHeight = max(rowHeight, block.size.height)
+                }
+            }
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name).png")
+            do {
+                try image.pngData()?.write(to: url)
+                print("[selftest] exported \(url.lastPathComponent)")
+            } catch {
+                print("[selftest] export \(name) failed: \(error)")
+            }
+        }
+    }
+
     // MARK: - 스탬프 바꾸기 저장
 
     static func stampUpdateRoundTrip() async -> String? {
@@ -379,6 +507,16 @@ struct SelfTestPixels {
             return result < 255
         }
         return result
+    }
+
+    /// 조건에 맞는 픽셀이 있는지
+    func contains(in rect: CGRect, where test: (Pixel) -> Bool) -> Bool {
+        var found = false
+        scan(rect) { p in
+            found = test(p)
+            return !found
+        }
+        return found
     }
 
     /// 거의 흰 픽셀이 있는지

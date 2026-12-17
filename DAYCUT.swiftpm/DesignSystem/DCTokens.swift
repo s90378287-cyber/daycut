@@ -1,31 +1,45 @@
 import SwiftUI
 
-/// DAYCUT 색 토큰. 중성적인 블랙 · 오프화이트 + 포인트 1색(라임).
+/// DAYCUT 색 토큰. 바탕 · 글자는 배경 모드(다크 · 라이트), 포인트 색은 사용자가 고른 테마(`ThemeStore`)를 따른다.
 /// 화면 코드에서 색을 직접 쓰지 않고 이 토큰만 쓴다.
+/// 화면 body 에서 읽으면 테마가 바뀔 때 (Observation) 바로 다시 그려진다.
 enum DCColor {
-    /// 앱 바탕 (거의 검정)
-    static let background = Color(red: 0.055, green: 0.055, blue: 0.055)
+    private static var theme: AppTheme { ThemeStore.shared.theme }
+    private static var palette: AppTheme.Palette { theme.palette }
+
+    /// 앱 바탕
+    static var background: Color { Color(palette.background) }
     /// 카드 · 빈 날짜 칸
-    static let surface = Color(red: 0.11, green: 0.11, blue: 0.11)
-    /// 한 단계 밝은 면 (선택된 칩 바탕 등)
-    static let surfaceRaised = Color(red: 0.17, green: 0.17, blue: 0.17)
+    static var surface: Color { Color(palette.surface) }
+    /// 한 단계 다른 면 (꺼진 버튼 바탕 등)
+    static var surfaceRaised: Color { Color(palette.surfaceRaised) }
     /// 구분선
-    static let line = Color.white.opacity(0.12)
+    static var line: Color { Color(palette.textPrimary).opacity(palette.lineOpacity) }
     /// 기본 글자
-    static let textPrimary = Color(red: 0.96, green: 0.96, blue: 0.94)
+    static var textPrimary: Color { Color(palette.textPrimary) }
     /// 보조 글자
-    static let textSecondary = Color.white.opacity(0.56)
+    static var textSecondary: Color { Color(palette.textPrimary).opacity(palette.textSecondaryOpacity) }
     /// 흐린 글자 (아직 오지 않은 날 등)
-    static let textTertiary = Color.white.opacity(0.26)
-    /// 포인트 (라임) — 주요 버튼 · 오늘 표시 · 배지
-    static let accent = Color(red: 0.86, green: 1.0, blue: 0.24)
-    /// 포인트 위 글자
-    static let onAccent = Color(red: 0.055, green: 0.055, blue: 0.055)
+    static var textTertiary: Color { Color(palette.textPrimary).opacity(palette.textTertiaryOpacity) }
+    /// 포인트 — 주요 버튼 · 오늘 표시 · 배지 · 선택된 칩 (바탕으로 쓴다)
+    static var accent: Color { Color(theme.accentRGB) }
+    /// 포인트 위 글자 (포인트 밝기에 따라 검정 · 흰색 자동)
+    static var onAccent: Color { Color(theme.onAccentRGB) }
+    /// 바탕 위 글자 · 아이콘으로 쓰는 포인트 (라이트 바탕에서 밝은 포인트는 어둡게 보정)
+    static var accentInk: Color { Color(theme.accentInkRGB) }
     /// 경고 · 오류 안내
     static let warning = Color(red: 1.0, green: 0.42, blue: 0.29)
     /// 스탬프 흰색 · 검정
     static let stampWhite = Color.white
     static let stampBlack = Color(red: 0.04, green: 0.04, blue: 0.04)
+    /// SwiftUI 색 모드 (다크 · 라이트)
+    static var colorScheme: ColorScheme { theme.mode == .dark ? .dark : .light }
+}
+
+extension Color {
+    init(_ rgb: ThemeRGB) {
+        self.init(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue, opacity: 1)
+    }
 }
 
 /// 글꼴 토큰. 시스템 서체만 쓴다 (숫자는 고정폭으로 맞춘다).
