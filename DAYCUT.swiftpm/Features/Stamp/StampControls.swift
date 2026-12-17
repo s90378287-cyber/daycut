@@ -121,6 +121,7 @@ struct StampControls: View {
                 StickerTile(
                     image: StickerThumbnails.image(for: preset, context: context, tone: thumbnailTone, height: thumbnailHeight),
                     height: thumbnailHeight,
+                    caption: preset.group == .sport ? title : nil,
                     isSelected: isSelected
                 )
             } else {
@@ -173,23 +174,33 @@ struct StampControls: View {
     }
 }
 
-/// 스티커 고르기 타일 (선택되면 포인트 색 테두리)
+/// 스티커 고르기 타일 (선택되면 포인트 색 테두리).
+/// 종목 스티커는 그림에 글자가 없어서 타일 아래에 작은 이름표(caption)를 단다.
 private struct StickerTile: View {
     let image: UIImage?
     let height: CGFloat
+    var caption: String? = nil
     let isSelected: Bool
 
     var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-            } else {
-                Color.clear
+        VStack(spacing: DCSpacing.xxs) {
+            Group {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(height: height)
+            if let caption {
+                Text(caption)
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textSecondary)
+                    .lineLimit(1)
             }
         }
-        .frame(height: height)
         .frame(minWidth: height)
         .padding(DCSpacing.s)
         .background(

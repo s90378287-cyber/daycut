@@ -85,6 +85,24 @@ extension DebugSelfTest {
         let saturated: (SelfTestPixels.Pixel) -> Bool = { p in
             p.a > 240 && max(p.r, p.g, p.b) - min(p.r, p.g, p.b) > 100
         }
+        // 종목 스티커는 채도를 낮춘 팔레트(세이지 · 로즈 · 모브 …)라서 기준을 낮춘다 (회색 · 흑백만 걸러 낸다)
+        let mutedAccent: (SelfTestPixels.Pixel) -> Bool = { p in
+            p.a > 240 && max(p.r, p.g, p.b) - min(p.r, p.g, p.b) > 60
+        }
+
+        // 종목 스티커: 그림 안에 글자 없음 · 원형 배지 없이 오프화이트 다이컷 테두리
+        for category in WorkoutCategory.allCases {
+            let art = StickerLibrary.sport(category)
+            for element in art.elements {
+                if case .text = element { return "sp.\(category.rawValue): text inside the sticker" }
+            }
+            guard art.elements.count >= 4 else { return "sp.\(category.rawValue): too few shapes" }
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            art.whiteOutline.getRed(&r, green: &g, blue: &b, alpha: &a)
+            guard art.outline > 0, abs(r - 250 / 255) < 0.01, abs(g - 249 / 255) < 0.01, abs(b - 246 / 255) < 0.01 else {
+                return "sp.\(category.rawValue): outline is not off-white #FAF9F6"
+            }
+        }
 
         for (index, preset) in stickers.enumerated() {
             let position = positions[index % positions.count]
@@ -109,19 +127,23 @@ extension DebugSelfTest {
                 guard p.containsOpaqueDark(in: corner) else { return "\(preset.id): no black outline" }
             }
             // 그래픽 · 종목 스티커는 단색 아이콘이 아니라 컬러 포인트가 있다
-            if preset.group == .sticker || preset.group == .sport {
+            if preset.group == .sticker {
                 guard p.contains(in: corner, where: saturated) else { return "\(preset.id): no color accent" }
+            } else if preset.group == .sport {
+                guard p.contains(in: corner, where: mutedAccent) else { return "\(preset.id): no color accent" }
             }
         }
 
-        // 대표 색 확인 (라임 배터리 · 핑크 하트 · 라임 테니스공 · 파란 물결 · 빨간 글러브 · 오렌지 탁구공)
+        // 대표 색 확인 (라임 배터리 · 핑크 하트 · 라임 테니스공 #D4EC47 · 아쿠아 고글 #78C6E7
+        //              · 레드 글러브 #B83B3B · 테라코타 탁구 패들 #D95D4C · 세이지 필라테스 매트 #7FB3A8)
         let colorChecks: [(String, String, (SelfTestPixels.Pixel) -> Bool)] = [
             ("st.battery", "lime", { $0.a > 240 && $0.g > 220 && $0.r > 150 && $0.b < 120 }),
             ("st.pixelHeart", "pink", { $0.a > 240 && $0.r > 220 && $0.g < 120 && $0.b > 90 }),
             ("sp.tennis", "lime ball", { $0.a > 240 && $0.g > 220 && $0.r > 150 && $0.b < 120 }),
-            ("sp.swimming", "blue", { $0.a > 240 && $0.b > 200 && $0.r < 120 }),
-            ("sp.boxing", "red glove", { $0.a > 240 && $0.r > 200 && $0.g < 80 && $0.b < 90 }),
-            ("sp.tableTennis", "orange ball", { $0.a > 240 && $0.r > 230 && $0.g > 110 && $0.g < 190 && $0.b < 80 }),
+            ("sp.swimming", "aqua goggles", { $0.a > 240 && $0.r < 150 && $0.g > 170 && $0.b > 210 }),
+            ("sp.boxing", "red glove", { $0.a > 240 && $0.r > 160 && $0.g < 90 && $0.b < 90 }),
+            ("sp.tableTennis", "terracotta paddle", { $0.a > 240 && $0.r > 200 && $0.g > 70 && $0.g < 120 && $0.b < 100 }),
+            ("sp.pilates", "sage mat", { $0.a > 240 && $0.r > 105 && $0.r < 150 && $0.g > 160 && $0.b > 145 && $0.b < 190 }),
         ]
         for (id, name, test) in colorChecks {
             let image = StampRenderer.overlayImage(
