@@ -130,9 +130,11 @@ extension DebugSelfTest {
     static func videoCardExport() async -> String? {
         let root = makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
+        var stage = "write source"
         do {
             let source = root.appendingPathComponent("source.mov")
             try await writeTestVideo(to: source, seconds: 4, width: 640, height: 360, rotated: true)
+            stage = "export card"
             let output = try await StoryExporter.exportCard(
                 .video(url: source, start: 1, length: 2),
                 stamp: StampSelection(presetID: "en.daycut", tone: .white, position: .topTrailing),
@@ -140,12 +142,14 @@ extension DebugSelfTest {
             )
             defer { try? FileManager.default.removeItem(at: output.url.deletingLastPathComponent()) }
             guard output.isVideo, output.url.pathExtension == "mp4" || output.url.pathExtension == "mov" else { return "not video" }
+            stage = "read card"
             let asset = AVURLAsset(url: output.url)
             let duration = try await asset.load(.duration).seconds
             guard abs(duration - 2) < 0.2 else { return "card duration \(duration)" }
             guard let track = try await asset.loadTracks(withMediaType: .video).first else { return "no video track" }
             let size = try await track.load(.naturalSize)
             guard size == canvas else { return "card video size \(size)" }
+            stage = "card frame"
             guard let frame = try await frame(of: output.url, at: 1.0) else { return "no frame" }
             for (x, y) in [(4, 4), (1075, 1915)] where frame.pixel(x, y).r < 20 {
                 return "video card corner (\(x),\(y)) is black"
@@ -155,7 +159,7 @@ extension DebugSelfTest {
             guard !frame.containsNearWhite(in: CGRect(x: 0, y: 1200, width: 1080, height: 720)) else { return "stamp flipped to bottom" }
             return nil
         } catch {
-            return "error \(error)"
+            return "error at \(stage): \(error)"
         }
     }
 
@@ -164,6 +168,7 @@ extension DebugSelfTest {
     static func recapExport() async -> String? {
         let root = makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
+        var stage = "write source"
         do {
             let source = root.appendingPathComponent("source.mov")
             try await writeTestVideo(to: source, seconds: 4, width: 640, height: 360, rotated: true)
@@ -179,10 +184,12 @@ extension DebugSelfTest {
                 StoryComposer.Segment(media: .video(url: source, timeRange: nil), overlay: badge2),
             ]
             let output = root.appendingPathComponent("recap.mp4")
+            stage = "export recap"
             try await StoryComposer.export(
                 segments, options: StoryComposer.Options(transition: .crossfade, audio: .original), to: output
             )
 
+            stage = "read recap"
             let asset = AVURLAsset(url: output)
             let duration = try await asset.load(.duration).seconds
             // 1.2 + 1.5 + 4.0 - 디졸브 0.3 × 2
@@ -208,6 +215,7 @@ extension DebugSelfTest {
 
             // 무음 옵션 + 컷 전환
             let muted = root.appendingPathComponent("muted.mp4")
+            stage = "export muted"
             try await StoryComposer.export(
                 Array(segments.dropFirst()), options: StoryComposer.Options(transition: .cut, audio: .muted), to: muted
             )
@@ -216,7 +224,7 @@ extension DebugSelfTest {
             print(String(format: "[selftest] recap %.2fs, cut-only %.2fs", duration, mutedDuration))
             return nil
         } catch {
-            return "error \(error)"
+            return "error at \(stage): \(error)"
         }
     }
 

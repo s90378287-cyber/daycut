@@ -114,11 +114,13 @@ jobs:
           echo "::endgroup::"
           mkdir -p "$RUNNER_TEMP/shots"
           echo "$SELFTEST" | tr -d '\r' | grep -E "^\[selftest\]|SELFTEST" > "$RUNNER_TEMP/shots/selftest.txt" || true
+          # 자체 점검이 실패해도 화면 캡처 · UI 테스트까지 돌려 한 번에 결과를 모은다. 실패는 마지막 단계에서 알린다.
           if ! echo "$SELFTEST" | grep -q "SELFTEST PASS"; then
             echo "::error::Self-test did not pass"
-            exit 1
+            echo "$SELFTEST" | tr -d '\r' | grep -E "FAIL" > "$RUNNER_TEMP/selftest-failed" || echo "no output" > "$RUNNER_TEMP/selftest-failed"
+          else
+            echo "Self-test passed"
           fi
-          echo "Self-test passed"
 
           OUT="$RUNNER_TEMP/shots"
           shoot() {
@@ -169,6 +171,16 @@ jobs:
           echo "Swift files compiled for UI test app: $(grep -cE '^SwiftCompile .*DAYCUT\.swiftpm/.*\.swift' "$RUNNER_TEMP/uitest.log" || true)"
           ls -la "$RUNNER_TEMP/shots/uitest" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/uitest.log"
+
+      - name: Fail if the self-test failed
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/selftest-failed" ]; then
+            cat "$RUNNER_TEMP/selftest-failed"
+            echo "::error::Self-test failed (see the self-test step and selftest.txt on the screenshots branch)"
+            exit 1
+          fi
+          echo "Self-test passed"
 
       - name: Publish screenshots to the screenshots branch
         # 같은 저장소의 PR 도 올린다 (머지 전에 화면을 확인하려고). 포크 PR 은 쓰기 권한이 없어 건너뛴다.

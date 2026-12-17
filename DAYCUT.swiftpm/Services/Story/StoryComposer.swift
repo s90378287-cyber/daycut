@@ -55,9 +55,41 @@ enum StoryComposer {
         var kenBurnsScale: CGFloat = 1.08
     }
 
-    struct ComposeError: LocalizedError {
+    struct ComposeError: LocalizedError, CustomStringConvertible {
         let reason: String
         var errorDescription: String? { "영상을 만들지 못했어요. (\(reason))" }
+        var description: String { "ComposeError(\(reason))" }
+    }
+
+    /// 단계 이름을 붙여 오류를 다시 던진다 (어느 단계에서 실패했는지 남기기 위해)
+    private static func step<T>(_ name: String, _ work: () async throws -> T) async throws -> T {
+        do {
+            return try await work()
+        } catch let error as ComposeError {
+            throw error
+        } catch {
+            throw ComposeError(reason: "\(name): \(describe(error))")
+        }
+    }
+
+    private static func stepSync<T>(_ name: String, _ work: () throws -> T) throws -> T {
+        do {
+            return try work()
+        } catch let error as ComposeError {
+            throw error
+        } catch {
+            throw ComposeError(reason: "\(name): \(describe(error))")
+        }
+    }
+
+    /// NSError 도메인 · 코드 (+ 안쪽 오류) 를 짧게
+    static func describe(_ error: Error) -> String {
+        let ns = error as NSError
+        var text = "\(ns.domain) \(ns.code)"
+        if let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError {
+            text += " <- \(underlying.domain) \(underlying.code)"
+        }
+        return text
     }
 
     /// 합성한 결과 (내보내기 전). 자체 점검에서도 쓴다.
@@ -89,7 +121,7 @@ enum StoryComposer {
         await session.export()
         guard session.status == .completed else {
             try? FileManager.default.removeItem(at: outputURL)
-            throw ComposeError(reason: session.error?.localizedDescription ?? "status \(session.status.rawValue)")
+            throw ComposeError(reason: "export: " + (session.error.map(describe) ?? "status \(session.status.rawValue)"))
         }
     }
 
@@ -122,7 +154,7 @@ enum StoryComposer {
                     url = temporaryURL(extension: "mov")
                     temporaryFiles.append(url)
                     let filled = StoryRenderer.filledImage(image, canvasSize: options.renderSize)
-                    try await StillClipWriter.write(filled, duration: duration, to: url)
+                    try await step("still clip") { try await StillClipWriter.write(filled, duration: duration, to: url) }
                 case .stillFile(let fileURL, let duration):
                     guard let filled = autoreleasepool(invoking: { () -> UIImage? in
                         UIImage(contentsOfFile: fileURL.path).map {
@@ -131,15 +163,15 @@ enum StoryComposer {
                     }) else { throw ComposeError(reason: "photo \(fileURL.lastPathComponent)") }
                     url = temporaryURL(extension: "mov")
                     temporaryFiles.append(url)
-                    try await StillClipWriter.write(filled, duration: duration, to: url)
+                    try await step("photo clip") { try await StillClipWriter.write(filled, duration: duration, to: url) }
                 }
                 let asset = AVURLAsset(url: url)
-                guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                guard let videoTrack = try await step("load video track", { try await asset.loadTracks(withMediaType: .video).first }) else {
                     throw ComposeError(reason: "no video track")
                 }
-                let audioTrack = try await asset.loadTracks(withMediaType: .audio).first
-                let (naturalSize, transform) = try await videoTrack.load(.naturalSize, .preferredTransform)
-                let trackRange = try await videoTrack.load(.timeRange)
+                let audioTrack = try await step("load audio track") { try await asset.loadTracks(withMediaType: .audio).first }
+                let (naturalSize, transform) = try await step("load size") { try await videoTrack.load(.naturalSize, .preferredTransform) }
+                let trackRange = try await step("load time range") { try await videoTrack.load(.timeRange) }
                 var sourceRange = range.map { CMTimeRangeGetIntersection($0, otherRange: trackRange) } ?? trackRange
                 if sourceRange.duration.seconds <= 0.05 { sourceRange = trackRange }
                 prepared.append(Prepared(
@@ -180,12 +212,16 @@ enum StoryComposer {
         var audioRamps: [(track: Int, range: CMTimeRange, from: Float, to: Float)] = []
         for (index, item) in prepared.enumerated() {
             starts.append(cursor)
-            try videoTracks[index % 2].insertTimeRange(item.sourceRange, of: item.videoTrack, at: cursor)
+            try stepSync("insert video \(index)") {
+                try videoTracks[index % 2].insertTimeRange(item.sourceRange, of: item.videoTrack, at: cursor)
+            }
             if wantsAudio, let audio = item.audioTrack {
-                let audioTrackRange = try await audio.load(.timeRange)
+                let audioTrackRange = try await step("load audio range") { try await audio.load(.timeRange) }
                 let audioRange = CMTimeRangeGetIntersection(item.sourceRange, otherRange: audioTrackRange)
                 if audioRange.duration > .zero {
-                    try audioTracks[index % 2].insertTimeRange(audioRange, of: audio, at: cursor)
+                    try stepSync("insert audio \(index)") {
+                        try audioTracks[index % 2].insertTimeRange(audioRange, of: audio, at: cursor)
+                    }
                     if overlap > .zero {
                         if index > 0 {
                             audioRamps.append((index % 2, CMTimeRange(start: cursor, duration: overlap), 0, 1))

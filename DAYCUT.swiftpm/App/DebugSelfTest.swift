@@ -26,7 +26,18 @@ enum DebugSelfTest {
         }
     }
 
+    /// 모든 점검을 끝까지 돌리고 실패한 것을 모두 모아 돌려준다 (CI 한 번에 실패를 다 보기 위해).
     private static func runAll() async -> String? {
+        var failures: [String] = []
+        func record(_ name: String, _ reason: String?) {
+            if let reason {
+                print("[selftest] \(name) FAIL \(reason)")
+                failures.append("[\(name)] \(reason)")
+            } else {
+                print("[selftest] \(name) ok")
+            }
+        }
+
         let syncChecks: [(String, () -> String?)] = [
             ("dates", dateChecks),
             ("stamps", stampChecks),
@@ -34,8 +45,7 @@ enum DebugSelfTest {
             ("stampRender", stampRenderChecks),
         ]
         for (name, check) in syncChecks {
-            if let reason = check() { return "[\(name)] \(reason)" }
-            print("[selftest] \(name) ok")
+            record(name, check())
         }
 
         let asyncChecks: [(String, () async -> String?)] = [
@@ -48,10 +58,9 @@ enum DebugSelfTest {
             ("recap", recapExport),
         ]
         for (name, check) in asyncChecks {
-            if let reason = await check() { return "[\(name)] \(reason)" }
-            print("[selftest] \(name) ok")
+            record(name, await check())
         }
-        return nil
+        return failures.isEmpty ? nil : failures.joined(separator: " | ")
     }
 
     // MARK: - 날짜 · 스탬프 · 구간 계산
