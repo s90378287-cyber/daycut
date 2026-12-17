@@ -128,6 +128,8 @@ enum StoryComposer {
     // MARK: - 합성
 
     private struct Prepared {
+        /// 트랙은 자기 asset 을 약하게만 잡는다. asset 이 먼저 풀리면 insertTimeRange 가 -11800/-12780 으로 실패하므로 함께 들고 있는다.
+        let asset: AVURLAsset
         let videoTrack: AVAssetTrack
         let audioTrack: AVAssetTrack?
         let sourceRange: CMTimeRange
@@ -175,6 +177,7 @@ enum StoryComposer {
                 var sourceRange = range.map { CMTimeRangeGetIntersection($0, otherRange: trackRange) } ?? trackRange
                 if sourceRange.duration.seconds <= 0.05 { sourceRange = trackRange }
                 prepared.append(Prepared(
+                    asset: asset,
                     videoTrack: videoTrack,
                     audioTrack: audioTrack,
                     sourceRange: sourceRange,

@@ -97,14 +97,21 @@ final class DaycutUITests: XCTestCase {
         element("addCut.category.gym").tap()
         library.tap()
 
-        // 시스템 사진 고르기 화면에서 첫 사진(또는 영상)을 누른다
+        // 시스템 사진 고르기 화면에서 첫 사진(또는 영상)을 누른다.
+        // 사진 고르기는 다른 프로세스에서 그려져 사진 칸이 접근성 요소로 안 보일 수 있다 → 그때는 화면 위치로 누른다.
         var asset: XCUIElement?
-        XCTAssertTrue(waitFor(timeout: 30) {
+        _ = waitFor(timeout: 30) {
             asset = firstPickerAsset()
             return asset != nil
-        }, "사진 고르기 화면에 사진이 없어요")
+        }
         shot("photo-picker")
-        asset?.tap()
+        if let asset {
+            asset.tap()
+        } else {
+            print("[uitest] picker cells not exposed; tapping the first grid column by position")
+            // 첫 줄 · 둘째 줄 첫 칸 어디든 사진이다 (안내 배너가 있으면 첫 줄, 없으면 둘째 줄)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.165, dy: 0.43)).tap()
+        }
 
         let next = element("addCut.next")
         XCTAssertTrue(waitFor(timeout: 60) { next.exists && next.isEnabled }, "사진을 골라도 [다음] 버튼이 켜지지 않았어요")
@@ -207,9 +214,17 @@ final class DaycutUITests: XCTestCase {
 
     /// 시스템 사진 고르기 화면의 사진 칸 (우리 화면의 작은 아이콘 그림은 빼고, 누를 수 있는 큰 그림)
     private func firstPickerAsset() -> XCUIElement? {
-        app.images.allElementsBoundByIndex.first { image in
-            image.exists && image.frame.width > 60 && image.frame.height > 60 && image.isHittable
+        let screen = app.frame
+        for query in [app.images, app.cells] {
+            if let found = query.allElementsBoundByIndex.first(where: { item in
+                item.exists && item.frame.width > 60 && item.frame.height > 60
+                    && item.frame.width < screen.width * 0.6 && item.frame.minY > screen.height * 0.25
+                    && !item.identifier.hasPrefix("addCut") && item.isHittable
+            }) {
+                return found
+            }
         }
+        return nil
     }
 
     /// "3 CUTS" → 3
