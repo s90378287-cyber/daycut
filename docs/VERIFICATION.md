@@ -6,6 +6,8 @@
 |---|---|---|---|
 | 2026-12-17 | 1~3단계 첫 코드 (패키지 · 모델 · 저장소 · 홈 캘린더 · 기록 추가 · 상세) | 미확인 | 첫 Actions 실행(PR #1)은 계정 결제 한도로 작업이 시작되지 않음 — 컴파일 근거 없음 |
 | 2026-12-17 | 4~5단계 코드 (스탬프 편집 · 9:16 카드 · 월간 결산 영상) | 미확인 | 아직 GitHub Actions 결과 없음 (저장소 공개 후 한 번에 돌릴 예정) |
+| 2026-12-17 | 전체 Swift 파일 문법 (40개) | 문법만 통과 | Linux Swift 6.0.3 `swiftc -parse -swift-version 5` — 오류 0. 타입 · iOS API 는 검사하지 못함 |
+| 2026-12-17 | Foundation 만 쓰는 모델 파일 (CutDay · WorkoutCategory · WorkoutCut · StampPreset · FeatureFlags · CutRepository) | 컴파일 · 실행 통과 | Linux Swift 6.0.3 으로 컴파일 후 임시 점검 실행: 날짜 키 · 달 이동 · 윤년 · 스탬프 글자(`DAY 12`, `12 / 17`, `01 / 03`, `2026.12.17 THU`) · index.json 저장/다시 읽기 — `MODEL CHECK PASS`. iOS 화면 · AVFoundation 코드는 해당 없음 |
 
 ## 확인 방법
 
