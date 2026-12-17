@@ -34,6 +34,8 @@ struct StampPreset: Identifiable, Hashable {
         case progress
         /// "2026.12.17 THU" + 종목 아이콘
         case dateWithSport
+        /// "2026.12.17 THU" 만 (아이콘 없음)
+        case dateOnly
     }
 
     let id: String
@@ -51,7 +53,7 @@ struct StampPreset: Identifiable, Hashable {
             return "DAY \(context.countInMonth)"
         case .progress:
             return String(format: "%02d / %02d", context.countInMonth, context.day.day)
-        case .dateWithSport:
+        case .dateWithSport, .dateOnly:
             return StampFormat.dateLine(context.day)
         }
     }
@@ -90,6 +92,7 @@ extension StampPreset {
     ]
 
     static let dateSport: [StampPreset] = [
+        StampPreset(id: "date.only", group: .dateSport, content: .dateOnly),
         StampPreset(id: "date.sport", group: .dateSport, content: .dateWithSport),
     ]
 

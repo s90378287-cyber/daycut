@@ -53,6 +53,17 @@ extension DebugSelfTest {
         )
         guard let p3 = SelfTestPixels(dateSport), p3.maxAlpha(in: leftHalf(topBand)) > 200 else { return "date.sport not drawn" }
 
+        // 3-1) 날짜만 (종목이 있어도 아이콘 없이) 왼쪽 위 — 같은 글자라 아이콘 폭만큼 짧아야 한다
+        let dateOnly = StampRenderer.overlayImage(
+            StampSelection(presetID: "date.only", tone: .white, position: .topLeading), context: context, canvasSize: canvas
+        )
+        guard let p3b = SelfTestPixels(dateOnly), p3b.maxAlpha(in: leftHalf(topBand)) > 200 else { return "date.only not drawn" }
+        guard p3b.maxAlpha(in: bottomBand) == 0 else { return "date.only: drawn in bottom band" }
+        guard let sportRight = p3.rightmostOpaqueX(in: topBand), let onlyRight = p3b.rightmostOpaqueX(in: topBand),
+              onlyRight + 20 < sportRight else {
+            return "date.only should be narrower than date.sport (no icon)"
+        }
+
         // 4) 미리보기 크기(540×960)에서도 같은 자리에 그린다
         let small = StampRenderer.overlayImage(
             StampSelection(presetID: "en.done", tone: .white, position: .bottomTrailing), context: context,
@@ -274,6 +285,20 @@ struct SelfTestPixels {
                 return
             }
         }
+    }
+
+    /// 알파가 200 넘는 가장 오른쪽 x (없으면 nil)
+    func rightmostOpaqueX(in rect: CGRect) -> Int? {
+        var result: Int?
+        let x0 = max(0, Int(rect.minX)), x1 = min(width, Int(rect.maxX))
+        let y0 = max(0, Int(rect.minY)), y1 = min(height, Int(rect.maxY))
+        guard x0 < x1, y0 < y1 else { return nil }
+        for y in stride(from: y0, to: y1, by: 2) {
+            for x in stride(from: x0, to: x1, by: 2) where pixel(x, y).a > 200 {
+                result = max(result ?? x, x)
+            }
+        }
+        return result
     }
 
     func maxAlpha(in rect: CGRect) -> Int {

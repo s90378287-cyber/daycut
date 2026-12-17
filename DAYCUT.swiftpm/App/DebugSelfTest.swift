@@ -95,6 +95,7 @@ enum DebugSelfTest {
             "en.progress": "12 / 17",
             "en.daycut": "DAYCUT.",
             "date.sport": "2026.12.17 THU",
+            "date.only": "2026.12.17 THU",
         ]
         for (id, text) in expected {
             guard let preset = StampPreset.preset(id: id) else { return "missing preset \(id)" }
@@ -104,6 +105,10 @@ enum DebugSelfTest {
         let first = StampContext(day: CutDay(year: 2026, month: 12, day: 3), countInMonth: 1, category: nil)
         guard StampPreset.preset(id: "en.progress")?.text(for: first) == "01 / 03" else { return "progress zero padding" }
         guard StampPreset.preset(id: "date.sport")?.showsSportIcon == true else { return "date.sport icon" }
+        guard StampPreset.preset(id: "date.only")?.showsSportIcon == false else { return "date.only must not show icon" }
+        // 날짜는 기록하는 그날 (다른 날이면 글자도 바뀐다)
+        let otherDay = StampContext(day: CutDay(year: 2027, month: 1, day: 4), countInMonth: 1, category: .running)
+        guard StampPreset.preset(id: "date.only")?.text(for: otherDay) == "2027.01.04 MON" else { return "date.only follows record day" }
         return nil
     }
 

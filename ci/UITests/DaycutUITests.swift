@@ -123,6 +123,16 @@ final class DaycutUITests: XCTestCase {
         element("stamp.group.korean").tap()
         XCTAssertTrue(element("stamp.preset.ko.monthCount").waitForExistence(timeout: 10), "한글 스탬프 목록이 없어요")
         shot("stamp-editor")
+        // 날짜만 스탬프: 기록하는 날(오늘)의 날짜가 자동으로 들어간다
+        element("stamp.group.dateSport").tap()
+        let dateOnly = element("stamp.preset.date.only")
+        XCTAssertTrue(dateOnly.waitForExistence(timeout: 10), "날짜만 스탬프가 없어요")
+        let dateLine = DateFormatter()
+        dateLine.locale = Locale(identifier: "en_US_POSIX")
+        dateLine.dateFormat = "yyyy.MM.dd EEE"
+        let todayLine = dateLine.string(from: Date()).uppercased()
+        XCTAssertTrue(waitForLabelContaining(dateOnly, todayLine, timeout: 15), "날짜만 스탬프에 오늘 날짜가 없어요: \(dateOnly.label)")
+        shot("stamp-date")
         element("stamp.group.english").tap()
         let save = element("stamp.save")
         XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")

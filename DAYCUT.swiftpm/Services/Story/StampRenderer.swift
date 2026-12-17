@@ -100,7 +100,7 @@ enum StampRenderer {
         case .dateSport:
             return [iconTextLine(
                 text: mainText,
-                symbolName: context.category?.symbolName,
+                symbolName: preset.showsSportIcon ? context.category?.symbolName : nil,
                 font: UIFont.monospacedDigitSystemFont(ofSize: 46 * scale, weight: .semibold),
                 kern: 2 * scale,
                 color: color,
