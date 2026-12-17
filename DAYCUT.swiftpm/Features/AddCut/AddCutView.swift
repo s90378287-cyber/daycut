@@ -250,7 +250,7 @@ struct AddCutView: View {
         .accessibilityIdentifier("addCut.next")
         .padding(.horizontal, DCSpacing.screen)
         .padding(.vertical, DCSpacing.s)
-        .background(DCColor.background.opacity(0.94).ignoresSafeArea(edges: .bottom))
+        .background(DCColor.background.ignoresSafeArea(edges: .bottom))
     }
 
     /// 스탬프 편집 화면에 넘길 원본 (영상은 고른 구간)

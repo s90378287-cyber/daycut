@@ -127,7 +127,7 @@ jobs:
             NAME="$1"; shift
             xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
             xcrun simctl launch "$UDID" "$BUNDLE" "$@"
-            sleep 8
+            sleep 14
             xcrun simctl io "$UDID" screenshot "$OUT/$NAME.png"
           }
           shoot 1-home

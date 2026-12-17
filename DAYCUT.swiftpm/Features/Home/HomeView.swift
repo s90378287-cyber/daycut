@@ -66,7 +66,7 @@ struct HomeView: View {
             .padding(.horizontal, DCSpacing.screen)
             .padding(.top, DCSpacing.s)
             .padding(.bottom, DCSpacing.s)
-            .background(DCColor.background.opacity(0.94).ignoresSafeArea(edges: .bottom))
+            .background(DCColor.background.ignoresSafeArea(edges: .bottom))
         }
         .fullScreenCover(item: $addTarget) { day in
             AddCutView(initialDay: day)
@@ -85,9 +85,12 @@ struct HomeView: View {
                 detailCut = nil
             }
         }
-        .onAppear {
+        .task {
             guard !handledLaunchOptions else { return }
             handledLaunchOptions = true
+            guard LaunchOptions.opensAddCut || LaunchOptions.opensRecap else { return }
+            // 첫 화면이 다 뜬 뒤에 띄운다 (첫 onAppear 에서 바로 띄우면 빈 화면으로 남을 수 있다)
+            try? await Task.sleep(nanoseconds: 500_000_000)
             if LaunchOptions.opensAddCut {
                 addTarget = CutDay.today()
             } else if LaunchOptions.opensRecap {

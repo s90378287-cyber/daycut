@@ -116,7 +116,7 @@ struct StampEditorView: View {
         .disabled(busyMessage != nil)
         .padding(.horizontal, DCSpacing.screen)
         .padding(.vertical, DCSpacing.s)
-        .background(DCColor.background.opacity(0.94).ignoresSafeArea(edges: .bottom))
+        .background(DCColor.background.ignoresSafeArea(edges: .bottom))
     }
 
     private func save() async {
