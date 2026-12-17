@@ -14,6 +14,9 @@
 | — | 실기기 (iPhone) | 미확인 | 카메라 · 실제 사진첩 영상(HEVC/HDR) · 현장 소리가 든 월간 영상 · 사진첩 저장 권한 · Metal 합성 경로는 시뮬레이터(CPU 렌더러)와 다름 → TestFlight 로 확인 필요 |
 | 2026-12-17 | 전체 Swift 파일 문법 (40개) | 문법만 통과 | Linux Swift 6.0.3 `swiftc -parse -swift-version 5` — 오류 0. 타입 · iOS API 는 검사하지 못함 |
 | 2026-12-17 | Foundation 만 쓰는 모델 파일 (CutDay · WorkoutCategory · WorkoutCut · StampPreset · FeatureFlags · CutRepository) | 컴파일 · 실행 통과 | Linux Swift 6.0.3 으로 컴파일 후 임시 점검 실행: 날짜 키 · 달 이동 · 윤년 · 스탬프 글자(`DAY 12`, `12 / 17`, `01 / 03`, `2026.12.17 THU`) · index.json 저장/다시 읽기 — `MODEL CHECK PASS`. iOS 화면 · AVFoundation 코드는 해당 없음 |
+| 2026-12-17 | 스티커 · 앱 테마 개편 (그래픽 10 · 종목 12 · 날짜 3 · 텍스트 스탬프 다듬기 · 테마 다크/라이트 + 포인트 5종 + 사용자 색) 전체 Swift 파일 문법 (46개) | 문법만 통과 | Linux Swift 6.0.3 `swiftc -parse -swift-version 5` — 오류 0. UIKit · SwiftUI 코드(스티커 그림 · 테마 화면)는 컴파일하지 못함 → Actions 결과로 확인 |
+| 2026-12-17 | 같은 개편의 Foundation 코드 (CutDay · WorkoutCategory · StampPreset · AppTheme · ThemeStore) | 컴파일 · 실행 통과 | Linux Swift 6.0.3 으로 컴파일 후 임시 점검 실행: 날짜 스티커 글자(`12월 18일`, `DEC 18`, `FRI, DEC 18`), 프리셋 id 중복 없음 · 종목 12 · 그래픽 10, 고른 종목 스티커 맨 앞, 테마 10가지(다크/라이트 × 5색) 버튼 글자 대비 7.38~16.91 · 바탕 위 포인트 3.05~16.91, 남색 사용자 색 → 흰 글자, UserDefaults 저장/다시 읽기 — `MODEL CHECK PASS` |
+| — | 같은 개편 iOS 시뮬레이터 컴파일 · 자체 점검(stickerRender · theme) · UI 테스트 C(스티커 탭) · D(테마) | 미확인 | Actions 실행 결과를 받으면 기록 |
 
 ## 확인 방법
 
@@ -21,7 +24,8 @@
 |---|---|---|
 | 컴파일 | GitHub Actions `iOS build check` | 시뮬레이터용 빌드 (서명 없음) |
 | 저장 · 영상 | 같은 워크플로의 자체 점검 (`-runSelfTest YES`) | 날짜 · 스탬프 글자 · 사진 저장/다시 열기/바꾸기/삭제 · 영상 1~3초 트림(회전) · 깨진 파일 보호 · 스탬프 위치(픽셀) · 9:16 사진/영상 카드 · 월간 영상 길이/꽉 채움/오버레이 방향 · 무음 |
-| 화면 · 사용 흐름 | 같은 워크플로의 UI 테스트 + `screenshots` 브랜치 | 홈 · 달 이동 · 기록 추가 · 사진첩에서 고르기 · 스탬프 편집 · 저장 · 재시작 · 월간 영상 만들기 · 스탬프 바꾸기 · 삭제 |
+| 화면 · 사용 흐름 | 같은 워크플로의 UI 테스트 + `screenshots` 브랜치 | 홈 · 달 이동 · 기록 추가 · 사진첩에서 고르기 · 스탬프 편집(날짜 · 그래픽 · 종목 스티커) · 저장 · 재시작 · 월간 영상 만들기 · 스탬프 바꾸기 · 삭제 · 앱 테마(라이트 · 코랄 → 주요 버튼 화면 색 확인 → 재시작 유지 → 되돌리기) |
+| 스티커 그림 | 자체 점검이 그린 `daycut-stickers.png` · `daycut-stamp-cards.png` (`screenshots` 브랜치) | 그래픽 · 종목 스티커 모양 · 다이컷 테두리 · 9:16 카드 위 배치 |
 | 실기기 | iPhone (TestFlight) 또는 iPad Swift Playgrounds | 카메라 촬영 · 실제 사진첩 영상(HEVC/HDR) 트림 · 현장 소리가 든 월간 영상 · 사진첩 저장 권한 · 인스타 공유 |
 
 자체 점검이 다루지 못하는 것: 소리가 든 영상의 "원본 현장 소리" 합성(점검용 영상은 무음), 사진첩 저장 · 공유 시트(권한 창), 카메라.

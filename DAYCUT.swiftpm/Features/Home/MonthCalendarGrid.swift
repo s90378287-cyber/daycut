@@ -91,7 +91,7 @@ struct CalendarDayCell: View {
                 if isVideo {
                     Image(systemName: "play.fill")
                         .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(DCColor.textPrimary)
+                        .foregroundStyle(DCColor.stampWhite)
                         .shadow(color: .black.opacity(0.6), radius: 2)
                         .padding(DCSpacing.xs)
                 }
@@ -106,12 +106,14 @@ struct CalendarDayCell: View {
 
     private var numberColor: Color {
         if isFuture { return DCColor.textTertiary }
-        if isToday && thumbnailURL == nil { return DCColor.accent }
+        // 썸네일 위 숫자는 바탕 모드와 상관없이 흰 글자 + 그림자
+        if thumbnailURL != nil { return DCColor.stampWhite }
+        if isToday { return DCColor.accentForeground }
         return DCColor.textPrimary
     }
 
     private var borderColor: Color {
-        if isToday { return DCColor.accent }
+        if isToday { return DCColor.accentForeground }
         return isFuture ? DCColor.line.opacity(0.5) : Color.clear
     }
 }

@@ -1,6 +1,9 @@
 import SwiftUI
 
-/// 스탬프 고르기: 묶음(한글 · ENGLISH · 날짜·종목) → 스탬프 → 색(화이트/블랙) → 위치(네 모서리)
+/// 스탬프 고르기: 탭(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 스탬프 → 색(화이트/블랙) → 위치(네 모서리)
+///
+/// 그림 스티커 탭(스티커 · 종목)은 글자 칩 대신 실제 스티커 그림 타일로 보여 준다.
+/// 그림 스티커에서 색은 스티커 테두리(다이컷) 색이다.
 struct StampControls: View {
     @Binding var stamp: StampSelection?
     @Binding var group: StampPreset.Group
@@ -38,13 +41,23 @@ struct StampControls: View {
                             Button {
                                 select(preset)
                             } label: {
-                                DCChip(
-                                    title: preset.text(for: context),
-                                    symbolName: preset.showsSportIcon ? context.category?.symbolName : nil,
-                                    isSelected: isSelected
-                                )
+                                if preset.isSticker {
+                                    StickerTile(
+                                        preset: preset,
+                                        tone: stamp?.tone ?? StampSelection.default.tone,
+                                        title: preset.displayName(for: context),
+                                        isSelected: isSelected
+                                    )
+                                } else {
+                                    DCChip(
+                                        title: preset.text(for: context),
+                                        symbolName: preset.showsSportIcon ? context.category?.symbolName : nil,
+                                        isSelected: isSelected
+                                    )
+                                }
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(preset.displayName(for: context))
                             .accessibilityAddTraits(isSelected ? .isSelected : [])
                             .accessibilityIdentifier("stamp.preset.\(preset.id)")
                         }
@@ -54,7 +67,7 @@ struct StampControls: View {
                 .scrollIndicators(.hidden)
             }
 
-            section("색") {
+            section(isStickerSelected ? "테두리 색" : "색") {
                 HStack(spacing: DCSpacing.s) {
                     ForEach(StampSelection.Tone.allCases) { tone in
                         let isSelected = stamp?.tone == tone
@@ -100,8 +113,13 @@ struct StampControls: View {
         }
     }
 
+    /// 그림 스티커를 고른 상태면 색은 스티커 테두리(다이컷) 색이다
+    private var isStickerSelected: Bool {
+        stamp.flatMap { StampPreset.preset(id: $0.presetID) }?.isSticker ?? false
+    }
+
     private var presets: [StampPreset] {
-        StampPreset.all.filter { $0.group == group }
+        StampPreset.presets(in: group, context: context)
     }
 
     private func select(_ preset: StampPreset) {
@@ -136,6 +154,45 @@ struct StampControls: View {
         case .topTrailing: return "오른쪽 위"
         case .bottomLeading: return "왼쪽 아래"
         case .bottomTrailing: return "오른쪽 아래"
+        }
+    }
+}
+
+/// 그림 스티커 타일: 실제로 얹힐 스티커 그림(같은 `StampRenderer`) + 이름
+private struct StickerTile: View {
+    let preset: StampPreset
+    let tone: StampSelection.Tone
+    let title: String
+    let isSelected: Bool
+
+    var body: some View {
+        VStack(spacing: DCSpacing.xs) {
+            Group {
+                if let image = StampRenderer.stickerThumbnail(preset, tone: tone, side: DCLayout.stickerTileSide) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    Image(systemName: "photo")
+                        .foregroundStyle(DCColor.textTertiary)
+                }
+            }
+            .frame(width: DCLayout.stickerTileSide, height: DCLayout.stickerTileSide)
+            .padding(DCSpacing.xs)
+            .background(
+                RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous)
+                    // 흰 테두리 스티커는 어두운 바탕, 검은 테두리 스티커는 밝은 바탕에서 잘 보인다
+                    .fill(tone == .white ? DCColor.stampBlack.opacity(0.85) : DCColor.stampWhite.opacity(0.9))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous)
+                    .strokeBorder(isSelected ? DCColor.accentForeground : DCColor.line, lineWidth: isSelected ? 2.5 : 1)
+            )
+            Text(title)
+                .font(DCFont.caption)
+                .foregroundStyle(isSelected ? DCColor.textPrimary : DCColor.textSecondary)
+                .lineLimit(1)
+                .frame(width: DCLayout.stickerTileSide + DCSpacing.s)
         }
     }
 }

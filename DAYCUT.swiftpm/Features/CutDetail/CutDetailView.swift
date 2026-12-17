@@ -71,7 +71,7 @@ struct CutDetailView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(DCColor.colorScheme)
         .confirmationDialog("이 날의 컷을 삭제할까요?", isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button("삭제", role: .destructive) { delete() }
             Button("취소", role: .cancel) {}

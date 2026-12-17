@@ -30,7 +30,7 @@ struct VideoTrimControls: View {
 
             if maxStart >= 0.1 {
                 Slider(value: $start, in: 0...maxStart)
-                    .tint(DCColor.accent)
+                    .tint(DCColor.accentForeground)
                     .accessibilityLabel("구간 시작 위치")
                     .accessibilityIdentifier("addCut.trimStart")
             }

@@ -172,7 +172,7 @@ struct StampCanvas: View {
                     if let player {
                         PlayerLayerView(player: player)
                     } else {
-                        ProgressView().tint(DCColor.accent)
+                        ProgressView().tint(DCColor.accentForeground)
                     }
                 }
             }

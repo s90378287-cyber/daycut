@@ -7,6 +7,8 @@ import XCTest
 /// - testC: 사진첩에서 고르기 → [다음] → 스탬프 편집(종류 · 색 · 위치) → 저장 → 캘린더 오늘 칸에 기록
 ///          → 앱 재시작 후 유지 → 월간 결산 영상 만들기 → 상세(스탬프 바꾸기) → 삭제
 ///   (CI 가 시뮬레이터 사진첩에 캡처 이미지를 넣어 둔다. 테스트가 만든 기록은 마지막에 지운다)
+///   스탬프 편집에서는 그래픽 스티커(방전 1%) · 종목 스티커(헬스, 고른 종목이 맨 앞) · 날짜 탭도 눌러 본다.
+/// - testD: 앱 테마 — 라이트 + 코랄 핑크로 바꾸면 홈 주요 버튼 색이 바로 바뀌고, 앱을 다시 켜도 유지 → 기본으로 되돌리기
 ///
 /// 단계별 화면은 UITEST_SCREENSHOT_DIR 폴더(PNG)와 테스트 결과 첨부로 남긴다.
 final class DaycutUITests: XCTestCase {
@@ -139,8 +141,32 @@ final class DaycutUITests: XCTestCase {
         dateLine.dateFormat = "yyyy.MM.dd EEE"
         let todayLine = dateLine.string(from: Date()).uppercased()
         XCTAssertTrue(waitForLabelContaining(dateOnly, todayLine, timeout: 15), "날짜만 스탬프에 오늘 날짜가 없어요: \(dateOnly.label)")
+        XCTAssertTrue(element("stamp.preset.date.ko").exists && element("stamp.preset.date.enWeekday").exists, "한글 · 영문 날짜 스티커가 없어요")
         shot("stamp-date")
+
+        // 그래픽 스티커: 방전 배터리 1%
+        element("stamp.group.graphic").tap()
+        let battery = element("stamp.preset.gfx.battery")
+        XCTAssertTrue(battery.waitForExistence(timeout: 10), "그래픽 스티커 탭에 방전 1% 스티커가 없어요")
+        battery.tap()
+        XCTAssertTrue(waitFor { battery.isSelected }, "방전 1% 스티커가 선택되지 않았어요")
+        shot("stamp-graphic")
+
+        // 종목 스티커: 이 기록에서 고른 헬스가 맨 앞
+        element("stamp.group.sport").tap()
+        let gymSticker = element("stamp.preset.sport.gym")
+        XCTAssertTrue(gymSticker.waitForExistence(timeout: 10), "종목 스티커 탭에 헬스 스티커가 없어요")
+        XCTAssertTrue(element("stamp.preset.sport.boxing").exists, "종목 스티커(복싱)가 없어요")
+        gymSticker.tap()
+        XCTAssertTrue(waitFor { gymSticker.isSelected }, "헬스 스티커가 선택되지 않았어요")
+        shot("stamp-sport")
+
+        // 저장은 영어 no zero day 로 (뒤에서 상세 화면이 이 선택을 확인한다)
         element("stamp.group.english").tap()
+        XCTAssertTrue(noZero.waitForExistence(timeout: 10), "ENGLISH 탭으로 돌아오지 않았어요")
+        noZero.tap()
+        XCTAssertTrue(waitFor { noZero.isSelected }, "no zero day 가 다시 선택되지 않았어요")
+        XCTAssertTrue(element("stamp.tone.black").isSelected, "블랙 색이 유지되지 않았어요")
         let save = element("stamp.save")
         XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")
         save.tap()
@@ -192,6 +218,91 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 없음", timeout: 15), "삭제해도 오늘 칸에 기록이 남아 있어요")
         XCTAssertEqual(cutCount(), startCount, "삭제 후 컷 수가 그대로예요")
         shot("home-deleted")
+    }
+
+    // MARK: - 앱 테마
+
+    func testDThemeChangeAppliesAndPersists() throws {
+        app.launch()
+        let add = element("home.addCutButton")
+        XCTAssertTrue(add.waitForExistence(timeout: 30), "홈이 열리지 않았어요")
+        let before = buttonColor(add)
+
+        openThemeSheet()
+        XCTAssertTrue(element("theme.preview").exists, "테마 미리보기가 없어요")
+        XCTAssertTrue(element("theme.accent.custom").exists, "직접 고르기(색 고르기)가 없어요")
+        for preset in ["neonLime", "coralPink", "skyBlue", "lavender", "warmOrange"] {
+            XCTAssertTrue(element("theme.accent.\(preset)").exists, "기본 포인트 색 \(preset) 이 없어요")
+        }
+        shot("theme-sheet")
+
+        let light = element("theme.mode.light")
+        light.tap()
+        XCTAssertTrue(waitFor { light.isSelected }, "라이트 바탕이 선택되지 않았어요")
+        let coral = element("theme.accent.coralPink")
+        coral.tap()
+        XCTAssertTrue(waitFor { coral.isSelected }, "코랄 핑크가 선택되지 않았어요")
+        shot("theme-sheet-light-coral")
+
+        element("theme.done").tap()
+        XCTAssertTrue(waitFor { !self.element("theme.mode.light").exists }, "테마 시트가 닫히지 않았어요")
+        XCTAssertTrue(add.waitForExistence(timeout: 15) && add.isEnabled, "홈 주요 버튼이 없어요")
+        // 주요 버튼이 코랄(빨강이 강하고 초록이 낮은 색)로 바뀌었는지 화면 픽셀로 확인한다
+        XCTAssertTrue(waitFor {
+            let c = self.buttonColor(add)
+            return c.r > 200 && c.g < 160 && c.b > 80
+        }, "주요 버튼 색이 코랄로 바뀌지 않았어요: 전 \(before) / 후 \(buttonColor(add))")
+        shot("home-light-coral")
+
+        // 앱을 껐다 켜도 유지
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 30), "다시 켠 홈이 열리지 않았어요")
+        XCTAssertTrue(waitFor {
+            let c = self.buttonColor(self.element("home.addCutButton"))
+            return c.r > 200 && c.g < 160
+        }, "다시 켜니 테마가 돌아갔어요")
+        openThemeSheet()
+        XCTAssertTrue(waitFor { self.element("theme.mode.light").isSelected && self.element("theme.accent.coralPink").isSelected },
+                      "다시 켠 뒤 테마 선택이 남아 있지 않아요")
+
+        // 기본(다크 + 네온 라임)으로 되돌린다 — 다른 테스트 · 화면 캡처가 기본 테마를 보도록
+        element("theme.reset").tap()
+        XCTAssertTrue(waitFor { self.element("theme.mode.dark").isSelected && self.element("theme.accent.neonLime").isSelected },
+                      "기본 테마로 돌아가지 않았어요")
+        element("theme.done").tap()
+        XCTAssertTrue(waitFor {
+            let c = self.buttonColor(self.element("home.addCutButton"))
+            return c.g > 200 && c.b < 140
+        }, "되돌린 뒤 주요 버튼이 라임이 아니에요: \(buttonColor(element("home.addCutButton")))")
+    }
+
+    private func openThemeSheet() {
+        let button = element("home.themeButton")
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "홈의 테마 버튼이 없어요")
+        button.tap()
+        XCTAssertTrue(element("theme.mode.light").waitForExistence(timeout: 15), "테마 시트가 열리지 않았어요")
+    }
+
+    /// 버튼 왼쪽 안쪽(글자 없는 자리) 화면 픽셀 색
+    private func buttonColor(_ button: XCUIElement) -> (r: Int, g: Int, b: Int) {
+        let frame = button.frame
+        let screenshot = XCUIScreen.main.screenshot().image
+        guard let cg = screenshot.cgImage, screenshot.size.width > 0 else { return (0, 0, 0) }
+        let scale = CGFloat(cg.width) / screenshot.size.width
+        let x = Int((frame.minX + 14) * scale)
+        let y = Int(frame.midY * scale)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let drawn = pixel.withUnsafeMutableBytes { raw -> Bool in
+            guard let context = CGContext(
+                data: raw.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            // (x, y) 픽셀이 1×1 칸에 오도록 옮겨 그린다 (CG 좌표는 아래가 0)
+            context.draw(cg, in: CGRect(x: -x, y: y - cg.height + 1, width: cg.width, height: cg.height))
+            return true
+        }
+        return drawn ? (Int(pixel[0]), Int(pixel[1]), Int(pixel[2])) : (0, 0, 0)
     }
 
     // MARK: - 도우미

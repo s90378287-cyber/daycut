@@ -118,6 +118,11 @@ jobs:
           echo "::endgroup::"
           mkdir -p "$RUNNER_TEMP/shots"
           echo "$SELFTEST" | tr -d '\r' | grep -E "^\[selftest\]|SELFTEST" > "$RUNNER_TEMP/shots/selftest.txt" || true
+          # 자체 점검이 그린 스티커 모음 · 9:16 카드 모음 (앱 임시 폴더)
+          DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data 2>/dev/null || true)
+          if [ -n "$DATA" ]; then
+            cp "$DATA"/tmp/daycut-stickers.png "$DATA"/tmp/daycut-stamp-cards.png "$RUNNER_TEMP/shots/" 2>/dev/null || echo "::warning::sticker sheets not found"
+          fi
           # 자체 점검이 실패해도 화면 캡처 · UI 테스트까지 돌려 한 번에 결과를 모은다. 실패는 마지막 단계에서 알린다.
           if ! echo "$SELFTEST" | grep -q "SELFTEST PASS"; then
             echo "::error::Self-test did not pass"
@@ -141,6 +146,7 @@ jobs:
           shoot 1-home
           shoot 2-add-cut -openAddCut YES
           shoot 3-recap -openRecap YES
+          shoot 4-theme -openTheme YES
           xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
           ls -la "$OUT"
           echo "$DEVICE ($RUNTIME)" | tr '_' ' ' > "$OUT/device.txt"
@@ -212,18 +218,23 @@ jobs:
           sha = os.environ["HEAD_SHA"]; repo = os.environ["GITHUB_REPOSITORY"]; ref = os.environ.get("HEAD_REF", "")
           outcome = os.environ.get("UITEST_OUTCOME", "")
           now = datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M")
-          def table(items, cols=3):
+          def table(items, cols=3, width=260):
               out = []
               for i in range(0, len(items), cols):
                   chunk = items[i:i+cols]
                   out.append("| " + " | ".join(t for t, _ in chunk) + " |")
                   out.append("|" + "---|" * len(chunk))
-                  out.append("| " + " | ".join(f'<img src="{f}" width="260">' for _, f in chunk) + " |")
+                  out.append("| " + " | ".join(f'<img src="{f}" width="{width}">' for _, f in chunk) + " |")
                   out.append("")
               return out
-          screens = [("홈 (빈 상태)", "1-home.png"), ("기록 추가", "2-add-cut.png"), ("월간 결산 (빈 상태)", "3-recap.png")]
+          screens = [("홈 (빈 상태)", "1-home.png"), ("기록 추가", "2-add-cut.png"), ("월간 결산 (빈 상태)", "3-recap.png"),
+                     ("앱 테마 시트", "4-theme.png")]
+          sheets = [(t, f) for t, f in [("그래픽 · 종목 스티커 모음", "daycut-stickers.png"), ("9:16 카드 위 스탬프 · 스티커", "daycut-stamp-cards.png")]
+                    if os.path.exists(f)]
           names = {"home": "홈", "home-previous-month": "지난달", "add-cut-empty": "기록 추가 · 종목 선택",
                    "photo-picker": "사진 고르기", "add-cut-picked": "사진 고른 뒤", "stamp-editor": "스탬프 편집",
+                   "stamp-date": "날짜 탭", "stamp-graphic": "스티커(그래픽) 탭", "stamp-sport": "종목 스티커 탭",
+                   "theme-sheet": "앱 테마 시트", "theme-sheet-light-coral": "테마: 라이트 · 코랄", "home-light-coral": "라이트 · 코랄 홈",
                    "home-saved": "저장 후 홈", "home-after-relaunch": "앱 재시작 후",
                    "recap-options": "월간 결산 옵션", "recap-made": "월간 영상 완성",
                    "detail": "상세", "home-deleted": "삭제 후",
@@ -243,9 +254,11 @@ jobs:
               "## 화면 (빈 상태)", "",
               "실제 SwiftUI 실행 화면이에요. 가짜 기록 없이 비어 있는 상태로 캡처해요.", "",
           ] + table(screens) + [
+              "## 스티커 렌더링 (자체 점검이 1080 기준으로 그린 그림)", "",
+          ] + (table(sheets, 2, 480) if sheets else ["(없음)", ""]) + [
               "## 자체 점검", "", "```", selftest, "```", "",
               f"## 자동 사용 테스트: {status}", "",
-              "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집 → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제.",
+              "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집(날짜 · 그래픽 · 종목 스티커) → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제 → 앱 테마(라이트 · 코랄 → 재시작 유지 → 되돌리기).",
               "사진첩의 사진은 CI 가 넣은 홈 화면 캡처예요. 테스트가 만든 기록은 마지막에 지워요.", "",
           ] + (table(steps, 4) if steps else ["(캡처 없음)"])
           open("README.md", "w").write("\n".join(lines) + "\n")

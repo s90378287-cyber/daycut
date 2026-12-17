@@ -69,7 +69,7 @@ struct AddCutView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(DCColor.colorScheme)
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
             Task { await loadPicked(item) }

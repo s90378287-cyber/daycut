@@ -43,6 +43,8 @@ enum DebugSelfTest {
             ("stamps", stampChecks),
             ("trim", trimMathChecks),
             ("stampRender", stampRenderChecks),
+            ("stickerRender", stickerRenderChecks),
+            ("theme", themeChecks),
         ]
         for (name, check) in syncChecks {
             record(name, check())
@@ -90,21 +92,49 @@ enum DebugSelfTest {
     private static func stampChecks() -> String? {
         let ids = StampPreset.all.map(\.id)
         guard Set(ids).count == ids.count else { return "duplicate preset id" }
-        guard StampPreset.korean.count == 7, StampPreset.english.count == 7 else { return "preset counts" }
+        guard StampPreset.korean.count == 10, StampPreset.english.count == 10 else { return "text preset counts" }
+        guard StampPreset.graphic.count == GraphicSticker.allCases.count, StampPreset.graphic.count >= 10 else { return "graphic count" }
+        guard StampPreset.sport.count == 12, WorkoutCategory.sports.count == 12 else { return "sport sticker count \(StampPreset.sport.count)" }
+        // 이미 저장된 컷이 쓰는 id 는 그대로 있어야 한다
+        let legacy = ["ko.done", "ko.ounwan", "ko.finished", "ko.sweat", "ko.monthCount", "ko.didIt", "ko.plusOne",
+                      "en.done", "en.today", "en.dayCount", "en.moveMore", "en.noZeroDay", "en.progress", "en.daycut",
+                      "date.only", "date.sport"]
+        for id in legacy where StampPreset.preset(id: id) == nil {
+            return "legacy preset \(id) missing"
+        }
+        for category in WorkoutCategory.sports {
+            guard let preset = StampPreset.preset(id: "sport.\(category.rawValue)"), preset.isSticker, preset.group == .sport else {
+                return "sport sticker \(category.rawValue)"
+            }
+        }
+        guard StampPreset.graphic.allSatisfy({ $0.isSticker && $0.group == .graphic }) else { return "graphic group" }
+        guard !StampPreset.korean.contains(where: \.isSticker), !StampPreset.dateSport.contains(where: \.isSticker) else { return "text marked sticker" }
 
         let context = StampContext(day: CutDay(year: 2026, month: 12, day: 17), countInMonth: 12, category: .tennis)
         let expected: [String: String] = [
+            "ko.todayCut": "오늘의 컷",
+            "ko.ounwan": "오운완.",
+            "ko.oneStep": "오늘도 한 걸음",
+            "ko.archive": "꾸준함의 기록",
             "ko.done": "오늘도 완료",
-            "ko.ounwan": "오운완",
             "ko.monthCount": "이번 달 12번째",
             "ko.plusOne": "꾸준함 +1",
-            "en.done": "DONE.",
-            "en.dayCount": "DAY 12",
-            "en.noZeroDay": "NO ZERO DAY",
+            "en.done": "done.",
+            "en.stillMoving": "still moving.",
+            "en.afterSweat": "after sweat.",
+            "en.keepGoing": "keep going.",
+            "en.dayCount": "day 12",
+            "en.noZeroDay": "no zero day",
             "en.progress": "12 / 17",
-            "en.daycut": "DAYCUT.",
+            "en.daycut": "daycut.",
             "date.sport": "2026.12.17 THU",
             "date.only": "2026.12.17 THU",
+            "date.ko": "12월 17일",
+            "date.enShort": "DEC 17",
+            "date.enWeekday": "THU, DEC 17",
+            "gfx.battery": "1%",
+            "gfx.complete": "100%",
+            "sport.tennis": "TENNIS",
         ]
         for (id, text) in expected {
             guard let preset = StampPreset.preset(id: id) else { return "missing preset \(id)" }
@@ -113,11 +143,21 @@ enum DebugSelfTest {
         }
         let first = StampContext(day: CutDay(year: 2026, month: 12, day: 3), countInMonth: 1, category: nil)
         guard StampPreset.preset(id: "en.progress")?.text(for: first) == "01 / 03" else { return "progress zero padding" }
+        guard StampFormat.caption(countInMonth: 12) == "// 012" else { return "caption \(StampFormat.caption(countInMonth: 12))" }
         guard StampPreset.preset(id: "date.sport")?.showsSportIcon == true else { return "date.sport icon" }
         guard StampPreset.preset(id: "date.only")?.showsSportIcon == false else { return "date.only must not show icon" }
         // 날짜는 기록하는 그날 (다른 날이면 글자도 바뀐다)
         let otherDay = StampContext(day: CutDay(year: 2027, month: 1, day: 4), countInMonth: 1, category: .running)
         guard StampPreset.preset(id: "date.only")?.text(for: otherDay) == "2027.01.04 MON" else { return "date.only follows record day" }
+        guard StampPreset.preset(id: "date.enShort")?.text(for: otherDay) == "JAN 4" else { return "date.enShort follows record day" }
+        let friday = StampContext(day: CutDay(year: 2026, month: 12, day: 18), countInMonth: 1, category: nil)
+        guard StampPreset.preset(id: "date.ko")?.text(for: friday) == "12월 18일",
+              StampPreset.preset(id: "date.enWeekday")?.text(for: friday) == "FRI, DEC 18"
+        else { return "Korean/English date for 12/18" }
+        // 종목 탭은 그날 고른 종목 스티커를 맨 앞에
+        let boxing = StampContext(day: friday.day, countInMonth: 1, category: .boxing)
+        guard StampPreset.presets(in: .sport, context: boxing).first?.id == "sport.boxing" else { return "chosen sport first" }
+        guard StampPreset.presets(in: .sport, context: friday).count == 12 else { return "sport tab count" }
         return nil
     }
 

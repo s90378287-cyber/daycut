@@ -17,7 +17,7 @@ struct RecapPreviewBanner: View {
             HStack(spacing: DCSpacing.m) {
                 Image(systemName: "film.stack")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(isReady ? DCColor.accent : DCColor.textTertiary)
+                    .foregroundStyle(isReady ? DCColor.accentForeground : DCColor.textTertiary)
                     .frame(width: 40)
 
                 VStack(alignment: .leading, spacing: DCSpacing.xxs) {

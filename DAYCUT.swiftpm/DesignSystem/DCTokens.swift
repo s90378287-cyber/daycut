@@ -1,31 +1,46 @@
 import SwiftUI
 
-/// DAYCUT 색 토큰. 중성적인 블랙 · 오프화이트 + 포인트 1색(라임).
+/// DAYCUT 색 토큰. 사용자가 고른 테마(`AppTheme`: 다크/라이트 바탕 + 포인트 1색)를 따른다.
 /// 화면 코드에서 색을 직접 쓰지 않고 이 토큰만 쓴다.
+///
+/// 값은 `ThemeStore.shared.theme` 에서 그때그때 꺼낸다. View 의 body 에서 읽으면 Observation 이
+/// 테마 변경을 추적해 바로 다시 그린다.
 enum DCColor {
-    /// 앱 바탕 (거의 검정)
-    static let background = Color(red: 0.055, green: 0.055, blue: 0.055)
+    private static var theme: AppTheme { ThemeStore.shared.theme }
+
+    /// 앱 바탕 (다크: 거의 검정 · 라이트: 오프화이트)
+    static var background: Color { Color(dc: theme.background) }
     /// 카드 · 빈 날짜 칸
-    static let surface = Color(red: 0.11, green: 0.11, blue: 0.11)
-    /// 한 단계 밝은 면 (선택된 칩 바탕 등)
-    static let surfaceRaised = Color(red: 0.17, green: 0.17, blue: 0.17)
+    static var surface: Color { Color(dc: theme.surface) }
+    /// 한 단계 도드라진 면 (꺼진 버튼 바탕 등)
+    static var surfaceRaised: Color { Color(dc: theme.surfaceRaised) }
     /// 구분선
-    static let line = Color.white.opacity(0.12)
+    static var line: Color { Color(dc: theme.ink).opacity(theme.mode == .dark ? 0.12 : 0.1) }
     /// 기본 글자
-    static let textPrimary = Color(red: 0.96, green: 0.96, blue: 0.94)
+    static var textPrimary: Color { Color(dc: theme.textPrimary) }
     /// 보조 글자
-    static let textSecondary = Color.white.opacity(0.56)
+    static var textSecondary: Color { Color(dc: theme.ink).opacity(theme.mode == .dark ? 0.56 : 0.58) }
     /// 흐린 글자 (아직 오지 않은 날 등)
-    static let textTertiary = Color.white.opacity(0.26)
-    /// 포인트 (라임) — 주요 버튼 · 오늘 표시 · 배지
-    static let accent = Color(red: 0.86, green: 1.0, blue: 0.24)
-    /// 포인트 위 글자
-    static let onAccent = Color(red: 0.055, green: 0.055, blue: 0.055)
+    static var textTertiary: Color { Color(dc: theme.ink).opacity(theme.mode == .dark ? 0.26 : 0.3) }
+    /// 포인트 — 주요 버튼 · 배지 · 선택된 칩 바탕
+    static var accent: Color { Color(dc: theme.accentFill) }
+    /// 포인트 위 글자 (포인트 밝기에 따라 검정/흰색 자동)
+    static var onAccent: Color { Color(dc: theme.onAccent) }
+    /// 바탕 위 포인트 글자 · 테두리 (오늘 날짜 · 뒤로 버튼). 라이트 바탕에서 너무 밝은 포인트는 조금 진하게 한다
+    static var accentForeground: Color { Color(dc: theme.accentForeground) }
     /// 경고 · 오류 안내
     static let warning = Color(red: 1.0, green: 0.42, blue: 0.29)
-    /// 스탬프 흰색 · 검정
+    /// 스탬프 흰색 · 검정 (사진 위 글자라 테마와 상관없이 고정)
     static let stampWhite = Color.white
     static let stampBlack = Color(red: 0.04, green: 0.04, blue: 0.04)
+    /// 지금 바탕 모드에 맞는 시스템 색 구성 (내비게이션 제목 · 알림 · 색 고르기 화면)
+    static var colorScheme: ColorScheme { theme.mode == .dark ? .dark : .light }
+}
+
+extension Color {
+    init(dc rgb: DCRGB) {
+        self.init(.sRGB, red: rgb.r, green: rgb.g, blue: rgb.b, opacity: 1)
+    }
 }
 
 /// 글꼴 토큰. 시스템 서체만 쓴다 (숫자는 고정폭으로 맞춘다).
@@ -82,4 +97,6 @@ enum DCLayout {
     static let stampPreviewRenderSize = CGSize(width: 540, height: 960)
     /// 주요 버튼 높이
     static let primaryButtonHeight: CGFloat = 56
+    /// 스탬프 편집 화면의 그림 스티커 타일 크기
+    static let stickerTileSide: CGFloat = 64
 }

@@ -72,7 +72,7 @@ struct RecapView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(DCColor.colorScheme)
         // 옵션을 바꾸면 만든 영상은 지우고 다시 만들게 한다
         .onChange(of: includeIntro) { _, _ in discardResult() }
         .onChange(of: showDates) { _, _ in discardResult() }

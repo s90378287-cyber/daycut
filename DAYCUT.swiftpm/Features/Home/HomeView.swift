@@ -12,6 +12,8 @@ struct HomeView: View {
     @State private var recapMonth: CutMonth?
     /// 상세 화면에서 "이 날 다시 남기기"를 누르면, 상세가 닫힌 뒤 기록 추가를 연다
     @State private var pendingRetake: CutDay?
+    /// 앱 테마(바탕 · 포인트 색) 시트
+    @State private var showsTheme = false
     /// 캡처용 실행 인자(-openAddCut)는 한 번만 처리한다
     @State private var handledLaunchOptions = false
 
@@ -25,7 +27,8 @@ struct HomeView: View {
                     cutCount: monthCuts.count,
                     canGoForward: month < CutMonth.current(),
                     onPrevious: { month = month.adding(months: -1) },
-                    onNext: { month = month.adding(months: 1) }
+                    onNext: { month = month.adding(months: 1) },
+                    onTheme: { showsTheme = true }
                 )
 
                 if let problem = store.storageProblem {
@@ -70,9 +73,15 @@ struct HomeView: View {
         }
         .fullScreenCover(item: $addTarget) { day in
             AddCutView(initialDay: day)
+                .dcThemed()
         }
         .fullScreenCover(item: $recapMonth) { month in
             RecapView(month: month)
+                .dcThemed()
+        }
+        .sheet(isPresented: $showsTheme) {
+            ThemeSheet()
+                .presentationDetents([.large])
         }
         .sheet(item: $detailCut, onDismiss: {
             if let day = pendingRetake {
@@ -84,29 +93,33 @@ struct HomeView: View {
                 pendingRetake = cut.day
                 detailCut = nil
             }
+            .dcThemed()
         }
         .task {
             guard !handledLaunchOptions else { return }
             handledLaunchOptions = true
-            guard LaunchOptions.opensAddCut || LaunchOptions.opensRecap else { return }
+            guard LaunchOptions.opensAddCut || LaunchOptions.opensRecap || LaunchOptions.opensTheme else { return }
             // 첫 화면이 다 뜬 뒤에 띄운다 (첫 onAppear 에서 바로 띄우면 빈 화면으로 남을 수 있다)
             try? await Task.sleep(nanoseconds: 500_000_000)
             if LaunchOptions.opensAddCut {
                 addTarget = CutDay.today()
             } else if LaunchOptions.opensRecap {
                 recapMonth = month
+            } else if LaunchOptions.opensTheme {
+                showsTheme = true
             }
         }
     }
 }
 
-/// 상단: 워드마크, 연/월 이동, 이번 달 컷 수 배지
+/// 상단: 워드마크, 테마 버튼, 연/월 이동, 이번 달 컷 수 배지
 private struct MonthHeader: View {
     let month: CutMonth
     let cutCount: Int
     let canGoForward: Bool
     let onPrevious: () -> Void
     let onNext: () -> Void
+    let onTheme: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.s) {
@@ -122,6 +135,14 @@ private struct MonthHeader: View {
                     .foregroundStyle(DCColor.textTertiary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                Button(action: onTheme) {
+                    Image(systemName: "paintpalette")
+                        .font(DCFont.bodyStrong)
+                        .foregroundStyle(DCColor.textPrimary)
+                        .frame(width: 32, height: 32)
+                }
+                .accessibilityLabel("앱 테마")
+                .accessibilityIdentifier("home.themeButton")
             }
 
             HStack(alignment: .center, spacing: DCSpacing.s) {
