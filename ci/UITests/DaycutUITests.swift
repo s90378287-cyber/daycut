@@ -141,6 +141,7 @@ final class DaycutUITests: XCTestCase {
         battery.tap()
         XCTAssertTrue(waitFor { battery.isSelected }, "배터리 스티커가 선택되지 않았어요")
         XCTAssertTrue(element("stamp.preset.st.pixelHeart").exists, "픽셀 하트 스티커가 없어요")
+        showCanvasTop()
         shot("stamp-sticker")
 
         // 종목 탭: 이 기록의 종목(헬스)이 맨 앞, 테니스 · 복싱 등 12종 이상
@@ -150,6 +151,7 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.preset.sp.tennis").exists, "테니스 스티커가 없어요")
         gym.tap()
         XCTAssertTrue(waitFor { gym.isSelected }, "헬스 스티커가 선택되지 않았어요")
+        showCanvasTop()
         shot("stamp-sport")
 
         // 날짜 탭: 기록하는 날(오늘)의 날짜가 자동으로 들어간다 (숫자 · 한글 · 영문)
@@ -172,6 +174,7 @@ final class DaycutUITests: XCTestCase {
         let enLong = element("stamp.preset.date.enLong")
         enLong.tap()
         XCTAssertTrue(waitFor { enLong.isSelected }, "영문 날짜 스티커가 선택되지 않았어요")
+        showCanvasTop()
         shot("stamp-date")
 
         // 마지막은 ENGLISH 의 no zero day (블랙 · 오른쪽 위는 그대로) 로 저장한다
@@ -284,6 +287,15 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("detail.date").waitForExistence(timeout: 15), "상세 화면이 열리지 않았어요")
         deleteFromDetail()
         XCTAssertTrue(waitForLabelContaining(cell, "기록 없음", timeout: 15), "남아 있던 기록을 지우지 못했어요")
+    }
+
+    /// 편집 화면을 맨 위로 올려 캔버스(얹은 스티커)가 캡처에 보이게 한다
+    private func showCanvasTop() {
+        let canvas = element("stamp.canvas")
+        if canvas.exists && canvas.isHittable {
+            canvas.swipeDown()
+            usleep(800_000)
+        }
     }
 
     private func deleteFromDetail() {

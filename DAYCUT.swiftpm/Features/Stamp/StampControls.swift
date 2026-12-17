@@ -93,6 +93,12 @@ struct StampControls: View {
         StampPreset.listed(in: group, selectedID: stamp?.presetID, category: context.category)
     }
 
+    /// 칩 그림은 칩 바탕에서 잘 보이는 색으로 그린다 (다크 → 화이트, 라이트 → 블랙).
+    /// 실제로 고른 색은 위 캔버스 미리보기에 그대로 보인다.
+    private var thumbnailTone: StampSelection.Tone {
+        DCColor.colorScheme == .dark ? .white : .black
+    }
+
     private var noneChip: some View {
         Button {
             stamp = nil
@@ -113,9 +119,7 @@ struct StampControls: View {
         } label: {
             if preset.isSticker {
                 StickerTile(
-                    image: StickerThumbnails.image(
-                        for: preset, context: context, tone: stamp?.tone ?? StampSelection.default.tone, height: thumbnailHeight
-                    ),
+                    image: StickerThumbnails.image(for: preset, context: context, tone: thumbnailTone, height: thumbnailHeight),
                     height: thumbnailHeight,
                     isSelected: isSelected
                 )

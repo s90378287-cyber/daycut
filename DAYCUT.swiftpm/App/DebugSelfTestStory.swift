@@ -188,7 +188,12 @@ extension DebugSelfTest {
                     }
                     let tone: StampSelection.Tone = (index / columns + column).isMultiple(of: 2) ? .white : .black
                     let selection = StampSelection(presetID: preset.id, tone: tone, position: .topLeading)
-                    guard let block = StampRenderer.block(for: selection, context: context, scale: scale) else { continue }
+                    guard var block = StampRenderer.block(for: selection, context: context, scale: scale) else { continue }
+                    // 칸보다 넓으면 칸에 맞게 줄여 그린다 (모음 그림에서만)
+                    if block.size.width > cellWidth - 20,
+                       let fitted = StampRenderer.block(for: selection, context: context, scale: scale * (cellWidth - 20) / block.size.width) {
+                        block = fitted
+                    }
                     block.draw(CGPoint(x: 40 + CGFloat(column) * cellWidth + max(0, (cellWidth - block.size.width) / 2), y: y))
                     rowHeight = max(rowHeight, block.size.height)
                 }

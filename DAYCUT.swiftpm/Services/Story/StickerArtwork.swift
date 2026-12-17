@@ -187,8 +187,8 @@ enum StickerLibrary {
     private static var complete: StickerArt {
         var elements: [StickerArt.Element] = [
             .shape(rect(6, 6, 178, 74, r: 16), fill: ink, stroke: lime, lineWidth: 4, dash: nil),
-            text("100%", size: 30, weight: .black, style: .condensed, color: .white, center: CGPoint(x: 58, y: 30), kern: 1),
-            text("COMPLETE", size: 13, weight: .heavy, style: .regular, color: lime, center: CGPoint(x: 136, y: 31), kern: 1.5),
+            text("100%", size: 28, weight: .black, style: .condensed, color: .white, center: CGPoint(x: 50, y: 30), kern: 1),
+            text("COMPLETE", size: 12, weight: .heavy, style: .regular, color: lime, center: CGPoint(x: 136, y: 31), kern: 1.2),
         ]
         for index in 0..<10 {
             elements.append(fill(rect(18 + CGFloat(index) * 15.4, 50, 12.6, 18, r: 2), lime))
@@ -420,9 +420,9 @@ enum StickerLibrary {
         case .soccer:
             // 흰 축구공 + 스피드 라인
             var elements: [StickerArt.Element] = [
-                .shape(polyline([(14, 46), (38, 46)]), fill: nil, stroke: .white, lineWidth: 5, dash: nil),
-                .shape(polyline([(8, 62), (40, 62)]), fill: nil, stroke: lime, lineWidth: 5, dash: nil),
-                .shape(polyline([(16, 78), (38, 78)]), fill: nil, stroke: .white, lineWidth: 5, dash: nil),
+                .shape(polyline([(20, 46), (40, 46)]), fill: nil, stroke: .white, lineWidth: 5, dash: nil),
+                .shape(polyline([(16, 62), (42, 62)]), fill: nil, stroke: lime, lineWidth: 5, dash: nil),
+                .shape(polyline([(20, 78), (40, 78)]), fill: nil, stroke: .white, lineWidth: 5, dash: nil),
                 .shape(circle(80, 60, 32), fill: .white, stroke: ink, lineWidth: 4, dash: nil),
             ]
             for index in 0..<5 {
