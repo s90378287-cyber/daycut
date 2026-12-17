@@ -1,5 +1,5 @@
 import AVFoundation
-import QuartzCore
+import CoreImage
 import UIKit
 
 /// 9:16 세로 영상 합성기 (`AVMutableComposition` + `AVMutableVideoComposition`).
@@ -8,7 +8,8 @@ import UIKit
 /// - 정지 화면 클립은 Ken Burns(천천히 확대) 움직임을 준다.
 /// - 전환: 컷 또는 크로스디졸브. 디졸브는 A/B 두 트랙을 번갈아 쓰고 겹치는 구간에서 불투명도를 낮춘다.
 /// - 오디오: 원본 현장 소리(영상 컷의 소리만, 디졸브 구간은 볼륨 교차) 또는 무음. 내장 BGM 은 없다.
-/// - 클립마다 캔버스 크기의 투명 오버레이(스탬프 · 날짜)를 그 클립 동안만 얹는다 (`AVVideoCompositionCoreAnimationTool`).
+/// - 클립마다 캔버스 크기의 투명 오버레이(스탬프 · 날짜)를 그 클립 동안만 얹는다.
+/// - 프레임 그리기는 `StoryCompositor`(Core Image)가 한다. 시뮬레이터에서 기본 합성기 · CoreAnimationTool 로 내보내다 앱이 멈춰서 바꿨다.
 enum StoryComposer {
     struct Segment {
         enum Media {
@@ -241,8 +242,23 @@ enum StoryComposer {
         // 트랙에 넣으면서 시간 단위가 바뀌어 한 틱 어긋날 수 있으니, 실제 합성 길이를 끝으로 쓴다
         let total = composition.duration > .zero ? composition.duration : CMTimeAdd(cursor, overlap)
 
-        // 2) 화면 지시: 단독 구간 + 디졸브 구간이 빈틈없이 이어지게
-        var instructions: [AVMutableVideoCompositionInstruction] = []
+        // 2) 오버레이 시간표 (디졸브 구간 한가운데에서 다음 클립의 오버레이로 바뀐다)
+        let totalSeconds = max(total.seconds, 0.001)
+        let half = overlap.seconds / 2
+        var overlays: [StoryInstruction.Overlay] = []
+        if withOverlays {
+            for (index, item) in prepared.enumerated() {
+                guard let cgImage = item.overlay?.cgImage else { continue }
+                let show = index == 0 ? 0 : starts[index].seconds + half
+                let hide = index == count - 1
+                    ? totalSeconds + 1
+                    : CMTimeAdd(starts[index], item.sourceRange.duration).seconds - half
+                overlays.append(StoryInstruction.Overlay(image: CIImage(cgImage: cgImage), start: show, end: hide))
+            }
+        }
+
+        // 3) 화면 지시: 단독 구간 + 디졸브 구간이 빈틈없이 이어지게
+        var ranges: [(CMTimeRange, [StoryInstruction.Layer])] = []
         for (index, item) in prepared.enumerated() {
             let start = starts[index]
             let end = CMTimeAdd(start, item.sourceRange.duration)
@@ -251,38 +267,36 @@ enum StoryComposer {
 
             if soloEnd > soloStart {
                 let range = CMTimeRange(start: soloStart, end: soloEnd)
-                let layer = layerInstruction(for: item, track: videoTracks[index % 2], segmentStart: start, range: range, options: options)
-                instructions.append(instruction(range, layers: [layer]))
+                ranges.append((range, [layer(for: item, track: videoTracks[index % 2], segmentStart: start, range: range, options: options, opacity: (1, 1))]))
             }
             if index < count - 1, overlap > .zero {
                 let range = CMTimeRange(start: soloEnd, end: end)
-                let outgoing = layerInstruction(for: item, track: videoTracks[index % 2], segmentStart: start, range: range, options: options)
-                outgoing.setOpacityRamp(fromStartOpacity: 1, toEndOpacity: 0, timeRange: range)
                 let next = prepared[index + 1]
-                let incoming = layerInstruction(
-                    for: next, track: videoTracks[(index + 1) % 2], segmentStart: starts[index + 1], range: range, options: options
-                )
-                // 앞에 오는 지시가 위에 그려진다: 나가는 클립을 위에 두고 점점 투명하게
-                instructions.append(instruction(range, layers: [outgoing, incoming]))
+                // 첫 번째가 위에 그려진다: 나가는 클립을 위에 두고 점점 투명하게
+                ranges.append((range, [
+                    layer(for: item, track: videoTracks[index % 2], segmentStart: start, range: range, options: options, opacity: (1, 0)),
+                    layer(for: next, track: videoTracks[(index + 1) % 2], segmentStart: starts[index + 1], range: range, options: options, opacity: (1, 1)),
+                ]))
             }
         }
-
         // 화면 지시는 0 부터 합성 끝까지 빈틈없이 이어져야 내보내기가 된다
-        if let last = instructions.last, last.timeRange.end != total, total > last.timeRange.start {
-            last.timeRange = CMTimeRange(start: last.timeRange.start, end: total)
+        if let last = ranges.last, last.0.end != total, total > last.0.start {
+            ranges[ranges.count - 1].0 = CMTimeRange(start: last.0.start, end: total)
+        }
+        let instructions: [StoryInstruction] = ranges.map { entry in
+            let range = entry.0
+            return StoryInstruction(
+                timeRange: range,
+                layers: entry.1,
+                overlays: overlays.filter { $0.start < range.end.seconds && $0.end > range.start.seconds }
+            )
         }
 
         let videoComposition = AVMutableVideoComposition()
+        videoComposition.customVideoCompositorClass = StoryCompositor.self
         videoComposition.renderSize = options.renderSize
         videoComposition.frameDuration = CMTime(value: 1, timescale: 30)
         videoComposition.instructions = instructions
-
-        // 3) 오버레이 (내보내기 때만. AVPlayer 미리보기에서는 쓸 수 없다)
-        if withOverlays, prepared.contains(where: { $0.overlay != nil }) {
-            videoComposition.animationTool = animationTool(
-                prepared: prepared, starts: starts, overlap: overlap, total: total, renderSize: options.renderSize
-            )
-        }
 
         var audioMix: AVMutableAudioMix?
         if wantsAudio, !audioRamps.isEmpty {
@@ -313,42 +327,33 @@ enum StoryComposer {
 
     // MARK: - 화면 배치
 
-    private static func instruction(_ range: CMTimeRange, layers: [AVMutableVideoCompositionLayerInstruction]) -> AVMutableVideoCompositionInstruction {
-        let instruction = AVMutableVideoCompositionInstruction()
-        instruction.timeRange = range
-        instruction.layerInstructions = layers
-        instruction.backgroundColor = UIColor.black.cgColor
-        return instruction
-    }
-
-    private static func layerInstruction(
+    private static func layer(
         for item: Prepared,
         track: AVMutableCompositionTrack,
         segmentStart: CMTime,
         range: CMTimeRange,
-        options: Options
-    ) -> AVMutableVideoCompositionLayerInstruction {
-        let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: track)
+        options: Options,
+        opacity: (Float, Float)
+    ) -> StoryInstruction.Layer {
         let duration = max(item.sourceRange.duration.seconds, 0.001)
         func zoom(at time: CMTime) -> CGFloat {
             guard item.kenBurns else { return 1 }
             let progress = min(max(CMTimeSubtract(time, segmentStart).seconds / duration, 0), 1)
             return 1 + (options.kenBurnsScale - 1) * CGFloat(progress)
         }
-        let from = fillTransform(
-            naturalSize: item.naturalSize, preferredTransform: item.preferredTransform,
-            renderSize: options.renderSize, zoom: zoom(at: range.start)
-        )
-        let to = fillTransform(
-            naturalSize: item.naturalSize, preferredTransform: item.preferredTransform,
-            renderSize: options.renderSize, zoom: zoom(at: range.end)
-        )
-        if from == to {
-            layer.setTransform(from, at: range.start)
-        } else {
-            layer.setTransformRamp(fromStart: from, toEnd: to, timeRange: range)
+        func transform(at time: CMTime) -> CGAffineTransform {
+            fillTransform(
+                naturalSize: item.naturalSize, preferredTransform: item.preferredTransform,
+                renderSize: options.renderSize, zoom: zoom(at: time)
+            )
         }
-        return layer
+        return StoryInstruction.Layer(
+            trackID: track.trackID,
+            fromTransform: transform(at: range.start),
+            toTransform: transform(at: range.end),
+            fromOpacity: opacity.0,
+            toOpacity: opacity.1
+        )
     }
 
     /// 원본 프레임(회전 전 픽셀 좌표) → 캔버스: 회전 반영 → 꽉 채우기(가운데) → 가운데 기준 확대
@@ -372,56 +377,6 @@ enum StoryComposer {
             .concatenating(CGAffineTransform(translationX: -midX, y: -midY))
             .concatenating(CGAffineTransform(scaleX: zoom, y: zoom))
             .concatenating(CGAffineTransform(translationX: midX, y: midY))
-    }
-
-    // MARK: - 오버레이
-
-    private static func animationTool(
-        prepared: [Prepared],
-        starts: [CMTime],
-        overlap: CMTime,
-        total: CMTime,
-        renderSize: CGSize
-    ) -> AVVideoCompositionCoreAnimationTool {
-        let frame = CGRect(origin: .zero, size: renderSize)
-        let parent = CALayer()
-        parent.frame = frame
-        let videoLayer = CALayer()
-        videoLayer.frame = frame
-        parent.addSublayer(videoLayer)
-
-        let totalSeconds = max(total.seconds, 0.001)
-        let half = overlap.seconds / 2
-        for (index, item) in prepared.enumerated() {
-            guard let overlay = item.overlay?.cgImage else { continue }
-            let layer = CALayer()
-            layer.frame = frame
-            layer.contents = overlay
-            layer.contentsGravity = .resize
-
-            // 디졸브 구간 한가운데에서 다음 클립의 오버레이로 바뀐다
-            let show = index == 0 ? 0 : starts[index].seconds + half
-            let hide = index == prepared.count - 1
-                ? totalSeconds
-                : CMTimeAdd(starts[index], item.sourceRange.duration).seconds - half
-            if prepared.count == 1 {
-                layer.opacity = 1
-            } else {
-                layer.opacity = 0
-                let animation = CAKeyframeAnimation(keyPath: "opacity")
-                // discrete: keyTimes 가 values 보다 하나 많다 (값 i 는 keyTimes[i] ~ keyTimes[i+1] 동안 유지)
-                animation.values = [0, 1, 0]
-                animation.keyTimes = [0, show / totalSeconds, hide / totalSeconds, 1].map { NSNumber(value: min(max($0, 0), 1)) }
-                animation.calculationMode = .discrete
-                animation.duration = totalSeconds
-                animation.beginTime = AVCoreAnimationBeginTimeAtZero
-                animation.isRemovedOnCompletion = false
-                animation.fillMode = .both
-                layer.add(animation, forKey: "visibility")
-            }
-            parent.addSublayer(layer)
-        }
-        return AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: parent)
     }
 
     // MARK: - 임시 파일

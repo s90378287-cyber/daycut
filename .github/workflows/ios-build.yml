@@ -103,9 +103,13 @@ jobs:
           # 진짜 실패(SELFTEST FAIL)는 다시 돌리지 않는다.
           if ! echo "$SELFTEST" | grep -q -E "SELFTEST (PASS|FAIL)"; then
             echo "::warning::Self-test output stopped without PASS/FAIL; retrying once"
-            for f in $(find ~/Library/Logs/DiagnosticReports -newer "$APP/Info.plist" \( -name "*.ips" -o -name "*.crash" \) 2>/dev/null); do
-              echo "--- $f"; head -60 "$f"
+            for f in $(find ~/Library/Logs/DiagnosticReports -newer "$APP/Info.plist" \( -name "*.ips" -o -name "*.crash" \) 2>/dev/null | grep -i -E "daycut|AppModule"); do
+              echo "--- $f"; head -80 "$f"
             done
+            echo "--- simulator log (app errors / termination, last 3 min)"
+            xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+              --predicate '(process CONTAINS[c] "daycut" AND (messageType == error OR messageType == fault)) OR eventMessage CONTAINS[c] "com.hanwool.daycut"' \
+              2>/dev/null | tail -60 || true
             xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
             sleep 5
             SELFTEST=$(run_selftest)
@@ -117,6 +121,10 @@ jobs:
           # 자체 점검이 실패해도 화면 캡처 · UI 테스트까지 돌려 한 번에 결과를 모은다. 실패는 마지막 단계에서 알린다.
           if ! echo "$SELFTEST" | grep -q "SELFTEST PASS"; then
             echo "::error::Self-test did not pass"
+            echo "--- simulator log (app errors / termination, last 3 min)"
+            xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+              --predicate '(process CONTAINS[c] "daycut" AND (messageType == error OR messageType == fault)) OR eventMessage CONTAINS[c] "com.hanwool.daycut"' \
+              2>/dev/null | tail -60 || true
             echo "$SELFTEST" | tr -d '\r' | grep -E "FAIL" > "$RUNNER_TEMP/selftest-failed" || echo "no output" > "$RUNNER_TEMP/selftest-failed"
           else
             echo "Self-test passed"
