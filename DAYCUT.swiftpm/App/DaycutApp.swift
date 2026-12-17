@@ -9,6 +9,8 @@ struct DaycutApp: App {
     init() {
         // 지난번에 저장하지 않고 끝난 임시 원본 영상을 치운다
         MediaTempFiles.removeAll()
+        // 공유하려고 만든 9:16 카드 · 월간 영상 임시 파일도 치운다
+        StoryComposer.removeTemporaryFiles()
         #if DEBUG
         DebugSelfTest.runIfRequested()
         #endif

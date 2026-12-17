@@ -2,9 +2,10 @@ import XCTest
 
 /// 사람이 쓰듯 앱을 조작하는 자동 테스트 (GitHub Actions 의 iPhone 시뮬레이터에서 실행).
 ///
-/// - testA: 빈 홈 (이번 달 제목 · 0 CUTS · 빈 안내 · 결산 배너 "준비 중") + 달 이동
-/// - testB: 기록 추가 화면 열기 · 종목 선택 · 닫기 (아직 고른 사진이 없으면 저장 비활성)
-/// - testC: 사진첩에서 고르기 → 저장 → 캘린더 오늘 칸에 기록 → 앱 재시작 후 유지 → 상세 → 삭제
+/// - testA: 빈 홈 (이번 달 제목 · 0 CUTS · 빈 안내 · 컷이 없으면 결산 배너 비활성) + 달 이동
+/// - testB: 기록 추가 화면 열기 · 종목 선택 · 닫기 (아직 고른 사진이 없으면 [다음] 비활성)
+/// - testC: 사진첩에서 고르기 → [다음] → 스탬프 편집(종류 · 색 · 위치) → 저장 → 캘린더 오늘 칸에 기록
+///          → 앱 재시작 후 유지 → 월간 결산 영상 만들기 → 상세(스탬프 바꾸기) → 삭제
 ///   (CI 가 시뮬레이터 사진첩에 캡처 이미지를 넣어 둔다. 테스트가 만든 기록은 마지막에 지운다)
 ///
 /// 단계별 화면은 UITEST_SCREENSHOT_DIR 폴더(PNG)와 테스트 결과 첨부로 남긴다.
@@ -34,8 +35,9 @@ final class DaycutUITests: XCTestCase {
 
         let recap = element("home.recapPreview")
         XCTAssertTrue(recap.exists, "이번 달 영상 미리보기 배너가 없어요")
-        XCTAssertFalse(recap.isEnabled, "준비 중인 결산 배너가 눌려요")
-        XCTAssertTrue(recap.label.contains("준비 중") || app.staticTexts["준비 중"].exists, "'준비 중' 배지가 없어요: \(recap.label)")
+        if cutCount() == 0 {
+            XCTAssertFalse(recap.isEnabled, "컷이 없는데 결산 배너가 눌려요")
+        }
 
         XCTAssertFalse(element("home.nextMonth").isEnabled, "이번 달에서 다음 달로 갈 수 있어요")
         XCTAssertTrue(element("calendar.day.\(Self.todayKey())").exists, "캘린더에 오늘 칸이 없어요")
@@ -61,9 +63,8 @@ final class DaycutUITests: XCTestCase {
         let library = element("addCut.pickFromLibrary")
         XCTAssertTrue(library.waitForExistence(timeout: 15), "기록 추가 화면이 열리지 않았어요")
         XCTAssertTrue(element("addCut.canvas").exists, "9:16 미리보기 칸이 없어요")
-        XCTAssertFalse(element("addCut.save").isEnabled, "사진·영상 없이 저장할 수 있어요")
+        XCTAssertFalse(element("addCut.next").isEnabled, "사진·영상 없이 다음으로 갈 수 있어요")
         XCTAssertTrue(element("addCut.camera").exists, "카메라 버튼이 없어요")
-        XCTAssertTrue(element("addCut.stamp").exists, "스탬프 꾸미기 줄이 없어요")
 
         let running = element("addCut.category.running")
         XCTAssertTrue(running.exists, "러닝 종목 칩이 없어요")
@@ -105,9 +106,26 @@ final class DaycutUITests: XCTestCase {
         shot("photo-picker")
         asset?.tap()
 
-        let save = element("addCut.save")
-        XCTAssertTrue(waitFor(timeout: 60) { save.exists && save.isEnabled }, "사진을 골라도 저장 버튼이 켜지지 않았어요")
+        let next = element("addCut.next")
+        XCTAssertTrue(waitFor(timeout: 60) { next.exists && next.isEnabled }, "사진을 골라도 [다음] 버튼이 켜지지 않았어요")
         shot("add-cut-picked")
+        next.tap()
+
+        // 스탬프 편집: 영어 NO ZERO DAY · 블랙 · 오른쪽 위
+        XCTAssertTrue(element("stamp.canvas").waitForExistence(timeout: 15), "스탬프 편집 화면이 열리지 않았어요")
+        let noZero = element("stamp.preset.en.noZeroDay")
+        XCTAssertTrue(noZero.waitForExistence(timeout: 10), "NO ZERO DAY 스탬프가 없어요")
+        noZero.tap()
+        XCTAssertTrue(waitFor { noZero.isSelected }, "NO ZERO DAY 가 선택되지 않았어요")
+        element("stamp.tone.black").tap()
+        element("stamp.position.topTrailing").tap()
+        XCTAssertTrue(waitFor { self.element("stamp.position.topTrailing").isSelected }, "오른쪽 위가 선택되지 않았어요")
+        element("stamp.group.korean").tap()
+        XCTAssertTrue(element("stamp.preset.ko.monthCount").waitForExistence(timeout: 10), "한글 스탬프 목록이 없어요")
+        shot("stamp-editor")
+        element("stamp.group.english").tap()
+        let save = element("stamp.save")
+        XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")
         save.tap()
 
         XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 60), "저장 후 홈으로 돌아오지 않았어요")
@@ -124,11 +142,34 @@ final class DaycutUITests: XCTestCase {
         XCTAssertEqual(cutCount(), startCount + 1, "다시 켠 뒤 컷 수가 달라요")
         shot("home-after-relaunch")
 
-        // 상세 → 삭제
+        // 월간 결산 영상 만들기 (인트로 + 사진 1컷)
+        let recap = element("home.recapPreview")
+        XCTAssertTrue(waitFor { recap.isEnabled }, "컷이 있는데 결산 배너가 꺼져 있어요")
+        recap.tap()
+        let make = element("recap.make")
+        XCTAssertTrue(make.waitForExistence(timeout: 15), "월간 결산 화면이 열리지 않았어요")
+        XCTAssertTrue(element("recap.audio.original").exists && element("recap.audio.muted").exists, "오디오 선택(현장 소리/무음)이 없어요")
+        shot("recap-options")
+        make.tap()
+        XCTAssertTrue(element("recap.saveToPhotos").waitForExistence(timeout: 300), "월간 영상을 만들지 못했어요")
+        XCTAssertTrue(element("recap.share").exists, "SNS 공유 버튼이 없어요")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "영상 만들기에서 오류 알림이 떴어요: \(app.alerts.firstMatch.label)")
+        shot("recap-made")
+        element("recap.close").tap()
+        XCTAssertTrue(waitFor { !self.element("recap.close").exists }, "결산 화면이 닫히지 않았어요")
+
+        // 상세 → 스탬프 확인 → 삭제
         relaunchedCell.tap()
         let detailDate = element("detail.date")
         XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "상세 화면이 열리지 않았어요")
         XCTAssertTrue(app.staticTexts["헬스"].exists, "고른 종목(헬스)이 상세에 없어요")
+        XCTAssertTrue(element("detail.share").exists, "9:16 저장/공유 버튼이 없어요")
+        element("detail.editStamp").tap()
+        XCTAssertTrue(element("stamp.preset.en.noZeroDay").waitForExistence(timeout: 15), "스탬프 바꾸기 화면이 열리지 않았어요")
+        XCTAssertTrue(waitFor { self.element("stamp.preset.en.noZeroDay").isSelected }, "저장한 스탬프(NO ZERO DAY)가 남아 있지 않아요")
+        XCTAssertTrue(element("stamp.tone.black").isSelected, "저장한 색(블랙)이 남아 있지 않아요")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "스탬프 화면에서 상세로 돌아오지 않았어요")
         shot("detail")
         deleteFromDetail()
         XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 없음", timeout: 15), "삭제해도 오늘 칸에 기록이 남아 있어요")

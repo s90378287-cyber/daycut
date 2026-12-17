@@ -20,7 +20,7 @@
 - **Mac 없음.** 클라우드/Windows 에서 Claude Code 로 코드 작성 → GitHub → GitHub Actions(macOS) 로 컴파일 · 시뮬레이터 검사.
 - `.github/workflows/ios-build.yml` (`macos-26-intel`, 작업 150분): `main` push · PR · 수동 실행 때
   1) `DAYCUT.swiftpm` 시뮬레이터 빌드 2) 자체 점검(`-runSelfTest YES`) 3) 화면 캡처 4) UI 테스트 5) `screenshots` 브랜치에 결과 게시.
-- 자체 점검(`App/DebugSelfTest.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호를 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
+- 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
 - UI 테스트: `ci/project.yml`(XcodeGen, CI 전용)이 같은 앱 소스 + `ci/UITests` 로 Xcode 프로젝트를 만든다.
   **`DAYCUT.swiftpm` 에 새 최상위 폴더를 만들면 `ci/project.yml` sources 에도 추가한다.** UI 테스트가 찾는 accessibilityIdentifier 를 지우거나 바꾸지 않는다.
 - 러너가 느려서 UI 테스트는 최소 15초 폴링(`waitFor`, `waitForLabelContaining`)을 쓰고, 실패한 테스트는 1번 다시 돌린다.
@@ -46,7 +46,8 @@ DAYCUT.swiftpm/   Swift Playgrounds 앱 패키지 (iPad Playgrounds · Mac Xcode
   DesignSystem/   색 · 글꼴 · 간격 토큰(DCColor, DCFont, DCSpacing, DCRadius, DCLayout) + 공통 컴포넌트(접두사 DC)
   Models/         CutDay/CutMonth, WorkoutCut, WorkoutCategory, StampPreset, FeatureFlags
   Data/           CutRepository(JSON), CutStore(@Observable), MediaImporter(사진 저장 · 영상 트림), ThumbnailLoader
-  Features/       Home(캘린더), AddCut(기록 추가 · 트림), CutDetail(상세 · 삭제)
+  Features/       Home(캘린더), AddCut(기록 추가 · 트림), Stamp(스탬프 편집 · 9:16 카드), CutDetail(상세 · 스탬프 바꾸기 · 삭제), Recap(월간 결산)
+  Services/       Story(StampRenderer · StoryRenderer · StillClipWriter · StoryComposer · StoryExporter), PhotoLibrarySaver
 ci/               XcodeGen 설정 + UI 테스트 (CI 전용)
 docs/             개발 지침 원본, 검증 기록
 ```
@@ -57,7 +58,9 @@ docs/             개발 지침 원본, 검증 기록
 - View 는 저장소 구현을 직접 알지 않는다. `@Environment(CutStore.self)` 만 쓴다.
 - 사용자에게 보이는 문구: 한국어 해요체. 브랜드 · 스탬프 글자(`DONE.`, `14 CUTS` 등)는 영어 대문자 미니멀.
 - 날짜: 앱 안 계산은 `Calendar.daycut`(그레고리력, 일요일 시작, 기기 시간대). 스탬프 날짜는 `2026.12.17 THU` 형식(`StampFormat`).
-- 영상은 회전 메타데이터(`preferredTransform`)와 가로/세로 비율을 반드시 반영한다 (눕거나 찌그러지지 않게).
+- 영상은 회전 메타데이터(`preferredTransform`)와 가로/세로 비율을 반드시 반영한다 (눕거나 찌그러지지 않게). 9:16 합성은 `StoryComposer` 하나로 한다.
+- 스탬프는 `StampRenderer` 한 곳에서만 그린다 (편집 미리보기 · 사진 카드 · 영상 오버레이가 같은 함수를 쓴다). 1080×1920 기준 픽셀로 배치하고 인스타 스토리 위 · 아래 UI 자리(위 170 · 아래 250)를 비운다.
+- 영상 오버레이는 캔버스 전체 크기 레이어로 얹는다 (`AVVideoCompositionCoreAnimationTool` 좌표 뒤집힘을 피하려고). 위치를 바꾸면 자체 점검의 픽셀 확인이 통과하는지 본다.
 - Swift 언어 모드 5 (`swift-tools-version: 5.9`). 무거운 파일 · 영상 처리는 메인 스레드 밖(`MediaImporter` async)에서 한다.
 
 ## 디자인 방향

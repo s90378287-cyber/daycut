@@ -12,11 +12,11 @@
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| 1 | Swift Playgrounds 패키지 · `ci/project.yml` · GitHub Actions(`macos-26-intel`) | 코드 작성 |
-| 2 | 데이터 모델(`WorkoutCut`, `StampPreset`, `WorkoutCategory`) · 로컬 저장소 | 코드 작성 |
-| 3 | 홈 월간 캘린더 · 기록 추가(사진/영상 고르기, 1~3초 트림, 종목) · 상세/삭제 | 코드 작성 |
-| 4 | 한글 · 영어 미니멀 스탬프 편집기 · 9:16 단일 컷 저장/공유 | 준비 중 |
-| 5 | AVFoundation 월간 9:16 결산 영상 · 현장 소리/무음 · 내보내기 | 준비 중 |
+| 1 | Swift Playgrounds 패키지 · `ci/project.yml` · GitHub Actions(`macos-26-intel`) | 코드 작성 (컴파일 미확인) |
+| 2 | 데이터 모델(`WorkoutCut`, `StampPreset`, `WorkoutCategory`) · 로컬 저장소 | 코드 작성 (컴파일 미확인) |
+| 3 | 홈 월간 캘린더 · 기록 추가(사진/영상 고르기, 1~3초 트림, 종목) · 상세/삭제 | 코드 작성 (컴파일 미확인) |
+| 4 | 한글 · 영어 미니멀 스탬프 편집기(종류 · 화이트/블랙 · 네 모서리) · 9:16 단일 컷 사진/영상 저장·공유 | 코드 작성 (컴파일 미확인) |
+| 5 | AVFoundation 월간 9:16(1080×1920) 결산 영상 · 인트로 · 날짜 스탬프 · 컷/크로스디졸브 · 현장 소리/무음 · 사진첩 저장 · SNS 공유 | 코드 작성 (컴파일 미확인) |
 
 컴파일 · 시뮬레이터 확인 결과는 [`docs/VERIFICATION.md`](docs/VERIFICATION.md), 화면 캡처는 `screenshots` 브랜치에 있다.
 

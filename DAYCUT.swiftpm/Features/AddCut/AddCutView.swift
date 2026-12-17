@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 ///
 /// 사진첩(PhotosPicker) 또는 카메라에서 사진 1장 / 영상 1개를 고른다.
 /// 영상은 1초 · 2초 · 3초 중 길이를 고르고 시작 위치를 옮겨 하이라이트 구간을 자른다.
-/// 운동 종목은 골라도 되고 안 골라도 된다.
+/// 운동 종목은 골라도 되고 안 골라도 된다. [다음] 을 누르면 스탬프 편집(화면 3)으로 넘어가 거기서 저장한다.
 struct AddCutView: View {
     @Environment(CutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -20,10 +20,10 @@ struct AddCutView: View {
     @State private var trimPlayer: TrimLoopPlayer?
     @State private var category: WorkoutCategory?
     @State private var isLoadingMedia = false
-    @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var showsCamera = false
     @State private var confirmsReplace = false
+    @State private var showsStampEditor = false
 
     init(initialDay: CutDay) {
         _day = State(initialValue: initialDay)
@@ -36,14 +36,13 @@ struct AddCutView: View {
                     dateSection
                     mediaSection
                     CategoryPicker(selection: $category)
-                    stampRow
                 }
                 .padding(.horizontal, DCSpacing.screen)
                 .padding(.vertical, DCSpacing.l)
             }
             .scrollIndicators(.hidden)
             .background(DCColor.background.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) { saveBar }
+            .safeAreaInset(edge: .bottom) { nextBar }
             .navigationTitle(day == CutDay.today() ? "오늘의 컷" : "\(day.month)월 \(day.day)일의 컷")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(DCColor.background, for: .navigationBar)
@@ -54,8 +53,19 @@ struct AddCutView: View {
                 }
             }
             .overlay {
-                if isSaving || isLoadingMedia {
-                    BusyOverlay(message: isSaving ? "저장하는 중…" : "불러오는 중…")
+                if isLoadingMedia {
+                    DCBusyOverlay(message: "불러오는 중…")
+                }
+            }
+            .navigationDestination(isPresented: $showsStampEditor) {
+                if let editorSource {
+                    StampEditorView(
+                        source: editorSource,
+                        context: StampContext(day: day, countInMonth: store.countInMonth(upTo: day), category: category),
+                        initialStamp: StampSelection.default,
+                        saveTitle: "저장",
+                        onSave: { stamp in try await save(stamp: stamp) }
+                    )
                 }
             }
         }
@@ -80,9 +90,17 @@ struct AddCutView: View {
             }
             .ignoresSafeArea()
         }
+        .onChange(of: showsStampEditor) { _, isShown in
+            // 스탬프 편집 화면이 자기 미리보기를 재생하는 동안 여기 영상은 멈춘다
+            if isShown {
+                trimPlayer?.player.pause()
+            } else {
+                trimPlayer?.restart()
+            }
+        }
         .confirmationDialog("이 날의 컷을 바꿀까요?", isPresented: $confirmsReplace, titleVisibility: .visible) {
             Button("바꾸기", role: .destructive) {
-                Task { await save() }
+                showsStampEditor = true
             }
             Button("취소", role: .cancel) {}
         } message: {
@@ -215,82 +233,61 @@ struct AddCutView: View {
         }
     }
 
-    // MARK: - 스탬프 (다음 단계)
-
-    private var stampRow: some View {
-        HStack(spacing: DCSpacing.m) {
-            Image(systemName: "seal")
-                .font(DCFont.bodyStrong)
-            VStack(alignment: .leading, spacing: DCSpacing.xxs) {
-                Text("스탬프 꾸미기")
-                    .font(DCFont.bodyStrong)
-                Text("한글 · 영어 미니멀 스탬프를 얹는 9:16 카드")
-                    .font(DCFont.caption)
-                    .foregroundStyle(DCColor.textTertiary)
-            }
-            Spacer()
-            if !FeatureFlags.stampEditor {
-                DCComingSoonBadge()
-            }
-        }
-        .foregroundStyle(DCColor.textSecondary)
-        .padding(DCSpacing.m)
-        .background(RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous).fill(DCColor.surface))
-        .accessibilityIdentifier("addCut.stamp")
-    }
-
     // MARK: - 저장
 
-    private var saveBar: some View {
+    private var nextBar: some View {
         Button {
             if store.cut(on: day) != nil {
                 confirmsReplace = true
             } else {
-                Task { await save() }
+                showsStampEditor = true
             }
         } label: {
-            Text("저장")
+            Label("다음: 스탬프", systemImage: "arrow.right")
         }
         .buttonStyle(DCPrimaryButtonStyle())
-        .disabled(media == nil || isSaving || isLoadingMedia || !store.canSave)
-        .accessibilityIdentifier("addCut.save")
+        .disabled(media == nil || isLoadingMedia || !store.canSave)
+        .accessibilityIdentifier("addCut.next")
         .padding(.horizontal, DCSpacing.screen)
         .padding(.vertical, DCSpacing.s)
         .background(DCColor.background.opacity(0.94).ignoresSafeArea(edges: .bottom))
     }
 
-    private func save() async {
-        guard let media else { return }
-        isSaving = true
-        trimPlayer?.player.pause()
-
-        let source: CutDraft.Source
+    /// 스탬프 편집 화면에 넘길 원본 (영상은 고른 구간)
+    private var editorSource: StoryExporter.CardSource? {
         switch media {
         case .photo(let image):
-            source = .photo(image)
+            return .photo(image)
         case .video(let url, let duration):
-            source = .video(
+            return .video(
                 url: url,
                 start: TrimMath.clampedStart(trimStart, length: trimLength, duration: duration),
                 length: min(trimLength, duration)
             )
+        case nil:
+            return nil
         }
+    }
 
-        do {
-            try await store.save(CutDraft(day: day, source: source, category: category, stamp: nil))
-            isSaving = false
-            close()
-        } catch {
-            isSaving = false
-            errorMessage = error.localizedDescription
-            trimPlayer?.restart()
+    /// 스탬프 편집 화면의 [저장]: 달력에 기록하고 기록 추가 화면을 닫는다 (실패하면 편집 화면이 알린다)
+    private func save(stamp: StampSelection?) async throws {
+        guard let editorSource else { return }
+        let source: CutDraft.Source
+        switch editorSource {
+        case .photo(let image):
+            source = .photo(image)
+        case .video(let url, let start, let length):
+            source = .video(url: url, start: start, length: length)
         }
+        try await store.save(CutDraft(day: day, source: source, category: category, stamp: stamp))
+        close()
     }
 
     /// 닫거나 저장한 뒤: 재생을 멈추고 임시 원본 영상을 지운다.
     /// (onDisappear 에서 하지 않는다 — 카메라 전체 화면을 띄울 때도 불려 고른 영상이 지워진다)
     private func close() {
         trimPlayer?.stop()
+        trimPlayer = nil
         MediaTempFiles.remove(media?.temporaryVideoURL)
         dismiss()
     }
@@ -370,26 +367,5 @@ struct AddCutView: View {
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )
-    }
-}
-
-/// 저장 · 불러오기 중 화면을 덮는 표시
-private struct BusyOverlay: View {
-    let message: String
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea()
-            VStack(spacing: DCSpacing.m) {
-                ProgressView()
-                    .tint(DCColor.accent)
-                Text(message)
-                    .font(DCFont.bodyStrong)
-                    .foregroundStyle(DCColor.textPrimary)
-            }
-            .padding(DCSpacing.xl)
-            .background(RoundedRectangle(cornerRadius: DCRadius.card).fill(DCColor.surface))
-        }
-        .accessibilityIdentifier("addCut.busy")
     }
 }

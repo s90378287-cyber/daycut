@@ -76,6 +76,10 @@ enum DCLayout {
     static let addCanvasHeight: CGFloat = 420
     /// 상세 화면 9:16 미리보기 높이
     static let detailCanvasHeight: CGFloat = 460
+    /// 스탬프 편집 · 월간 결산 9:16 미리보기 높이
+    static let stampCanvasHeight: CGFloat = 440
+    /// 미리보기용 스탬프 오버레이를 그리는 크기 (1080×1920 의 절반, 같은 배치로 줄어든다)
+    static let stampPreviewRenderSize = CGSize(width: 540, height: 960)
     /// 주요 버튼 높이
     static let primaryButtonHeight: CGFloat = 56
 }

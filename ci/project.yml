@@ -30,6 +30,7 @@ targets:
       - ../DAYCUT.swiftpm/DesignSystem
       - ../DAYCUT.swiftpm/Features
       - ../DAYCUT.swiftpm/Models
+      - ../DAYCUT.swiftpm/Services
     info:
       path: Generated/Info.plist
       properties:

@@ -6,8 +6,8 @@ import UIKit
 /// GitHub Actions 에서 실제 iOS 시뮬레이터로 저장 · 영상 자르기를 점검하는 자체 테스트 (DEBUG 전용).
 ///
 /// 실행 인자 `-runSelfTest YES` 로 앱을 켜면 임시 폴더에 점검용 저장소를 따로 만들어
-/// 날짜 계산 · 스탬프 글자 · 구간 계산 → 사진 저장/다시 열기/바꾸기/삭제 → 영상 1~3초 자르기(회전 포함)
-/// → 깨진 기록 파일 보호 를 확인하고 "SELFTEST PASS" 또는 "SELFTEST FAIL …" 을 출력한 뒤 앱을 끝낸다.
+/// 날짜 계산 · 스탬프 글자 · 구간 계산 · 스탬프 그림 → 사진 저장/다시 열기/바꾸기/삭제 → 영상 1~3초 자르기(회전 포함)
+/// → 깨진 기록 파일 보호 → 스탬프 바꾸기 → 9:16 사진/영상 카드 → 월간 결산 영상(`DebugSelfTestStory.swift`) 을 확인하고 "SELFTEST PASS" 또는 "SELFTEST FAIL …" 을 출력한 뒤 앱을 끝낸다.
 ///
 /// 사용자의 실제 기록(`Documents/cuts`)은 건드리지 않는다. 점검용 사진 · 영상은 코드로 만든 단색 그림이고,
 /// 임시 폴더에만 두었다가 끝나면 지운다. 화면 기록에는 나오지 않는다.
@@ -31,6 +31,7 @@ enum DebugSelfTest {
             ("dates", dateChecks),
             ("stamps", stampChecks),
             ("trim", trimMathChecks),
+            ("stampRender", stampRenderChecks),
         ]
         for (name, check) in syncChecks {
             if let reason = check() { return "[\(name)] \(reason)" }
@@ -41,6 +42,10 @@ enum DebugSelfTest {
             ("photo", photoRoundTrip),
             ("video", videoTrimRoundTrip),
             ("corrupt", corruptIndexIsProtected),
+            ("stampUpdate", stampUpdateRoundTrip),
+            ("photoCard", photoCardExport),
+            ("videoCard", videoCardExport),
+            ("recap", recapExport),
         ]
         for (name, check) in asyncChecks {
             if let reason = await check() { return "[\(name)] \(reason)" }
@@ -246,15 +251,15 @@ enum DebugSelfTest {
 
     // MARK: - 도우미
 
-    private static func makeTempRoot() -> URL {
+    static func makeTempRoot() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("selftest-\(UUID().uuidString)", isDirectory: true)
     }
 
-    private static func exists(_ root: URL, _ path: String) -> Bool {
+    static func exists(_ root: URL, _ path: String) -> Bool {
         FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path)
     }
 
-    private static func solidImage(width: CGFloat, height: CGFloat, color: UIColor) -> UIImage {
+    static func solidImage(width: CGFloat, height: CGFloat, color: UIColor) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
@@ -263,12 +268,12 @@ enum DebugSelfTest {
         }
     }
 
-    private struct VideoWriteError: Error, CustomStringConvertible {
+    struct VideoWriteError: Error, CustomStringConvertible {
         let description: String
     }
 
     /// 프레임마다 밝기가 조금씩 바뀌는 단색 영상을 만든다.
-    private static func writeTestVideo(to url: URL, seconds: Int, width: Int, height: Int, rotated: Bool) async throws {
+    static func writeTestVideo(to url: URL, seconds: Int, width: Int, height: Int, rotated: Bool) async throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [

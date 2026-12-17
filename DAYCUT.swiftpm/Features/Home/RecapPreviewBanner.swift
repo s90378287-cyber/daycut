@@ -1,17 +1,18 @@
 import SwiftUI
 
 /// "이번 달 영상 미리보기" 배너. 월말을 기다리지 않고 지금까지 모인 컷으로 결산 영상을 본다.
-/// 월간 결산(화면 4)을 만들기 전까지는 비활성 + "준비 중".
+/// 컷이 하나도 없는 달에는 비활성. (FeatureFlags.monthlyRecap 이 꺼져 있으면 "준비 중")
 struct RecapPreviewBanner: View {
     let month: CutMonth
     let cutCount: Int
+    let onOpen: () -> Void
 
     var body: some View {
         let isReady = FeatureFlags.monthlyRecap
         let isCurrent = month == CutMonth.current()
 
         Button {
-            // 화면 4. 월간 결산 — FeatureFlags.monthlyRecap 을 켤 때 연결한다.
+            onOpen()
         } label: {
             HStack(spacing: DCSpacing.m) {
                 Image(systemName: "film.stack")

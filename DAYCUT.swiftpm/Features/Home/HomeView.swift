@@ -8,6 +8,8 @@ struct HomeView: View {
     /// 이 날짜로 기록 추가 화면을 연다
     @State private var addTarget: CutDay?
     @State private var detailCut: WorkoutCut?
+    /// 이 달의 월간 결산 화면을 연다
+    @State private var recapMonth: CutMonth?
     /// 상세 화면에서 "이 날 다시 남기기"를 누르면, 상세가 닫힌 뒤 기록 추가를 연다
     @State private var pendingRetake: CutDay?
     /// 캡처용 실행 인자(-openAddCut)는 한 번만 처리한다
@@ -42,7 +44,9 @@ struct HomeView: View {
                     EmptyMonthHint(isCurrentMonth: month == CutMonth.current())
                 }
 
-                RecapPreviewBanner(month: month, cutCount: monthCuts.count)
+                RecapPreviewBanner(month: month, cutCount: monthCuts.count) {
+                    recapMonth = month
+                }
             }
             .padding(.horizontal, DCSpacing.screen)
             .padding(.top, DCSpacing.s)
@@ -67,6 +71,9 @@ struct HomeView: View {
         .fullScreenCover(item: $addTarget) { day in
             AddCutView(initialDay: day)
         }
+        .fullScreenCover(item: $recapMonth) { month in
+            RecapView(month: month)
+        }
         .sheet(item: $detailCut, onDismiss: {
             if let day = pendingRetake {
                 pendingRetake = nil
@@ -83,6 +90,8 @@ struct HomeView: View {
             handledLaunchOptions = true
             if LaunchOptions.opensAddCut {
                 addTarget = CutDay.today()
+            } else if LaunchOptions.opensRecap {
+                recapMonth = month
             }
         }
     }

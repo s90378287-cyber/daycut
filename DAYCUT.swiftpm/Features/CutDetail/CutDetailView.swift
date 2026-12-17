@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 캘린더에서 기록이 있는 날을 누르면 보이는 화면: 그날의 사진 · 영상, 종목, 다시 남기기, 삭제
+/// 캘린더에서 기록이 있는 날을 누르면 보이는 화면:
+/// 그날의 9:16 컷(스탬프 포함), 종목, 스탬프 바꾸기, 9:16 저장/공유, 다시 남기기, 삭제
 struct CutDetailView: View {
     @Environment(CutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -11,54 +12,31 @@ struct CutDetailView: View {
 
     @State private var loopingPlayer: LoopingPlayer?
     @State private var photo: UIImage?
+    @State private var overlay: UIImage?
+    @State private var showsStampEditor = false
     @State private var confirmsDelete = false
+    @State private var busyMessage: String?
     @State private var errorMessage: String?
+    @State private var shareOutput: StoryExporter.Output?
+
+    /// 스탬프를 바꾸면 저장소의 최신 값을 보여 준다
+    private var current: WorkoutCut {
+        store.cuts.first { $0.id == cut.id } ?? cut
+    }
+
+    private var stampContext: StampContext {
+        StampContext(day: current.day, countInMonth: store.countInMonth(upTo: current.day), category: current.category)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: DCSpacing.l) {
-                    canvas
+                    StampCanvas(media: canvasMedia, overlay: overlay, height: DCLayout.detailCanvasHeight)
+                        .accessibilityIdentifier("detail.canvas")
 
-                    VStack(alignment: .leading, spacing: DCSpacing.s) {
-                        Text(StampFormat.dateLine(cut.day))
-                            .font(DCFont.bodyStrong.monospacedDigit())
-                            .foregroundStyle(DCColor.textPrimary)
-                            .accessibilityIdentifier("detail.date")
-                        HStack(spacing: DCSpacing.s) {
-                            DCBadge(text: "이번 달 \(store.countInMonth(upTo: cut.day))번째", filled: false)
-                            if let category = cut.category {
-                                DCChip(title: category.title, symbolName: category.symbolName, isSelected: false)
-                            }
-                            if cut.media.kind == .video {
-                                DCBadge(text: String(format: "%.1f초", cut.media.duration), filled: false)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    VStack(spacing: DCSpacing.s) {
-                        Button {
-                            onRetake()
-                        } label: {
-                            Label("이 날 다시 남기기", systemImage: "arrow.triangle.2.circlepath")
-                        }
-                        .buttonStyle(DCSecondaryButtonStyle())
-                        .disabled(!store.canSave)
-                        .accessibilityIdentifier("detail.retake")
-
-                        Button(role: .destructive) {
-                            confirmsDelete = true
-                        } label: {
-                            Text("삭제")
-                                .font(DCFont.bodyStrong)
-                                .foregroundStyle(DCColor.warning)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 44)
-                        }
-                        .disabled(!store.canSave)
-                        .accessibilityIdentifier("detail.delete")
-                    }
+                    info
+                    actions
                 }
                 .padding(.horizontal, DCSpacing.screen)
                 .padding(.vertical, DCSpacing.l)
@@ -73,6 +51,25 @@ struct CutDetailView: View {
                         .accessibilityIdentifier("detail.close")
                 }
             }
+            .navigationDestination(isPresented: $showsStampEditor) {
+                if let editorSource {
+                    StampEditorView(
+                        source: editorSource,
+                        context: stampContext,
+                        initialStamp: current.stamp,
+                        saveTitle: "스탬프 저장",
+                        onSave: { stamp in
+                            try store.updateStamp(of: current, to: stamp)
+                            showsStampEditor = false
+                        }
+                    )
+                }
+            }
+            .overlay {
+                if let busyMessage {
+                    DCBusyOverlay(message: busyMessage)
+                }
+            }
         }
         .preferredColorScheme(.dark)
         .confirmationDialog("이 날의 컷을 삭제할까요?", isPresented: $confirmsDelete, titleVisibility: .visible) {
@@ -81,7 +78,7 @@ struct CutDetailView: View {
         } message: {
             Text("앱에 복사해 둔 사진·영상도 함께 지워져요. 사진첩 원본은 그대로예요.")
         }
-        .alert("삭제하지 못했어요", isPresented: Binding(
+        .alert("문제가 생겼어요", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
@@ -89,30 +86,109 @@ struct CutDetailView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+        .sheet(item: $shareOutput) { output in
+            DCShareSheet(items: [output.url])
+                .ignoresSafeArea()
+        }
         .task(id: cut.id) { await loadMedia() }
+        .task(id: current.stamp) {
+            overlay = current.stamp.map {
+                StampRenderer.overlayImage($0, context: stampContext, canvasSize: DCLayout.stampPreviewRenderSize)
+            }
+        }
+        .onChange(of: showsStampEditor) { _, isShown in
+            if isShown { loopingPlayer?.stop() } else { loopingPlayer?.play() }
+        }
         .onDisappear { loopingPlayer?.stop() }
     }
 
-    private var canvas: some View {
-        let width = DCLayout.detailCanvasHeight * DCLayout.storyAspect
-        return RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
-            .fill(DCColor.surface)
-            .frame(width: width, height: DCLayout.detailCanvasHeight)
-            .overlay {
-                if let loopingPlayer {
-                    PlayerLayerView(player: loopingPlayer.player)
-                } else if let photo {
-                    Image(uiImage: photo)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: width, height: DCLayout.detailCanvasHeight)
-                        .clipped()
-                } else {
-                    ProgressView().tint(DCColor.accent)
+    // MARK: - 정보 · 버튼
+
+    private var info: some View {
+        VStack(alignment: .leading, spacing: DCSpacing.s) {
+            Text(StampFormat.dateLine(current.day))
+                .font(DCFont.bodyStrong.monospacedDigit())
+                .foregroundStyle(DCColor.textPrimary)
+                .accessibilityIdentifier("detail.date")
+            HStack(spacing: DCSpacing.s) {
+                DCBadge(text: "이번 달 \(store.countInMonth(upTo: current.day))번째", filled: false)
+                if let category = current.category {
+                    DCChip(title: category.title, symbolName: category.symbolName, isSelected: false)
+                }
+                if current.media.kind == .video {
+                    DCBadge(text: String(format: "%.1f초", current.media.duration), filled: false)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous))
-            .accessibilityIdentifier("detail.canvas")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var actions: some View {
+        VStack(spacing: DCSpacing.s) {
+            Button {
+                Task { await share() }
+            } label: {
+                Label("9:16 저장/공유", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(DCPrimaryButtonStyle())
+            .disabled(editorSource == nil || busyMessage != nil)
+            .accessibilityIdentifier("detail.share")
+
+            HStack(spacing: DCSpacing.s) {
+                Button {
+                    showsStampEditor = true
+                } label: {
+                    Label("스탬프 바꾸기", systemImage: "seal")
+                }
+                .buttonStyle(DCSecondaryButtonStyle())
+                .disabled(editorSource == nil || !store.canSave)
+                .accessibilityIdentifier("detail.editStamp")
+
+                Button {
+                    onRetake()
+                } label: {
+                    Label("다시 남기기", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(DCSecondaryButtonStyle())
+                .disabled(!store.canSave)
+                .accessibilityIdentifier("detail.retake")
+            }
+
+            Button(role: .destructive) {
+                confirmsDelete = true
+            } label: {
+                Text("삭제")
+                    .font(DCFont.bodyStrong)
+                    .foregroundStyle(DCColor.warning)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+            }
+            .disabled(!store.canSave)
+            .accessibilityIdentifier("detail.delete")
+        }
+    }
+
+    // MARK: - 미디어
+
+    private var canvasMedia: StampCanvas.Media {
+        switch cut.media.kind {
+        case .video:
+            return .video(loopingPlayer?.player)
+        case .photo:
+            if let photo { return .photo(photo) }
+            return .video(nil)
+        }
+    }
+
+    /// 스탬프 편집 · 9:16 카드의 원본: 저장된 사진 전체 또는 저장된 영상 전체
+    private var editorSource: StoryExporter.CardSource? {
+        guard let url = store.fileURL(cut.media.filePath) else { return nil }
+        switch cut.media.kind {
+        case .photo:
+            return photo.map { .photo($0) }
+        case .video:
+            return .video(url: url, start: 0, length: max(cut.media.duration, 0.1))
+        }
     }
 
     private func loadMedia() async {
@@ -125,6 +201,17 @@ struct CutDetailView: View {
         case .photo:
             photo = await ThumbnailLoader.shared.load(url)
         }
+    }
+
+    private func share() async {
+        guard let editorSource else { return }
+        busyMessage = cut.media.kind == .video ? "9:16 영상을 만드는 중…" : "9:16 카드를 만드는 중…"
+        do {
+            shareOutput = try await StoryExporter.exportCard(editorSource, stamp: current.stamp, context: stampContext)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        busyMessage = nil
     }
 
     private func delete() {

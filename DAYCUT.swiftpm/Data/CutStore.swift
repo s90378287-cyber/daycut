@@ -135,6 +135,17 @@ final class CutStore {
         return cut
     }
 
+    /// 이미 남긴 컷의 스탬프만 바꾼다 (사진 · 영상 파일은 그대로)
+    func updateStamp(of cut: WorkoutCut, to stamp: StampSelection?) throws {
+        guard canSave, let repository else { throw StoreError.storageUnavailable }
+        guard let index = cuts.firstIndex(where: { $0.id == cut.id }) else { return }
+        var updated = cuts
+        updated[index].stamp = stamp
+        updated[index].updatedAt = Date()
+        try repository.saveAll(updated)
+        cuts = updated
+    }
+
     func delete(_ cut: WorkoutCut) throws {
         guard canSave, let repository else { throw StoreError.storageUnavailable }
         let updated = cuts.filter { $0.id != cut.id }
