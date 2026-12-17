@@ -1,0 +1,26 @@
+# macOS
+.DS_Store
+
+# Xcode / SwiftPM
+.build/
+DerivedData/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+
+# Xcode 가 .swiftpm 을 열 때 만드는 작업 파일
+*.xcworkspace/
+
+# Secrets
+.env
+.env.local
+Secrets.swift
+
+# CI 전용 Xcode 프로젝트 (ci/project.yml 로 GitHub Actions 에서 생성)
+ci/*.xcodeproj/
+ci/Generated/
+# GitHub Actions 에서 내려받은 결과물 (스크린샷·로그는 screenshots 브랜치와 Actions 실행 기록에 있음)
+shots-*/
+logs-*/
+*.xcresult/
+build.log
