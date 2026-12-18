@@ -27,3 +27,4 @@
 - `ci/` — GitHub Actions 전용 Xcode 프로젝트 설정(XcodeGen)과 UI 테스트
 - `docs/DAYCUT-개발지침.md` — 기획 · 화면 · 기술 방침 원본
 - `docs/DAYCUT-스티커-테마-지침.md` — 스티커 · 앱 테마 개선 지침 원본
+- `docs/DAYCUT-AppIcon-지침.md` · `docs/DAYCUT-AppIcon-1024.png` — 앱 아이콘(D3-a 꽉찬형) 지침과 원본 1024px. 앱에서는 `DAYCUT.swiftpm/Resources/Assets.xcassets/AppIcon.appiconset` 을 쓴다

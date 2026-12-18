@@ -4,6 +4,7 @@
 //
 // - iPad: 파일 앱에서 DAYCUT.swiftpm 을 Swift Playgrounds 로 연다.
 // - Mac: 같은 폴더를 Xcode 로 연다.
+// - 앱 아이콘: Resources/Assets.xcassets 의 AppIcon (asset catalog 는 SwiftPM 이 자동으로 리소스로 처리한다).
 // - Swift Playgrounds 의 "앱 설정"에서 이름·아이콘·권한을 바꾸면 이 파일이 자동으로 다시 쓰인다.
 //   그 경우 바뀐 Package.swift 를 그대로 GitHub 에 올리면 된다.
 //
@@ -24,7 +25,7 @@ let package = Package(
             bundleIdentifier: "com.hanwool.daycut",
             displayVersion: "0.1.0",
             bundleVersion: "1",
-            appIcon: .placeholder(icon: .camera),
+            appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.yellow),
             supportedDeviceFamilies: [
                 .pad,
