@@ -199,6 +199,7 @@ private struct StickerTile: View {
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
         }
         .frame(minWidth: height)

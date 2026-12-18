@@ -26,10 +26,15 @@ struct StickerArt {
     var outline: CGFloat = 5
     /// 1080 폭 캔버스에서 그릴 높이 (px, 테두리 포함)
     var displayHeight: CGFloat
-    /// 화이트 톤일 때 다이컷 테두리 색 (종목 스티커는 오프화이트)
-    var whiteOutline: UIColor = .white
-    /// 그림자 진하기 (0~1)
-    var shadowOpacity: CGFloat = 0.35
+    /// 그림자 (기본: 아래로 떨어지는 그림자 · 선화: 선 둘레의 옅은 번짐)
+    var shadow: Shadow = .drop
+
+    enum Shadow {
+        /// 스티커 아래로 떨어지는 그림자
+        case drop
+        /// 선 둘레에 옅게 번지는 그림자 (화이트 선 → 검은 번짐, 블랙 선 → 흰 번짐)
+        case glow(UIColor)
+    }
 
     /// 테두리까지 포함한 단위 크기
     var paddedSize: CGSize { CGSize(width: size.width + outline * 2, height: size.height + outline * 2) }
@@ -59,8 +64,8 @@ enum StickerArtwork {
         switch preset.content {
         case .graphic(let sticker):
             return .vector(StickerLibrary.graphic(sticker))
-        case .sport(let category):
-            return .vector(StickerLibrary.sport(category))
+        case .sport(let doodle):
+            return .vector(StickerLibrary.sport(doodle, tone: tone))
         case .dateKorean:
             return .vector(StickerLibrary.koreanDate(preset.text(for: context), tone: tone))
         case .dateEnglishShort:
@@ -260,15 +265,16 @@ enum StickerLibrary {
 
     // MARK: 종목 스티커
 
-    /// 글자 · 원형 배지 없이 오브젝트 모양대로 오려 낸 다이컷 스티커 (오프화이트 테두리 + 은은한 그림자).
+    /// 손으로 그린 듯한 한 가지 색 선화 (글자 · 배경판 · 다이컷 테두리 없음).
+    /// 화이트 선(기본) · 블랙 선 중 고른 색으로 그리고 선 둘레에 아주 옅은 그림자를 준다.
     /// 그림은 `SportStickerShapes` (tools/sport-stickers 에서 자동 생성).
-    static func sport(_ category: WorkoutCategory) -> StickerArt {
+    static func sport(_ doodle: SportDoodle, tone: StampSelection.Tone) -> StickerArt {
         StickerArt(
             size: CGSize(width: 140, height: 140),
-            elements: SportStickerShapes.elements(category),
-            displayHeight: 260,
-            whiteOutline: SportStickerShapes.offWhite,
-            shadowOpacity: 0.24
+            elements: SportStickerShapes.elements(doodle, color: StampRenderer.textColor(tone)),
+            outline: 0,
+            displayHeight: 240,
+            shadow: .glow(tone == .white ? UIColor.black.withAlphaComponent(0.3) : UIColor.white.withAlphaComponent(0.28))
         )
     }
 

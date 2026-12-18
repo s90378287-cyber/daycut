@@ -85,22 +85,26 @@ extension DebugSelfTest {
         let saturated: (SelfTestPixels.Pixel) -> Bool = { p in
             p.a > 240 && max(p.r, p.g, p.b) - min(p.r, p.g, p.b) > 100
         }
-        // 종목 스티커는 채도를 낮춘 팔레트(세이지 · 로즈 · 모브 …)라서 기준을 낮춘다 (회색 · 흑백만 걸러 낸다)
-        let mutedAccent: (SelfTestPixels.Pixel) -> Bool = { p in
-            p.a > 240 && max(p.r, p.g, p.b) - min(p.r, p.g, p.b) > 60
-        }
-
-        // 종목 스티커: 그림 안에 글자 없음 · 원형 배지 없이 오프화이트 다이컷 테두리
-        for category in WorkoutCategory.allCases {
-            let art = StickerLibrary.sport(category)
-            for element in art.elements {
-                if case .text = element { return "sp.\(category.rawValue): text inside the sticker" }
-            }
-            guard art.elements.count >= 4 else { return "sp.\(category.rawValue): too few shapes" }
-            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-            art.whiteOutline.getRed(&r, green: &g, blue: &b, alpha: &a)
-            guard art.outline > 0, abs(r - 250 / 255) < 0.01, abs(g - 249 / 255) < 0.01, abs(b - 246 / 255) < 0.01 else {
-                return "sp.\(category.rawValue): outline is not off-white #FAF9F6"
+        // 종목 두들: 글자 · 배경판(다이컷 테두리) 없이 고른 색 한 가지로만 그린 선화
+        for doodle in SportDoodle.allCases {
+            for tone in StampSelection.Tone.allCases {
+                let art = StickerLibrary.sport(doodle, tone: tone)
+                let ink = StampRenderer.textColor(tone)
+                guard art.outline == 0, art.elements.count >= 3 else { return "\(doodle.presetID): plate or too few lines" }
+                var strokes = 0
+                for element in art.elements {
+                    guard case .shape(_, let fill, let stroke, let lineWidth, _) = element else {
+                        return "\(doodle.presetID): text inside the sticker"
+                    }
+                    if let fill, fill != ink { return "\(doodle.presetID): fill is not the line color" }
+                    if let stroke {
+                        guard stroke == ink, lineWidth > 0, lineWidth <= SportStickerShapes.lineWidth else {
+                            return "\(doodle.presetID): stroke color/width"
+                        }
+                        strokes += 1
+                    }
+                }
+                guard strokes * 2 >= art.elements.count else { return "\(doodle.presetID): mostly filled, not line art" }
             }
         }
 
@@ -130,20 +134,15 @@ extension DebugSelfTest {
             if preset.group == .sticker {
                 guard p.contains(in: corner, where: saturated) else { return "\(preset.id): no color accent" }
             } else if preset.group == .sport {
-                guard p.contains(in: corner, where: mutedAccent) else { return "\(preset.id): no color accent" }
+                // 두들은 한 가지 색 선화: 진한 색이 섞이면 안 된다
+                guard !p.contains(in: corner, where: saturated) else { return "\(preset.id): colored pixels in a line doodle" }
             }
         }
 
-        // 대표 색 확인 (라임 배터리 · 핑크 하트 · 라임 테니스공 #D4EC47 · 아쿠아 고글 #78C6E7
-        //              · 레드 글러브 #B83B3B · 테라코타 탁구 패들 #D95D4C · 세이지 필라테스 매트 #7FB3A8)
+        // 대표 색 확인 (라임 배터리 · 핑크 하트). 종목 두들은 위에서 화이트/블랙 선만 확인한다
         let colorChecks: [(String, String, (SelfTestPixels.Pixel) -> Bool)] = [
             ("st.battery", "lime", { $0.a > 240 && $0.g > 220 && $0.r > 150 && $0.b < 120 }),
             ("st.pixelHeart", "pink", { $0.a > 240 && $0.r > 220 && $0.g < 120 && $0.b > 90 }),
-            ("sp.tennis", "lime ball", { $0.a > 240 && $0.g > 220 && $0.r > 150 && $0.b < 120 }),
-            ("sp.swimming", "aqua goggles", { $0.a > 240 && $0.r < 150 && $0.g > 170 && $0.b > 210 }),
-            ("sp.boxing", "red glove", { $0.a > 240 && $0.r > 160 && $0.g < 90 && $0.b < 90 }),
-            ("sp.tableTennis", "terracotta paddle", { $0.a > 240 && $0.r > 200 && $0.g > 70 && $0.g < 120 && $0.b < 100 }),
-            ("sp.pilates", "sage mat", { $0.a > 240 && $0.r > 105 && $0.r < 150 && $0.g > 160 && $0.b > 145 && $0.b < 190 }),
         ]
         for (id, name, test) in colorChecks {
             let image = StampRenderer.overlayImage(
@@ -187,7 +186,8 @@ extension DebugSelfTest {
         guard let dir = ProcessInfo.processInfo.environment["DAYCUT_EXPORT_DIR"], !dir.isEmpty else { return }
         let sheets: [(String, [StampPreset], Int, CGFloat)] = [
             ("sheet-1-graphic", StampPreset.stickers + StampPreset.dateSport.filter(\.isSticker), 3, 0.8),
-            ("sheet-2-sport", StampPreset.sports, 3, 0.8),
+            // 종목 두들 43종을 한 장에 (6열)
+            ("sheet-2-sport", StampPreset.sports, 6, 0.6),
             ("sheet-3-text", (StampPreset.korean + StampPreset.english + StampPreset.dateSport.filter { !$0.isSticker }).filter(\.listed), 2, 0.6),
         ]
         for (name, presets, columns, scale) in sheets {

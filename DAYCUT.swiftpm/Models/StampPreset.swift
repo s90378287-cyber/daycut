@@ -72,8 +72,8 @@ struct StampPreset: Identifiable, Hashable {
         case dateEnglishLong
         /// 그래픽 스티커
         case graphic(GraphicSticker)
-        /// 운동 종목 스티커
-        case sport(WorkoutCategory)
+        /// 운동 종목 두들 스티커 (종목 대표 아이템 · 장비 · 소품)
+        case sport(SportDoodle)
     }
 
     let id: String
@@ -106,8 +106,8 @@ struct StampPreset: Identifiable, Hashable {
             return StampFormat.englishLongDate(context.day)
         case .graphic(let sticker):
             return sticker.title
-        case .sport(let category):
-            return category.title
+        case .sport(let doodle):
+            return doodle.title
         }
     }
 
@@ -182,8 +182,9 @@ extension StampPreset {
         StampPreset(id: "st.\($0.rawValue)", group: .sticker, content: .graphic($0))
     }
 
-    static let sports: [StampPreset] = WorkoutCategory.allCases.map {
-        StampPreset(id: "sp.\($0.rawValue)", group: .sport, content: .sport($0))
+    /// 종목 두들 스티커: 종목 대표 아이템(`sp.<종목>`) + 장비 · 소품 아이템(`sp.tennis.ball` …)
+    static let sports: [StampPreset] = SportDoodle.allCases.map {
+        StampPreset(id: $0.presetID, group: .sport, content: .sport($0))
     }
 
     static let korean: [StampPreset] = [
@@ -230,12 +231,17 @@ extension StampPreset {
     }
 
     /// 편집기 탭에 보이는 스탬프. 숨긴 스탬프라도 지금 고른 것이면 보여 준다.
-    /// 종목 탭은 이 기록의 종목 스티커를 맨 앞에 둔다.
+    /// 종목 탭은 이 기록의 종목 스티커(대표 아이템 먼저, 그다음 장비 · 소품)를 맨 앞에 둔다.
     static func listed(in group: StampPreset.Group, selectedID: String?, category: WorkoutCategory?) -> [StampPreset] {
         let presets = all.filter { $0.group == group && ($0.listed || $0.id == selectedID) }
         guard group == .sport, let category else { return presets }
-        let mine = presets.filter { $0.content == .sport(category) }
-        return mine + presets.filter { $0.content != .sport(category) }
+        func doodle(_ preset: StampPreset) -> SportDoodle? {
+            if case .sport(let doodle) = preset.content { return doodle }
+            return nil
+        }
+        let mine = presets.filter { doodle($0)?.category == category }
+        let lead = mine.filter { doodle($0)?.isRepresentative == true } + mine.filter { doodle($0)?.isRepresentative != true }
+        return lead + presets.filter { doodle($0)?.category != category }
     }
 }
 

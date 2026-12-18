@@ -105,6 +105,21 @@ enum DebugSelfTest {
             return "missing sport sticker \(category.rawValue)"
         }
         guard GraphicSticker.allCases.count >= 9 else { return "graphic sticker count" }
+        // 종목 두들: 30종 이상 · id 겹침 없음 · 종목마다 대표 아이템 + 아이템이 여러 개인 종목 다수
+        guard SportDoodle.allCases.count >= 30, StampPreset.sports.count == SportDoodle.allCases.count else { return "sport doodle count" }
+        guard Set(StampPreset.all.map(\.id)).count == StampPreset.all.count else { return "duplicate preset id" }
+        for category in WorkoutCategory.allCases {
+            let doodle = SportDoodle.representative(of: category)
+            guard doodle.rawValue == category.rawValue, doodle.isRepresentative, doodle.category == category else {
+                return "representative \(category.rawValue)"
+            }
+        }
+        guard StampPreset.preset(id: "sp.tennis.ball") != nil, StampPreset.preset(id: "sp.gym.kettlebell") != nil else { return "doodle ids" }
+        let multi = Dictionary(grouping: SportDoodle.allCases, by: \.category).values.filter { $0.count >= 2 }.count
+        guard multi >= 10 else { return "only \(multi) sports with several items" }
+        let tennisTab = StampPreset.listed(in: .sport, selectedID: nil, category: .tennis).prefix(4).map(\.id)
+        guard tennisTab == ["sp.tennis", "sp.tennis.racket", "sp.tennis.ball", "sp.tennis.court"] else { return "tennis items first" }
+        guard StampPreset.listed(in: .sport, selectedID: nil, category: .other).first?.id == "sp.other" else { return "other first" }
 
         let context = StampContext(day: CutDay(year: 2026, month: 12, day: 17), countInMonth: 12, category: .tennis)
         let expected: [String: String] = [
