@@ -24,3 +24,6 @@ shots-*/
 logs-*/
 *.xcresult/
 build.log
+
+# Python
+__pycache__/

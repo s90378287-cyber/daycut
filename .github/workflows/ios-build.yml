@@ -1,0 +1,289 @@
+# GitHub 의 Mac 서버에서 앱을 실제로 컴파일해 보는 검사.
+# 서명 없이 iOS 시뮬레이터용으로만 빌드한다. (기기 설치·배포용 빌드가 아님)
+# 결과: 저장소의 Actions 탭, 또는 커밋 옆 ✅ / ❌ 표시.
+# 시뮬레이터 화면 캡처와 UI 테스트 결과를 screenshots 브랜치에 올린다:
+#   https://github.com/<owner>/daycut/tree/screenshots
+
+name: iOS build check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: DAYCUT.swiftpm
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Find app scheme
+        id: scheme
+        run: |
+          xcodebuild -list -json > schemes.json
+          cat schemes.json
+          SCHEME=$(python3 - <<'EOF'
+          import json
+          data = json.load(open("schemes.json"))
+          schemes = (data.get("workspace") or data.get("project") or {}).get("schemes", [])
+          preferred = [s for s in schemes if s == "DAYCUT"]
+          print((preferred or schemes or [""])[0])
+          EOF
+          )
+          if [ -z "$SCHEME" ]; then echo "No scheme found"; exit 1; fi
+          echo "Using scheme: $SCHEME"
+          echo "name=$SCHEME" >> "$GITHUB_OUTPUT"
+
+      - name: Build for iOS Simulator (no signing)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -scheme "${{ steps.scheme.outputs.name }}" \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning:|\*\* BUILD" || true
+          echo "Swift files compiled: $(grep -cE '^SwiftCompile .*\.swift' build.log || true)"
+          grep -q "\*\* BUILD SUCCEEDED \*\*" build.log
+
+      - name: Confirm app was produced
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name "*.app" | head -1)
+          if [ -z "$APP" ]; then echo "No .app produced"; exit 1; fi
+          echo "Built: $APP"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          ls -la "$APP" | head -20
+
+      - name: Launch in iPhone simulator, run self-test and capture screens
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name "*.app" | head -1)
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          read -r UDID DEVICE RUNTIME < <(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          for runtime, devs in sorted(d.items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for x in devs:
+                  if x["name"].startswith("iPhone"):
+                      print(x["udid"], x["name"].replace(" ", "_"), runtime.split(".")[-1])
+                      raise SystemExit
+          ')
+          echo "Simulator: $DEVICE ($RUNTIME) $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array ko
+          xcrun simctl spawn "$UDID" defaults write -g AppleLocale ko_KR
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$UDID" "$APP"
+
+          echo "::group::Self-test (dates, stamps, storage, 1-3s trim, 9:16 cards, monthly recap video)"
+          # 자체 점검이 스티커 · 글자 스탬프 모음(sheet-*.png, 1080×1920)을 여기에 남긴다
+          mkdir -p "$RUNNER_TEMP/shots"
+          run_selftest() {
+            SIMCTL_CHILD_DAYCUT_EXPORT_DIR="$RUNNER_TEMP/shots" \
+              perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl launch --console-pty "$UDID" "$BUNDLE" -runSelfTest YES 2>&1 || true
+          }
+          SELFTEST=$(run_selftest)
+          echo "$SELFTEST" | tail -20
+          # PASS·FAIL 둘 다 없이 끊기면(느린 러너에서 앱이 강제 종료되거나 출력이 끊긴 경우) 충돌 보고서를 보이고 한 번 더 돌린다.
+          # 진짜 실패(SELFTEST FAIL)는 다시 돌리지 않는다.
+          if ! echo "$SELFTEST" | grep -q -E "SELFTEST (PASS|FAIL)"; then
+            echo "::warning::Self-test output stopped without PASS/FAIL; retrying once"
+            for f in $(find ~/Library/Logs/DiagnosticReports -newer "$APP/Info.plist" \( -name "*.ips" -o -name "*.crash" \) 2>/dev/null | grep -i -E "daycut|AppModule"); do
+              echo "--- $f"; head -80 "$f"
+            done
+            echo "--- simulator log (app errors / termination, last 3 min)"
+            xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+              --predicate '(process CONTAINS[c] "daycut" AND (messageType == error OR messageType == fault)) OR eventMessage CONTAINS[c] "com.hanwool.daycut"' \
+              2>/dev/null | tail -60 || true
+            xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
+            sleep 5
+            SELFTEST=$(run_selftest)
+            echo "$SELFTEST" | tail -20
+          fi
+          echo "::endgroup::"
+          mkdir -p "$RUNNER_TEMP/shots"
+          echo "$SELFTEST" | tr -d '\r' | grep -E "^\[selftest\]|SELFTEST" > "$RUNNER_TEMP/shots/selftest.txt" || true
+          # 자체 점검이 실패해도 화면 캡처 · UI 테스트까지 돌려 한 번에 결과를 모은다. 실패는 마지막 단계에서 알린다.
+          if ! echo "$SELFTEST" | grep -q "SELFTEST PASS"; then
+            echo "::error::Self-test did not pass"
+            echo "--- simulator log (app errors / termination, last 3 min)"
+            xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+              --predicate '(process CONTAINS[c] "daycut" AND (messageType == error OR messageType == fault)) OR eventMessage CONTAINS[c] "com.hanwool.daycut"' \
+              2>/dev/null | tail -60 || true
+            echo "$SELFTEST" | tr -d '\r' | grep -E "FAIL" > "$RUNNER_TEMP/selftest-failed" || echo "no output" > "$RUNNER_TEMP/selftest-failed"
+          else
+            echo "Self-test passed"
+          fi
+
+          OUT="$RUNNER_TEMP/shots"
+          shoot() {
+            NAME="$1"; shift
+            xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
+            xcrun simctl launch "$UDID" "$BUNDLE" "$@"
+            sleep 14
+            xcrun simctl io "$UDID" screenshot "$OUT/$NAME.png"
+          }
+          shoot 1-home
+          shoot 2-add-cut -openAddCut YES
+          shoot 3-recap -openRecap YES
+          xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
+          ls -la "$OUT"
+          echo "$DEVICE ($RUNTIME)" | tr '_' ' ' > "$OUT/device.txt"
+
+          # UI 테스트가 사진첩에서 고를 사진: 방금 찍은 홈 화면 캡처를 시뮬레이터 사진첩에 넣는다
+          xcrun simctl addmedia "$UDID" "$OUT/1-home.png" || echo "::warning::addmedia failed"
+
+          CRASHES=$(find ~/Library/Logs/DiagnosticReports -newer "$APP/Info.plist" \( -name "*.ips" -o -name "*.crash" \) 2>/dev/null | grep -i -E "daycut|AppModule" || true)
+          if [ -n "$CRASHES" ]; then
+            echo "App crashed:"; for f in $CRASHES; do cp "$f" "$OUT/"; head -80 "$f"; done
+            exit 1
+          fi
+          echo "No crash reports"
+
+      - name: Automated tap-through test (UI test)
+        id: uitest
+        timeout-minutes: 110
+        working-directory: ${{ github.workspace }}
+        run: |
+          brew install xcodegen > /dev/null
+          xcodegen generate --spec ci/project.yml
+          UDID=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for v in d.values() for x in v))')
+          echo "Booted simulator: $UDID"
+          mkdir -p "$RUNNER_TEMP/shots/uitest"
+          export TEST_RUNNER_UITEST_SCREENSHOT_DIR="$RUNNER_TEMP/shots/uitest"
+          set -o pipefail
+          xcodebuild test \
+            -project ci/DaycutCI.xcodeproj \
+            -scheme DaycutCI \
+            -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd-ui" \
+            -resultBundlePath "$RUNNER_TEMP/UITests.xcresult" \
+            -retry-tests-on-failure -test-iterations 2 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/uitest.log" \
+            | grep -E "Test Case|error:|XCTAssert|\*\* TEST|\*\* BUILD" || true
+          echo "Swift files compiled for UI test app: $(grep -cE '^SwiftCompile .*DAYCUT\.swiftpm/.*\.swift' "$RUNNER_TEMP/uitest.log" || true)"
+          ls -la "$RUNNER_TEMP/shots/uitest" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/uitest.log"
+
+      - name: Fail if the self-test failed
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/selftest-failed" ]; then
+            cat "$RUNNER_TEMP/selftest-failed"
+            echo "::error::Self-test failed (see the self-test step and selftest.txt on the screenshots branch)"
+            exit 1
+          fi
+          echo "Self-test passed"
+
+      - name: Publish screenshots to the screenshots branch
+        # 같은 저장소의 PR 도 올린다 (머지 전에 화면을 확인하려고). 포크 PR 은 쓰기 권한이 없어 건너뛴다.
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UITEST_OUTCOME: ${{ steps.uitest.outcome }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          cd "$RUNNER_TEMP/shots" || exit 0
+          mkdir -p uitest
+          # 실행 기록(로그)을 못 받을 때도 결과를 볼 수 있게 테스트 결과 줄을 함께 올린다
+          grep -E "Test Case|error:|\*\* TEST" "$RUNNER_TEMP/uitest.log" > uitest/results.txt 2>/dev/null || true
+          grep -E "error:|XCTAssert" "$RUNNER_TEMP/uitest.log" > uitest/failures.txt 2>/dev/null || true
+          ls *.png > /dev/null 2>&1 || exit 0
+          DEVICE=$(cat device.txt 2>/dev/null || echo "iPhone"); rm -f device.txt
+          python3 - "$DEVICE" <<'PY'
+          import os, sys, glob, datetime, zoneinfo
+          device = sys.argv[1]
+          sha = os.environ["HEAD_SHA"]; repo = os.environ["GITHUB_REPOSITORY"]; ref = os.environ.get("HEAD_REF", "")
+          outcome = os.environ.get("UITEST_OUTCOME", "")
+          now = datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M")
+          def table(items, cols=3):
+              out = []
+              for i in range(0, len(items), cols):
+                  chunk = items[i:i+cols]
+                  out.append("| " + " | ".join(t for t, _ in chunk) + " |")
+                  out.append("|" + "---|" * len(chunk))
+                  out.append("| " + " | ".join(f'<img src="{f}" width="260">' for _, f in chunk) + " |")
+                  out.append("")
+              return out
+          screens = [("홈 (빈 상태)", "1-home.png"), ("기록 추가", "2-add-cut.png"), ("월간 결산 (빈 상태)", "3-recap.png")]
+          sheets = [(t, f) for t, f in [("그래픽 · 날짜 스티커", "sheet-1-graphic.png"), ("종목 스티커", "sheet-2-sport.png"),
+                                         ("한글 · ENGLISH · 날짜 글자", "sheet-3-text.png")] if os.path.exists(f)]
+          names = {"home": "홈", "home-previous-month": "지난달", "add-cut-empty": "기록 추가 · 종목 선택",
+                   "photo-picker": "사진 고르기", "add-cut-picked": "사진 고른 뒤", "stamp-editor": "스탬프 편집 (한글)",
+                   "stamp-sticker": "스티커 탭", "stamp-sport": "종목 스티커 탭", "stamp-date": "날짜 탭",
+                   "stamp-english": "ENGLISH 탭", "theme-sheet": "테마 시트", "home-themed": "바뀐 테마 홈",
+                   "home-themed-relaunch": "테마 유지 (재시작)", "theme-reset": "기본 테마로",
+                   "home-saved": "저장 후 홈", "home-after-relaunch": "앱 재시작 후",
+                   "recap-options": "월간 결산 옵션", "recap-made": "월간 영상 완성",
+                   "detail": "상세", "home-deleted": "삭제 후",
+                   "zz-fail": "실패 순간"}
+          steps = []
+          for f in sorted(glob.glob("uitest/*.png")):
+              base = os.path.basename(f)[:-4]
+              key = base.split("-", 2)[2] if base.count("-") >= 2 else base
+              steps.append((f"{base[:4]} {names.get(key, key)}", f))
+          status = {"success": "✅ 통과", "failure": "❌ 실패", "skipped": "⏭️ 건너뜀"}.get(outcome, outcome or "-")
+          selftest = open("selftest.txt").read().strip() if os.path.exists("selftest.txt") else "(없음)"
+          lines = [
+              "# DAYCUT 화면 캡처", "",
+              f"- 커밋: [`{sha[:7]}`](https://github.com/{repo}/commit/{sha}) ({ref})",
+              f"- 기기: {device} 시뮬레이터 (GitHub Actions)",
+              f"- 시각: {now} (한국 시간)", "",
+              "## 화면 (빈 상태)", "",
+              "실제 SwiftUI 실행 화면이에요. 가짜 기록 없이 비어 있는 상태로 캡처해요.", "",
+          ] + table(screens) + [
+              "## 스티커 · 스탬프 그림 (1080×1920 원본)", "",
+              "자체 점검이 `StampRenderer` 로 그린 그대로예요. 화이트 · 블랙을 번갈아 그렸어요.", "",
+          ] + (table(sheets) if sheets else ["(없음)", ""]) + [
+              "## 자체 점검", "", "```", selftest, "```", "",
+              f"## 자동 사용 테스트: {status}", "",
+              "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제, 그리고 테마 바꾸기(라이트 · 코랄) → 재시작 후 유지 → 되돌리기.",
+              "사진첩의 사진은 CI 가 넣은 홈 화면 캡처예요. 테스트가 만든 기록은 마지막에 지워요.", "",
+          ] + (table(steps, 4) if steps else ["(캡처 없음)"])
+          open("README.md", "w").write("\n".join(lines) + "\n")
+          PY
+          git init -q -b screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots for ${HEAD_SHA::7}"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" screenshots
+          echo "Published: https://github.com/$GITHUB_REPOSITORY/tree/screenshots"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            DAYCUT.swiftpm/build.log
+            ${{ runner.temp }}/uitest.log
+            ${{ runner.temp }}/UITests.xcresult
+          if-no-files-found: ignore

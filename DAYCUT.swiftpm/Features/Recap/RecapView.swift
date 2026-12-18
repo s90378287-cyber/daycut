@@ -1,0 +1,231 @@
+import AVKit
+import SwiftUI
+
+/// 화면 4. 월간 결산 (MONTHLY RECAP)
+///
+/// 그달의 컷을 날짜순으로 이어 1080×1920 MP4 를 만들고 바로 재생해 본다.
+/// 옵션: 인트로 타이틀 카드 · 컷마다 날짜 스탬프 · 전환(컷/크로스디졸브) · 오디오(원본 현장 소리/무음).
+/// 월말을 기다리지 않고 지금까지 모인 컷으로 언제든 만들 수 있다.
+struct RecapView: View {
+    @Environment(CutStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    let month: CutMonth
+
+    @AppStorage("recap.includeIntro") private var includeIntro = true
+    @AppStorage("recap.showDates") private var showDates = true
+    @AppStorage("recap.transition") private var transitionRaw = StoryComposer.Transition.crossfade.rawValue
+    @AppStorage("recap.audio") private var audioRaw = RecapAudioMode.original.rawValue
+
+    @State private var result: StoryExporter.Output?
+    @State private var player: LoopingPlayer?
+    @State private var busyMessage: String?
+    @State private var errorMessage: String?
+    @State private var noticeMessage: String?
+    @State private var shareOutput: StoryExporter.Output?
+
+    private var settings: StoryExporter.RecapSettings {
+        StoryExporter.RecapSettings(
+            includeIntro: includeIntro,
+            showDates: showDates,
+            transition: StoryComposer.Transition(rawValue: transitionRaw) ?? .crossfade,
+            audio: RecapAudioMode(rawValue: audioRaw) ?? .original
+        )
+    }
+
+    private var items: [StoryExporter.RecapItem] {
+        StoryExporter.recapItems(for: store.cuts(in: month)) { store.fileURL($0) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: DCSpacing.xl) {
+                    header
+                    preview
+                        .frame(maxWidth: .infinity)
+                    RecapOptionsCard(
+                        includeIntro: $includeIntro,
+                        showDates: $showDates,
+                        transitionRaw: $transitionRaw,
+                        audioRaw: $audioRaw
+                    )
+                }
+                .padding(.horizontal, DCSpacing.screen)
+                .padding(.vertical, DCSpacing.l)
+            }
+            .scrollIndicators(.hidden)
+            .background(DCColor.background.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) { bottomBar }
+            .navigationTitle("MONTHLY RECAP")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(DCColor.background, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("닫기") { close() }
+                        .accessibilityIdentifier("recap.close")
+                }
+            }
+            .overlay {
+                if let busyMessage {
+                    DCBusyOverlay(message: busyMessage)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+        // 옵션을 바꾸면 만든 영상은 지우고 다시 만들게 한다
+        .onChange(of: includeIntro) { _, _ in discardResult() }
+        .onChange(of: showDates) { _, _ in discardResult() }
+        .onChange(of: transitionRaw) { _, _ in discardResult() }
+        .onChange(of: audioRaw) { _, _ in discardResult() }
+        .sheet(item: $shareOutput) { output in
+            DCShareSheet(items: [output.url])
+                .ignoresSafeArea()
+        }
+        .alert("문제가 생겼어요", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .alert(noticeMessage ?? "", isPresented: Binding(
+            get: { noticeMessage != nil },
+            set: { if !$0 { noticeMessage = nil } }
+        )) {
+            Button("확인", role: .cancel) {}
+        }
+    }
+
+    // MARK: - 머리글
+
+    private var header: some View {
+        let count = items.count
+        let seconds = StoryExporter.estimatedSeconds(items, settings: settings)
+        return VStack(alignment: .leading, spacing: DCSpacing.s) {
+            Text(month.title)
+                .font(DCFont.monthTitle)
+                .foregroundStyle(DCColor.textPrimary)
+                .accessibilityIdentifier("recap.month")
+            HStack(spacing: DCSpacing.s) {
+                DCBadge(text: count == 1 ? "1 CUT" : "\(count) CUTS")
+                DCBadge(text: String(format: "약 %.0f초 · 9:16", seconds.rounded(.up)), filled: false)
+            }
+            if month == CutMonth.current() {
+                Text("지금까지 모인 컷으로 만들어요. 월말에 다시 만들면 새 컷까지 들어가요.")
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textTertiary)
+            }
+        }
+    }
+
+    // MARK: - 미리보기
+
+    private var preview: some View {
+        let height = DCLayout.stampCanvasHeight
+        let width = height * DCLayout.storyAspect
+        return RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
+            .fill(DCColor.surface)
+            .frame(width: width, height: height)
+            .overlay {
+                if let player {
+                    VideoPlayer(player: player.player)
+                        .accessibilityIdentifier("recap.player")
+                } else {
+                    VStack(spacing: DCSpacing.s) {
+                        Image(systemName: "film.stack")
+                            .font(.system(size: 30, weight: .light))
+                        Text("영상 만들기를 누르면\n여기서 미리 볼 수 있어요")
+                            .font(DCFont.caption)
+                            .multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(DCColor.textTertiary)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous))
+    }
+
+    // MARK: - 버튼
+
+    private var bottomBar: some View {
+        VStack(spacing: DCSpacing.s) {
+            if let result {
+                HStack(spacing: DCSpacing.s) {
+                    Button {
+                        Task { await saveToPhotos(result) }
+                    } label: {
+                        Label("사진첩에 저장", systemImage: "square.and.arrow.down")
+                    }
+                    .buttonStyle(DCPrimaryButtonStyle())
+                    .accessibilityIdentifier("recap.saveToPhotos")
+
+                    Button {
+                        shareOutput = result
+                    } label: {
+                        Label("SNS 공유", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(DCPrimaryButtonStyle())
+                    .accessibilityIdentifier("recap.share")
+                }
+            } else {
+                Button {
+                    Task { await make() }
+                } label: {
+                    Label("영상 만들기", systemImage: "film")
+                }
+                .buttonStyle(DCPrimaryButtonStyle())
+                .disabled(items.isEmpty)
+                .accessibilityIdentifier("recap.make")
+            }
+        }
+        .disabled(busyMessage != nil)
+        .padding(.horizontal, DCSpacing.screen)
+        .padding(.vertical, DCSpacing.s)
+        .background(DCColor.background.ignoresSafeArea(edges: .bottom))
+    }
+
+    // MARK: - 동작
+
+    private func make() async {
+        let items = self.items
+        guard !items.isEmpty else { return }
+        discardResult()
+        busyMessage = "\(items.count)컷을 9:16 영상으로 잇는 중…"
+        do {
+            let output = try await StoryExporter.exportRecap(month: month, items: items, settings: settings)
+            result = output
+            let looping = LoopingPlayer(url: output.url)
+            player = looping
+            looping.play()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        busyMessage = nil
+    }
+
+    private func saveToPhotos(_ output: StoryExporter.Output) async {
+        busyMessage = "사진첩에 저장하는 중…"
+        do {
+            try await PhotoLibrarySaver.save(output.url, isVideo: true)
+            noticeMessage = "사진첩에 저장했어요."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        busyMessage = nil
+    }
+
+    private func discardResult() {
+        player?.stop()
+        player = nil
+        if let result {
+            try? FileManager.default.removeItem(at: result.url)
+        }
+        result = nil
+    }
+
+    private func close() {
+        discardResult()
+        dismiss()
+    }
+}
