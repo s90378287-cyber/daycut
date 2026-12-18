@@ -120,6 +120,20 @@ enum DebugSelfTest {
         let tennisTab = StampPreset.listed(in: .sport, selectedID: nil, category: .tennis).prefix(4).map(\.id)
         guard tennisTab == ["sp.tennis", "sp.tennis.racket", "sp.tennis.ball", "sp.tennis.court"] else { return "tennis items first" }
         guard StampPreset.listed(in: .sport, selectedID: nil, category: .other).first?.id == "sp.other" else { return "other first" }
+        // 종목 스티커는 화이트 선으로 시작 (종목끼리 바꿀 때 · 다른 스탬프는 지금 색 유지)
+        if let gym = StampPreset.preset(id: "sp.gym"), let tennis = StampPreset.preset(id: "sp.tennis.ball"),
+           let done = StampPreset.preset(id: "en.done") {
+            let blackText = StampSelection(presetID: "en.done", tone: .black, position: .topTrailing)
+            let fromText = StampSelection.selecting(gym, from: blackText)
+            guard fromText.tone == .white, fromText.position == .topTrailing else { return "sport sticker should start white" }
+            guard StampSelection.selecting(gym, from: nil).tone == .white else { return "sport sticker from none" }
+            let blackSport = StampSelection(presetID: "sp.gym", tone: .black, position: .bottomLeading)
+            guard StampSelection.selecting(tennis, from: blackSport).tone == .black else { return "sport to sport keeps tone" }
+            guard StampSelection.selecting(done, from: blackSport).tone == .black else { return "text keeps tone" }
+            guard StampSelection.selecting(done, from: blackText).tone == .black else { return "text to text keeps tone" }
+        } else {
+            return "tone presets"
+        }
 
         let context = StampContext(day: CutDay(year: 2026, month: 12, day: 17), countInMonth: 12, category: .tennis)
         let expected: [String: String] = [

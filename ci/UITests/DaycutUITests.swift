@@ -151,8 +151,13 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.preset.sp.tennis").exists, "테니스 스티커가 없어요")
         gym.tap()
         XCTAssertTrue(waitFor { gym.isSelected }, "헬스 스티커가 선택되지 않았어요")
+        // 종목 두들은 블랙을 고른 뒤라도 화이트 선으로 시작한다
+        XCTAssertTrue(waitFor { self.element("stamp.tone.white").isSelected }, "종목 스티커가 화이트 선으로 시작하지 않았어요")
         showCanvasTop()
         shot("stamp-sport")
+        // 이후 흐름은 블랙으로 저장한다
+        element("stamp.tone.black").tap()
+        XCTAssertTrue(waitFor { self.element("stamp.tone.black").isSelected }, "블랙으로 다시 바뀌지 않았어요")
 
         // 날짜 탭: 기록하는 날(오늘)의 날짜가 자동으로 들어간다 (숫자 · 한글 · 영문)
         element("stamp.group.dateSport").tap()

@@ -139,11 +139,7 @@ struct StampControls: View {
     }
 
     private func select(_ preset: StampPreset) {
-        stamp = StampSelection(
-            presetID: preset.id,
-            tone: stamp?.tone ?? StampSelection.default.tone,
-            position: stamp?.position ?? StampSelection.default.position
-        )
+        stamp = StampSelection.selecting(preset, from: stamp)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

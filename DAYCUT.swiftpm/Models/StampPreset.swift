@@ -266,6 +266,15 @@ struct StampSelection: Codable, Hashable {
     var position: Position
 
     static let `default` = StampSelection(presetID: "en.done", tone: .white, position: .bottomLeading)
+
+    /// 편집기에서 스탬프를 고를 때의 새 선택. 위치는 그대로 둔다.
+    /// 색: 종목 두들 스티커는 어두운 사진 위에서 바로 보이게 화이트 선으로 시작한다
+    /// (다른 스탬프 · 없음에서 종목 스티커로 넘어올 때). 종목 스티커끼리 바꿀 때와 그 밖의 스탬프는 지금 색을 유지한다.
+    static func selecting(_ preset: StampPreset, from current: StampSelection?) -> StampSelection {
+        let wasSport = current.flatMap { StampPreset.preset(id: $0.presetID) }?.group == .sport
+        let tone: Tone = preset.group == .sport && !wasSport ? .white : (current?.tone ?? StampSelection.default.tone)
+        return StampSelection(presetID: preset.id, tone: tone, position: current?.position ?? StampSelection.default.position)
+    }
 }
 
 /// 날짜 글자 모양 (영문 요일 · 숫자만 써서 어느 기기 언어에서도 같게 보인다).
