@@ -245,9 +245,9 @@ def run_cap():
 
 def finish_flag():
     els = [L(seg(28, 18, 28, 126)), L(rrect(28, 22, 80, 54, 2))]
-    for r in range(3):
-        for c in range(4):
-            if (r + c) % 2 == 0: els.append(F(poly([(28 + c*20, 22 + r*18), (48 + c*20, 22 + r*18), (48 + c*20, 40 + r*18), (28 + c*20, 40 + r*18)])))
+    cells = [poly([(28 + c*20, 22 + r*18), (48 + c*20, 22 + r*18), (48 + c*20, 40 + r*18), (28 + c*20, 40 + r*18)])
+             for r in range(3) for c in range(4) if (r + c) % 2 == 0]
+    els.append(F(" ".join(cells)))   # 체크 무늬는 한 면으로
     els += [L(P().M(44, 124).Q(90, 104, 132, 112).d(), D, [0.1, 9])]
     return els
 
