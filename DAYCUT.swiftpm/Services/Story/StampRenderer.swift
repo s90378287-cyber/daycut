@@ -107,11 +107,15 @@ enum StampRenderer {
         guard let cg = UIGraphicsGetCurrentContext() else { return }
         cg.saveGState()
         if shadowScale > 0 {
-            cg.setShadow(
-                offset: CGSize(width: 0, height: 6 * shadowScale),
-                blur: 18 * shadowScale,
-                color: UIColor.black.withAlphaComponent(0.35).cgColor
-            )
+            if case .vector(let art) = artwork, case .glow(let color) = art.shadow {
+                cg.setShadow(offset: .zero, blur: 10 * shadowScale, color: color.cgColor)
+            } else {
+                cg.setShadow(
+                    offset: CGSize(width: 0, height: 6 * shadowScale),
+                    blur: 18 * shadowScale,
+                    color: UIColor.black.withAlphaComponent(0.35).cgColor
+                )
+            }
         }
         switch artwork {
         case .image(let name, _):

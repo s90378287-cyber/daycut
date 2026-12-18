@@ -44,11 +44,12 @@ DAYCUT.swiftpm/   Swift Playgrounds 앱 패키지 (iPad Playgrounds · Mac Xcode
   Package.swift   앱 이름 · 번들 ID · 아이콘 · 권한(카메라 · 마이크 · 사진 추가)
   App/            앱 진입점, 실행 인자(LaunchOptions), 자체 점검(DebugSelfTest)
   DesignSystem/   색 · 글꼴 · 간격 토큰(DCColor, DCFont, DCSpacing, DCRadius, DCLayout) + 공통 컴포넌트(접두사 DC)
-  Models/         CutDay/CutMonth, WorkoutCut, WorkoutCategory, StampPreset, FeatureFlags
+  Models/         CutDay/CutMonth, WorkoutCut, WorkoutCategory, StampPreset, SportDoodle(종목 두들 스티커 목록), FeatureFlags
   Data/           CutRepository(JSON), CutStore(@Observable), MediaImporter(사진 저장 · 영상 트림), ThumbnailLoader
   Features/       Home(캘린더), AddCut(기록 추가 · 트림), Stamp(스탬프 편집 · 9:16 카드), CutDetail(상세 · 스탬프 바꾸기 · 삭제), Recap(월간 결산)
   Services/       Story(StampRenderer · StoryRenderer · StillClipWriter · StoryComposer · StoryExporter), PhotoLibrarySaver
 ci/               XcodeGen 설정 + UI 테스트 (CI 전용)
+tools/sport-stickers/  종목 두들 스티커(선화 43종) 원본 design.py → SportStickerArt.swift 자동 생성 (생성 파일은 직접 고치지 않는다)
 docs/             개발 지침 원본, 검증 기록
 ```
 
