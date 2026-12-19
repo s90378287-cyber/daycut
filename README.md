@@ -21,6 +21,16 @@
 
 컴파일 · 시뮬레이터 확인 결과는 [`docs/VERIFICATION.md`](docs/VERIFICATION.md), 화면 캡처는 `screenshots` 브랜치에 있다.
 
+## TestFlight 업로드 (수동)
+
+`main` 에서 GitHub **Actions → TestFlight upload → Run workflow** 를 누르면 (`.github/workflows/testflight.yml`)
+`ci/project.yml` 의 `DAYCUT` 스킴(앱만)을 Release 로 아카이브하고 App Store Connect 에 바로 올린다.
+
+- 서명: 저장소 Secrets `ASC_KEY_ID` · `ASC_ISSUER_ID` · `ASC_KEY_P8` (App Store Connect API 키) 로 자동 서명, 팀 `93KA7V67F7`
+- 버전: 입력 `marketing_version` (기본 `0.1.0`), 빌드 번호 = 워크플로 실행 번호
+- 업로드 전 아카이브 안 `Assets.car` · `AppIcon60x60@2x.png` · `CFBundleIconName = AppIcon` 을 확인한다
+- PR · push 로는 실행되지 않는다. 비공개 저장소에서는 Actions 사용 한도(결제)가 필요하다.
+
 ## 폴더
 
 - `DAYCUT.swiftpm/` — 앱 (iPad Swift Playgrounds · Mac Xcode 로 연다)
