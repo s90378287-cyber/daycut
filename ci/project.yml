@@ -49,9 +49,16 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        # iPad 도 세로 고정이라 전체 화면으로 실행한다 (모든 방향을 지원하지 않는 iPad 앱은 업로드 검사에서 거절될 수 있다)
+        UIRequiresFullScreen: true
+        LSRequiresIPhoneOS: true
+        # TestFlight 수출 규정(암호화) 질문 생략: 표준 HTTPS 외 자체 암호화를 쓰지 않는다
+        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
         PRODUCT_NAME: DAYCUT
+        # TestFlight 업로드(.github/workflows/testflight.yml) 자동 서명용 팀
+        DEVELOPMENT_TEAM: 93KA7V67F7
         PRODUCT_BUNDLE_IDENTIFIER: com.hanwool.daycut
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
@@ -71,6 +78,14 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
 
 schemes:
+  # TestFlight 아카이브 전용: 앱(DAYCUT)만 빌드한다 (UI 테스트 타깃 없음)
+  DAYCUT:
+    build:
+      targets:
+        DAYCUT: all
+    archive:
+      config: Release
+
   DaycutCI:
     build:
       targets:
