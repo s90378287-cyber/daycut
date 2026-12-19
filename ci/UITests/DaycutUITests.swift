@@ -253,6 +253,10 @@ final class DaycutUITests: XCTestCase {
         let make = element("recap.make")
         XCTAssertTrue(make.waitForExistence(timeout: 15), "월간 결산 화면이 열리지 않았어요")
         XCTAssertTrue(element("recap.audio.original").exists && element("recap.audio.muted").exists, "오디오 선택(현장 소리/무음)이 없어요")
+        // 붙였던 스티커 그대로 표시: 기본 켬, 날짜 표시와 나란히
+        let showStamps = element("recap.showStamps")
+        XCTAssertTrue(showStamps.exists && element("recap.showDates").exists, "스티커 표시 · 날짜 표시 옵션이 없어요")
+        XCTAssertEqual(showStamps.value as? String, "1", "붙였던 스티커 그대로 표시가 기본으로 켜져 있지 않아요")
         shot("recap-options")
         make.tap()
         XCTAssertTrue(element("recap.saveToPhotos").waitForExistence(timeout: 300), "월간 영상을 만들지 못했어요")

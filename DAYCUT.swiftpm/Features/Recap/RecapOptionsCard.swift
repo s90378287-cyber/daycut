@@ -16,7 +16,7 @@ struct RecapOptionsCard: View {
             .accessibilityIdentifier("recap.includeIntro")
 
             Toggle(isOn: $showStamps) {
-                optionTitle("컷마다 붙인 스탬프", detail: "편집한 위치 · 크기 · 회전 그대로")
+                optionTitle("붙였던 스티커 그대로 표시", detail: "날짜마다 붙인 스탬프 · 스티커를 위치 · 크기 · 회전 · 색 그대로")
             }
             .accessibilityIdentifier("recap.showStamps")
 

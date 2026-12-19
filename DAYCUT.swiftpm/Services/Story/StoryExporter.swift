@@ -61,7 +61,7 @@ enum StoryExporter {
     struct RecapSettings {
         var includeIntro = true
         var showDates = true
-        /// 컷마다 붙인 스탬프 · 스티커를 얹는다
+        /// 컷마다 붙였던 스탬프 · 스티커를 그대로 얹는다 (기본 켬. 끄면 날짜만)
         var showStamps = true
         var transition: StoryComposer.Transition = .crossfade
         var audio: RecapAudioMode = .original

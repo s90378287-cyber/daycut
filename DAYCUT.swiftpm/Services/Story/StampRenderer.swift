@@ -32,16 +32,18 @@ enum StampRenderer {
         overlayImage([selection], context: context, canvasSize: canvasSize)
     }
 
-    /// 월간 영상 컷 오버레이: 그 컷의 스탬프들 + (켜져 있으면) 구석 날짜. 그릴 것이 없으면 nil.
+    /// 월간 영상 컷 오버레이: (켜져 있으면) 구석 날짜 + 그 컷에 붙였던 스탬프들. 그릴 것이 없으면 nil.
+    /// 사용자가 붙인 스탬프는 9:16 카드와 같은 함수 · 같은 비율 좌표 · 크기 · 회전 · 색 · 레이어 순서로 그리고,
+    /// 날짜는 그 아래 겹에 깔아 스탬프를 가리지 않게 한다.
     static func recapOverlayImage(
         _ stamps: [StampSelection], context: StampContext, showDate: Bool, canvasSize: CGSize
     ) -> UIImage? {
         guard !stamps.isEmpty || showDate else { return nil }
         return renderTransparent(canvasSize) { _ in
-            drawStamps(stamps, context: context, canvasSize: canvasSize)
             if showDate {
                 drawDateBadge(context.day, canvasSize: canvasSize)
             }
+            drawStamps(stamps, context: context, canvasSize: canvasSize)
         }
     }
 

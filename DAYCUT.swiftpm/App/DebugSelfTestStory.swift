@@ -306,6 +306,53 @@ extension DebugSelfTest {
         guard abs(lb.minX - rb.minX) <= 2, abs(lb.minY - rb.minY) <= 2, abs(lb.maxX - rb.maxX) <= 2 else {
             return "legacy \(lb) vs resolved \(rb)"
         }
+
+        // 8) 월간 영상: 저장된 컷의 스탬프 배열(위치 · 크기 · 회전 · 색 · 순서)이 리캡 재료 → 컷 오버레이로 그대로 간다
+        let cutStamps = [
+            StampSelection(presetID: "en.noZeroDay", tone: .black, position: .bottomLeading, x: 0.7, y: 0.25, scale: 1.2, rotation: 0.3),
+            StampSelection(presetID: "date.enLong", tone: .white, position: .bottomLeading, x: 0.3, y: 0.6, scale: 0.9, rotation: -0.2),
+        ]
+        let media = CutMedia(
+            kind: .photo, filePath: "2026-12/probe.jpg", thumbnailPath: "2026-12/probe-thumb.jpg",
+            duration: 0, hasAudio: false, pixelWidth: 10, pixelHeight: 10
+        )
+        let cuts = [
+            WorkoutCut(day: probeDay, media: media, category: .tennis, stamps: cutStamps),
+            WorkoutCut(day: CutDay(year: 2026, month: 12, day: 3), media: media, category: .gym, stamps: []),
+        ]
+        let items = StoryExporter.recapItems(for: cuts) { URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent($0) }
+        guard items.count == 2, items[1].stamps == cutStamps, items[1].context?.countInMonth == 2,
+              items[1].context?.category == .tennis, items[0].stamps.isEmpty
+        else { return "recap items lost the cut's stamps" }
+        guard StoryExporter.RecapSettings().showStamps else { return "recap stamps should be on by default" }
+        let month = CutMonth(year: 2026, month: 12)
+        let stampsOnly = StoryExporter.recapSegments(
+            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false, showDates: false)
+        )
+        guard stampsOnly.count == 2, stampsOnly[0].overlay == nil else { return "cut without stamps should have no overlay when dates are off" }
+        // 리캡 오버레이 = 9:16 카드와 같은 그림 (픽셀 단위로 같다)
+        guard let recapPixels = stampsOnly[1].overlay.flatMap({ SelfTestPixels($0) }),
+              let cardPixels = SelfTestPixels(StampRenderer.overlayImage(cutStamps, context: items[1].context ?? context, canvasSize: canvas))
+        else { return "recap overlay missing" }
+        for y in stride(from: 0, to: 1920, by: 6) {
+            for x in stride(from: 0, to: 1080, by: 6) {
+                let a = recapPixels.pixel(x, y), b = cardPixels.pixel(x, y)
+                guard abs(a.r - b.r) <= 2, abs(a.a - b.a) <= 2 else { return "recap overlay differs from card at (\(x),\(y)) \(a) vs \(b)" }
+            }
+        }
+        guard recapPixels.containsOpaqueDark(in: CGRect(x: 560, y: 280, width: 520, height: 400)) else { return "black stamp color lost in recap" }
+        guard recapPixels.containsNearWhite(in: CGRect(x: 0, y: 1000, width: 700, height: 350)) else { return "white sticker lost in recap" }
+        // 날짜를 켜면 날짜는 아래 겹, 스탬프는 그대로 위에
+        guard let withDate = StoryExporter.recapSegments(
+            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false, showDates: true)
+        )[1].overlay.flatMap({ SelfTestPixels($0) }) else { return "recap overlay with date" }
+        guard withDate.containsNearWhite(in: CGRect(x: 0, y: 1450, width: 800, height: 260)) else { return "date badge missing with stamps" }
+        guard withDate.containsOpaqueDark(in: CGRect(x: 560, y: 280, width: 520, height: 400)) else { return "stamp hidden when date is on" }
+        // 끄면 날짜만
+        guard let datesOnly = StoryExporter.recapSegments(
+            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false, showDates: true, showStamps: false)
+        )[1].overlay.flatMap({ SelfTestPixels($0) }), datesOnly.maxAlpha(in: CGRect(x: 560, y: 280, width: 520, height: 400)) < 40
+        else { return "stamps should be hidden when the option is off" }
         return nil
     }
 
