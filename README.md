@@ -26,7 +26,8 @@
 `main` 에서 GitHub **Actions → TestFlight upload → Run workflow** 를 누르면 (`.github/workflows/testflight.yml`)
 `ci/project.yml` 의 `DAYCUT` 스킴(앱만)을 Release 로 아카이브하고 App Store Connect 에 바로 올린다.
 
-- 서명: 저장소 Secrets `ASC_KEY_ID` · `ASC_ISSUER_ID` · `ASC_KEY_P8` (App Store Connect API 키) 로 자동 서명, 팀 `93KA7V67F7`
+- 서명: 아카이브는 서명 없이 만들고(등록 기기 · Development 프로파일 불필요), 내보내기에서 저장소 Secrets `ASC_KEY_ID` · `ASC_ISSUER_ID` · `ASC_KEY_P8` (App Store Connect API 키, Admin) 로 Apple Distribution 자동 서명, 팀 `93KA7V67F7`
+- 자동 서명이 거절되면 `ci/asc_signing.py` 가 API 로 임시 배포 인증서(`IOS_DISTRIBUTION`) · App Store 프로파일(`IOS_APP_STORE`, 이름 `DAYCUT CI <실행 ID>`)을 만들어 수동 서명하고, 끝나면 둘 다 지운다. 팀의 배포 인증서가 한도(보통 3개)면 만들 수 없으니 안 쓰는 것을 정리한다
 - 버전: 입력 `marketing_version` (기본 `0.1.0`), 빌드 번호 = 워크플로 실행 번호
 - 업로드 전 아카이브 안 `Assets.car` · `AppIcon60x60@2x.png` · `CFBundleIconName = AppIcon` 을 확인한다
 - PR · push 로는 실행되지 않는다. 비공개 저장소에서는 Actions 사용 한도(결제)가 필요하다.
