@@ -9,6 +9,7 @@ import XCTest
 ///   (CI 가 시뮬레이터 사진첩에 캡처 이미지를 넣어 둔다. 테스트가 만든 기록은 마지막에 지운다)
 ///   스탬프 편집에서는 스티커 · 종목 · 날짜 · 한글 · ENGLISH 탭을 모두 둘러보고 캡처한다.
 /// - testD: 홈 팔레트 버튼 → 테마 시트 → 라이트 · 코랄 핑크 → 홈에 반영 → 재시작 후 유지 → 기본 테마로 되돌리기
+/// - testE: 시뮬레이터 홈 화면에 DAYCUT 앱 아이콘이 보이는지 (캡처)
 ///
 /// 단계별 화면은 UITEST_SCREENSHOT_DIR 폴더(PNG)와 테스트 결과 첨부로 남긴다.
 final class DaycutUITests: XCTestCase {
@@ -283,6 +284,28 @@ final class DaycutUITests: XCTestCase {
         shot("theme-reset")
         element("theme.done").tap()
         XCTAssertTrue(waitFor { !self.element("theme.preview").exists }, "테마 시트가 닫히지 않았어요")
+    }
+
+    // MARK: - 앱 아이콘
+
+    /// 시뮬레이터 홈 화면(springboard)에 DAYCUT 아이콘이 보이는지 확인하고 캡처한다
+    func testEAppIconOnHomeScreen() throws {
+        app.launch()
+        XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 30), "앱이 켜지지 않았어요")
+        XCUIDevice.shared.press(.home)
+
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let icon = springboard.icons["DAYCUT"]
+        XCTAssertTrue(icon.waitForExistence(timeout: 30), "홈 화면에 DAYCUT 아이콘이 없어요")
+        // 새로 설치한 앱은 뒤쪽 페이지에 있을 수 있다 → 보일 때까지 옆으로 넘긴다
+        var pages = 0
+        while !icon.isHittable && pages < 5 {
+            springboard.swipeLeft()
+            usleep(800_000)
+            pages += 1
+        }
+        XCTAssertTrue(icon.isHittable, "DAYCUT 아이콘이 화면에 보이지 않아요")
+        shot("springboard")
     }
 
     // MARK: - 도우미

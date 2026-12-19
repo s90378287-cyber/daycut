@@ -69,6 +69,17 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
           ls -la "$APP" | head -20
+          # 앱 아이콘: 에셋 카탈로그(Assets.car) · 아이콘 PNG · Info.plist 의 CFBundleIconName = AppIcon
+          ICON_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$APP/Info.plist" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$APP/Info.plist" 2>/dev/null || true)
+          echo "CFBundleIconName: ${ICON_NAME:-(none)}"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" "$APP/Info.plist" 2>/dev/null || true
+          ls -la "$APP"/Assets.car "$APP"/AppIcon*.png 2>/dev/null || true
+          find "$APP" -name "Assets.car" -o -name "AppIcon*.png" | sed "s|$APP/||"
+          if [ ! -f "$APP/Assets.car" ]; then echo "::error::No Assets.car in the app bundle"; exit 1; fi
+          if [ "$ICON_NAME" != "AppIcon" ]; then echo "::error::CFBundleIconName is not AppIcon"; exit 1; fi
+          if ! ls "$APP"/AppIcon*.png > /dev/null 2>&1; then echo "::warning::No AppIcon PNG next to Assets.car (icon only inside Assets.car)"; fi
+          echo "App icon OK"
 
       - name: Launch in iPhone simulator, run self-test and capture screens
         run: |
@@ -180,6 +191,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/uitest.log" \
             | grep -E "Test Case|error:|XCTAssert|\*\* TEST|\*\* BUILD" || true
           echo "Swift files compiled for UI test app: $(grep -cE '^SwiftCompile .*DAYCUT\.swiftpm/.*\.swift' "$RUNNER_TEMP/uitest.log" || true)"
+          UIAPP=$(find "$RUNNER_TEMP/dd-ui/Build/Products" -maxdepth 2 -name "DAYCUT.app" | head -1)
+          echo "UI test app icon: $(/usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$UIAPP/Info.plist" 2>/dev/null || echo none) · $(ls "$UIAPP"/Assets.car 2>/dev/null || echo 'no Assets.car')"
           ls -la "$RUNNER_TEMP/shots/uitest" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/uitest.log"
 
@@ -232,6 +245,7 @@ jobs:
                    "stamp-sticker": "스티커 탭", "stamp-sport": "종목 스티커 탭", "stamp-date": "날짜 탭",
                    "stamp-english": "ENGLISH 탭", "theme-sheet": "테마 시트", "home-themed": "바뀐 테마 홈",
                    "home-themed-relaunch": "테마 유지 (재시작)", "theme-reset": "기본 테마로",
+                   "springboard": "홈 화면 앱 아이콘",
                    "home-saved": "저장 후 홈", "home-after-relaunch": "앱 재시작 후",
                    "recap-options": "월간 결산 옵션", "recap-made": "월간 영상 완성",
                    "detail": "상세", "home-deleted": "삭제 후",
@@ -256,7 +270,7 @@ jobs:
           ] + (table(sheets) if sheets else ["(없음)", ""]) + [
               "## 자체 점검", "", "```", selftest, "```", "",
               f"## 자동 사용 테스트: {status}", "",
-              "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제, 그리고 테마 바꾸기(라이트 · 코랄) → 재시작 후 유지 → 되돌리기.",
+              "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제, 그리고 테마 바꾸기(라이트 · 코랄) → 재시작 후 유지 → 되돌리기, 마지막으로 시뮬레이터 홈 화면에서 앱 아이콘 확인.",
               "사진첩의 사진은 CI 가 넣은 홈 화면 캡처예요. 테스트가 만든 기록은 마지막에 지워요.", "",
           ] + (table(steps, 4) if steps else ["(캡처 없음)"])
           open("README.md", "w").write("\n".join(lines) + "\n")
