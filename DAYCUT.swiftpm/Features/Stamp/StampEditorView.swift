@@ -47,28 +47,33 @@ struct StampEditorView: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            VStack(spacing: DCSpacing.m) {
-                StampEditCanvas(
-                    media: canvasMedia,
-                    stamps: $stamps,
-                    selectedID: $selectedID,
-                    context: context,
-                    height: canvasHeight(available: proxy.size.height)
-                )
-                .padding(.top, DCSpacing.s)
+        // 캔버스(고정) → 고르기 칸(스크롤) → 아래 버튼 순서로 쌓는다.
+        // 아래 버튼을 safeAreaInset 으로 얹으면 스크롤 칸이 그 밑까지 이어져 색 · 위치 버튼이 버튼 뒤에 가려진다.
+        VStack(spacing: 0) {
+            GeometryReader { proxy in
+                VStack(spacing: DCSpacing.m) {
+                    StampEditCanvas(
+                        media: canvasMedia,
+                        stamps: $stamps,
+                        selectedID: $selectedID,
+                        context: context,
+                        height: canvasHeight(available: proxy.size.height)
+                    )
+                    .padding(.top, DCSpacing.s)
 
-                ScrollView {
-                    StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: context)
-                        .padding(.horizontal, DCSpacing.screen)
-                        .padding(.bottom, DCSpacing.l)
+                    ScrollView {
+                        StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: context)
+                            .padding(.horizontal, DCSpacing.screen)
+                            .padding(.bottom, DCSpacing.l)
+                    }
+                    .scrollIndicators(.hidden)
+                    .accessibilityIdentifier("stamp.controls")
                 }
-                .scrollIndicators(.hidden)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
+            bottomBar
         }
         .background(DCColor.background.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) { bottomBar }
         .navigationTitle("스탬프")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(DCColor.background, for: .navigationBar)

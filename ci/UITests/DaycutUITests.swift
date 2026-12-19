@@ -128,46 +128,46 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.item.0").waitForExistence(timeout: 15), "기본 스탬프(done)가 캔버스에 없어요")
         let noZero = element("stamp.preset.en.noZeroDay")
         XCTAssertTrue(noZero.waitForExistence(timeout: 10), "no zero day 스탬프가 없어요")
-        noZero.tap()
+        tapControl(noZero)
         XCTAssertTrue(waitFor { noZero.isSelected }, "no zero day 가 선택되지 않았어요")
         XCTAssertTrue(element("stamp.item.1").waitForExistence(timeout: 15), "두 번째 스탬프가 붙지 않았어요")
         XCTAssertTrue(element("stamp.item.0").exists, "처음 스탬프가 사라졌어요 (하나만 붙음)")
-        element("stamp.tone.black").tap()
-        element("stamp.position.topTrailing").tap()
+        tapControl(element("stamp.tone.black"))
+        tapControl(element("stamp.position.topTrailing"))
         XCTAssertTrue(waitFor { self.element("stamp.position.topTrailing").isSelected }, "오른쪽 위가 선택되지 않았어요")
-        element("stamp.group.korean").tap()
+        tapControl(element("stamp.group.korean"))
         XCTAssertTrue(element("stamp.preset.ko.todayCut").waitForExistence(timeout: 10), "한글 스탬프 목록이 없어요")
         XCTAssertTrue(element("stamp.preset.ko.monthCount").exists, "이번 달 N번째 스탬프가 없어요")
         XCTAssertTrue(element("stamp.preset.ko.ounwan").label == "오운완", "오운완 끝에 마침표가 남아 있어요: \(element("stamp.preset.ko.ounwan").label)")
         shot("stamp-editor")
 
         // 그래픽 스티커 탭: 방전 배터리 1% 를 세 번째로 붙인다
-        element("stamp.group.sticker").tap()
+        tapControl(element("stamp.group.sticker"))
         let battery = element("stamp.preset.st.battery")
         XCTAssertTrue(battery.waitForExistence(timeout: 10), "그래픽 스티커 목록이 없어요")
-        battery.tap()
+        tapControl(battery)
         XCTAssertTrue(waitFor { battery.isSelected }, "배터리 스티커가 선택되지 않았어요")
         XCTAssertTrue(element("stamp.item.2").waitForExistence(timeout: 15), "세 번째 스탬프가 붙지 않았어요")
         XCTAssertTrue(element("stamp.preset.st.pixelHeart").exists, "픽셀 하트 스티커가 없어요")
         shot("stamp-sticker")
 
         // 종목 탭: 이 기록의 종목(헬스)이 맨 앞, 테니스 · 복싱 등 12종 이상
-        element("stamp.group.sport").tap()
+        tapControl(element("stamp.group.sport"))
         let gym = element("stamp.preset.sp.gym")
         XCTAssertTrue(gym.waitForExistence(timeout: 10), "종목 스티커 목록이 없어요")
         XCTAssertTrue(element("stamp.preset.sp.tennis").exists, "테니스 스티커가 없어요")
-        gym.tap()
+        tapControl(gym)
         XCTAssertTrue(waitFor { gym.isSelected }, "헬스 스티커가 선택되지 않았어요")
         XCTAssertTrue(element("stamp.item.3").waitForExistence(timeout: 15), "네 번째 스탬프가 붙지 않았어요")
         // 종목 두들은 블랙을 고른 뒤라도 화이트 선으로 시작한다
         XCTAssertTrue(waitFor { self.element("stamp.tone.white").isSelected }, "종목 스티커가 화이트 선으로 시작하지 않았어요")
         shot("stamp-sport")
         // 선택한 스탬프만 블랙으로 바꾼다
-        element("stamp.tone.black").tap()
+        tapControl(element("stamp.tone.black"))
         XCTAssertTrue(waitFor { self.element("stamp.tone.black").isSelected }, "블랙으로 다시 바뀌지 않았어요")
 
         // 날짜 탭: 기록하는 날(오늘)의 날짜가 자동으로 들어간다 (숫자 · 한글 · 영문)
-        element("stamp.group.dateSport").tap()
+        tapControl(element("stamp.group.dateSport"))
         let dateOnly = element("stamp.preset.date.only")
         XCTAssertTrue(dateOnly.waitForExistence(timeout: 10), "날짜만 스탬프가 없어요")
         let dateLine = DateFormatter()
@@ -184,15 +184,15 @@ final class DaycutUITests: XCTestCase {
         let korean = element("stamp.preset.date.korean")
         XCTAssertTrue(waitForLabelContaining(korean, "\(parts.month ?? 0)월 \(parts.day ?? 0)일", timeout: 15), "한글 날짜 스티커가 오늘이 아니에요: \(korean.label)")
         let enLong = element("stamp.preset.date.enLong")
-        enLong.tap()
+        tapControl(enLong)
         XCTAssertTrue(waitFor { enLong.isSelected }, "영문 날짜 스티커가 선택되지 않았어요")
         XCTAssertTrue(element("stamp.item.4").waitForExistence(timeout: 15), "다섯 번째 스탬프가 붙지 않았어요")
         shot("stamp-date")
 
         // 붙인 스탬프 칩으로 no zero day(2번째)를 다시 고르면 그 스탬프의 색 · 위치가 그대로다
-        element("stamp.layer.1").tap()
+        tapControl(element("stamp.layer.1"))
         XCTAssertTrue(waitFor { self.element("stamp.layer.1").isSelected }, "2번째 스탬프가 선택되지 않았어요")
-        element("stamp.group.english").tap()
+        tapControl(element("stamp.group.english"))
         XCTAssertTrue(noZero.waitForExistence(timeout: 10), "ENGLISH 탭에 no zero day 가 없어요")
         XCTAssertTrue(waitFor { noZero.isSelected }, "고른 스탬프가 no zero day 가 아니에요")
         XCTAssertTrue(element("stamp.tone.black").isSelected && element("stamp.position.topTrailing").isSelected, "색 · 위치가 바뀌었어요")
@@ -218,7 +218,7 @@ final class DaycutUITests: XCTestCase {
         shot("stamp-moved")
 
         // 개별 삭제: 배터리(3번째)를 골라 캔버스의 × 로 지운다 → 4개 남는다
-        element("stamp.layer.2").tap()
+        tapControl(element("stamp.layer.2"))
         XCTAssertTrue(waitFor { self.element("stamp.layer.2").isSelected }, "3번째 스탬프가 선택되지 않았어요")
         XCTAssertTrue(element("stamp.layer.2").label.contains("방전"), "3번째가 배터리 스티커가 아니에요: \(element("stamp.layer.2").label)")
         let delete = element("stamp.delete")
@@ -276,8 +276,8 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.item.3").waitForExistence(timeout: 15), "저장한 스탬프 4개가 남아 있지 않아요")
         XCTAssertFalse(element("stamp.item.4").exists, "지운 스탬프가 다시 나타났어요")
         XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "옮기고 키우고 돌린 no zero day 가 그대로 저장되지 않았어요")
-        element("stamp.layer.1").tap()
-        element("stamp.group.english").tap()
+        tapControl(element("stamp.layer.1"))
+        tapControl(element("stamp.group.english"))
         XCTAssertTrue(element("stamp.preset.en.noZeroDay").waitForExistence(timeout: 15), "스탬프 바꾸기 화면이 열리지 않았어요")
         XCTAssertTrue(waitFor { self.element("stamp.preset.en.noZeroDay").isSelected }, "저장한 스탬프(no zero day)가 남아 있지 않아요")
         XCTAssertTrue(element("stamp.tone.black").isSelected, "저장한 색(블랙)이 남아 있지 않아요")
@@ -362,6 +362,30 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("detail.date").waitForExistence(timeout: 15), "상세 화면이 열리지 않았어요")
         deleteFromDetail()
         XCTAssertTrue(waitForLabelContaining(cell, "기록 없음", timeout: 15), "남아 있던 기록을 지우지 못했어요")
+    }
+
+    /// 스탬프 편집 아래 고르기 칸(스크롤)의 버튼을 누른다.
+    /// 버튼이 그 칸 안에 다 보일 때까지 고르기 칸만 위아래로 끈다 (캔버스를 건드리면 스탬프가 움직인다).
+    private func tapControl(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(target.waitForExistence(timeout: 15), "버튼이 없어요: \(target.identifier)", file: file, line: line)
+        let controls = app.scrollViews["stamp.controls"].firstMatch
+        if controls.exists {
+            for _ in 0..<10 {
+                let box = controls.frame
+                let frame = target.frame
+                if frame.minY >= box.minY - 1 && frame.maxY <= box.maxY + 1 { break }
+                let below = frame.midY > box.midY
+                let start = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: below ? 0.8 : 0.2))
+                let end = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: below ? 0.35 : 0.65))
+                start.press(forDuration: 0.05, thenDragTo: end)
+                usleep(600_000)
+            }
+            let box = controls.frame
+            let frame = target.frame
+            XCTAssertTrue(frame.minY >= box.minY - 1 && frame.maxY <= box.maxY + 1,
+                          "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(frame) / \(box)", file: file, line: line)
+        }
+        target.tap()
     }
 
     private func deleteFromDetail() {
