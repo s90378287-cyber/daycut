@@ -20,6 +20,9 @@ struct CameraPicker: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
+        // 플래시는 끔으로 연다 (전면 · 후면 공통 설정). 카메라 화면의 번개 버튼으로 사용자가 직접 켤 수 있다.
+        // sourceType 을 .camera 로 정한 뒤에 바꿔야 한다.
+        picker.cameraFlashMode = .off
         picker.mediaTypes = [UTType.image.identifier, UTType.movie.identifier]
         picker.videoQuality = .typeHigh
         // 길게 찍어도 나중에 1~3초만 고른다
