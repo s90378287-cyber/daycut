@@ -11,6 +11,7 @@
   - `index.json` = 모든 컷의 메타데이터 (`JSONCutRepository`), 미디어 = `cuts/yyyy-MM/<id>.jpg|mp4`, 썸네일 = `<id>-thumb.jpg`
   - 사진첩 원본을 지워도 기록이 깨지지 않도록 앱 폴더에 복사본을 둔다.
   - `WorkoutCut` · `CutMedia` · `StampSelection` 의 속성 이름 · 타입, `WorkoutCategory` rawValue, `StampPreset.id` 는 저장 파일에 들어간다. 바꾸기 전에 기존 파일을 읽는 방법(`formatVersion`)을 먼저 정한다.
+  - 컷의 스탬프는 `stamps` 배열(순서 = 레이어, 뒤가 위)이다. 예전 파일의 단일 `stamp` 키는 읽을 때 1개짜리 배열로 바꾸고(`WorkoutCut.init(from:)`), 쓸 때는 `stamps` 만 쓴다. `StampSelection` 의 `x` · `y`(0~1 비율 중심) · `scale` · `rotation`(라디안) 이 없으면 예전 모서리(`position`) 자리 · 배율 1 · 회전 0 으로 그린다.
   - `index.json` 을 읽지 못하면 덮어쓰지 않고 저장을 막는다 (`CutStore.storageProblem`). 이 보호를 없애지 않는다.
 - 하루에 한 컷. 같은 날 다시 남기면 확인 후 바꾸고 이전 파일은 지운다.
 - 오디오: 내장 BGM 은 넣지 않는다. 월간 영상은 `원본 현장 소리` / `무음` 두 가지만 (`RecapAudioMode`).
@@ -62,7 +63,7 @@ docs/             개발 지침 원본, 검증 기록
 - 사용자에게 보이는 문구: 한국어 해요체. 브랜드 · 스탬프 글자(`DONE.`, `14 CUTS` 등)는 영어 대문자 미니멀.
 - 날짜: 앱 안 계산은 `Calendar.daycut`(그레고리력, 일요일 시작, 기기 시간대). 스탬프 날짜는 `2026.12.17 THU` 형식(`StampFormat`).
 - 영상은 회전 메타데이터(`preferredTransform`)와 가로/세로 비율을 반드시 반영한다 (눕거나 찌그러지지 않게). 9:16 합성은 `StoryComposer` 하나로 한다.
-- 스탬프는 `StampRenderer` 한 곳에서만 그린다 (편집 미리보기 · 사진 카드 · 영상 오버레이가 같은 함수를 쓴다). 1080×1920 기준 픽셀로 배치하고 인스타 스토리 위 · 아래 UI 자리(위 170 · 아래 250)를 비운다.
+- 스탬프는 `StampRenderer` 한 곳에서만 그린다. 스탬프 하나를 조각 이미지(`StampRenderer.piece`)로 그린 뒤 중심 · 크기 · 회전대로 얹고, 편집 캔버스(`Features/Stamp/StampEditCanvas.swift`) · 사진 카드 · 영상 오버레이 · 월간 영상이 모두 같은 조각 · 같은 계산을 쓴다. 1080×1920 기준 픽셀로 그리고, 모서리 빠른 위치는 인스타 스토리 위 · 아래 UI 자리(위 170 · 아래 250)를 비운다.
 - 영상 오버레이는 캔버스 전체 크기 레이어로 얹는다 (`AVVideoCompositionCoreAnimationTool` 좌표 뒤집힘을 피하려고). 위치를 바꾸면 자체 점검의 픽셀 확인이 통과하는지 본다.
 - Swift 언어 모드 5 (`swift-tools-version: 5.9`). 무거운 파일 · 영상 처리는 메인 스레드 밖(`MediaImporter` async)에서 한다.
 

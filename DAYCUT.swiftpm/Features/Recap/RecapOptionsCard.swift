@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// 월간 결산 옵션: 인트로 카드 · 날짜 스탬프 · 전환 · 오디오(원본 현장 소리 / 무음)
+/// 월간 결산 옵션: 인트로 카드 · 붙인 스탬프 · 날짜 스탬프 · 전환 · 오디오(원본 현장 소리 / 무음)
 struct RecapOptionsCard: View {
     @Binding var includeIntro: Bool
+    @Binding var showStamps: Bool
     @Binding var showDates: Bool
     @Binding var transitionRaw: String
     @Binding var audioRaw: String
@@ -13,6 +14,11 @@ struct RecapOptionsCard: View {
                 optionTitle("인트로 타이틀 카드", detail: "월 · 컷 수 · DAYCUT.")
             }
             .accessibilityIdentifier("recap.includeIntro")
+
+            Toggle(isOn: $showStamps) {
+                optionTitle("붙였던 스티커 그대로 표시", detail: "날짜마다 붙인 스탬프 · 스티커를 위치 · 크기 · 회전 · 색 그대로")
+            }
+            .accessibilityIdentifier("recap.showStamps")
 
             Toggle(isOn: $showDates) {
                 optionTitle("컷마다 날짜 스탬프", detail: "구석에 작게 2026.12.17 THU")

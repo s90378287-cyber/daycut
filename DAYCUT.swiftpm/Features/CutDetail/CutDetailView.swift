@@ -56,10 +56,10 @@ struct CutDetailView: View {
                     StampEditorView(
                         source: editorSource,
                         context: stampContext,
-                        initialStamp: current.stamp,
+                        initialStamps: current.stamps,
                         saveTitle: "스탬프 저장",
-                        onSave: { stamp in
-                            try store.updateStamp(of: current, to: stamp)
+                        onSave: { stamps in
+                            try store.updateStamps(of: current, to: stamps)
                             showsStampEditor = false
                         }
                     )
@@ -91,10 +91,10 @@ struct CutDetailView: View {
                 .ignoresSafeArea()
         }
         .task(id: cut.id) { await loadMedia() }
-        .task(id: current.stamp) {
-            overlay = current.stamp.map {
-                StampRenderer.overlayImage($0, context: stampContext, canvasSize: DCLayout.stampPreviewRenderSize)
-            }
+        .task(id: current.stamps) {
+            overlay = current.stamps.isEmpty
+                ? nil
+                : StampRenderer.overlayImage(current.stamps, context: stampContext, canvasSize: DCLayout.stampPreviewRenderSize)
         }
         .onChange(of: showsStampEditor) { _, isShown in
             if isShown { loopingPlayer?.stop() } else { loopingPlayer?.play() }
@@ -207,7 +207,7 @@ struct CutDetailView: View {
         guard let editorSource else { return }
         busyMessage = cut.media.kind == .video ? "9:16 영상을 만드는 중…" : "9:16 카드를 만드는 중…"
         do {
-            shareOutput = try await StoryExporter.exportCard(editorSource, stamp: current.stamp, context: stampContext)
+            shareOutput = try await StoryExporter.exportCard(editorSource, stamps: current.stamps, context: stampContext)
         } catch {
             errorMessage = error.localizedDescription
         }

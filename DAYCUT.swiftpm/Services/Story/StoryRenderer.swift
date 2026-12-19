@@ -11,13 +11,11 @@ enum StoryRenderer {
         }
     }
 
-    /// 9:16 사진 카드: 꽉 채운 사진 + 스탬프 (스탬프가 없으면 사진만)
-    static func photoCard(_ image: UIImage, stamp: StampSelection?, context: StampContext, canvasSize: CGSize = canvasSize) -> UIImage {
+    /// 9:16 사진 카드: 꽉 채운 사진 + 스탬프들 (배열 순서대로, 없으면 사진만)
+    static func photoCard(_ image: UIImage, stamps: [StampSelection], context: StampContext, canvasSize: CGSize = canvasSize) -> UIImage {
         render(canvasSize) {
             drawFilled(image, canvasSize: canvasSize)
-            if let stamp {
-                StampRenderer.drawStamp(stamp, context: context, canvasSize: canvasSize)
-            }
+            StampRenderer.drawStamps(stamps, context: context, canvasSize: canvasSize)
         }
     }
 

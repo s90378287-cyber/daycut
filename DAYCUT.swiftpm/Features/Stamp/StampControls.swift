@@ -1,14 +1,22 @@
 import SwiftUI
 
-/// 스탬프 고르기: 탭(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 스탬프 → 색(화이트/블랙) → 위치(네 모서리)
+/// 스탬프 고르기 (여러 개 붙이기)
+///
+/// - 탭(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 스탬프를 누를 때마다 캔버스에 하나씩 더 붙는다 (최대 `maxStamps`)
+/// - 붙인 스탬프: 레이어 순서대로 번호 칩 (누르면 선택) · 맨 앞으로 · 삭제 · 모두 지우기
+/// - 선택한 스탬프: 색(화이트/블랙) · 빠른 위치(네 모서리) · 크기 · 회전 되돌리기
 struct StampControls: View {
-    @Binding var stamp: StampSelection?
+    @Binding var stamps: [StampSelection]
+    @Binding var selectedID: UUID?
     @Binding var group: StampPreset.Group
     let context: StampContext
 
+    /// 한 컷에 붙일 수 있는 스탬프 수
+    static let maxStamps = 20
+
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.l) {
-            section("스탬프") {
+            section("스탬프 추가", detail: isFull ? "최대 \(Self.maxStamps)개까지 붙일 수 있어요" : "누를 때마다 하나씩 더 붙어요") {
                 HStack(spacing: DCSpacing.s) {
                     ForEach(StampPreset.Group.allCases) { item in
                         Button {
@@ -24,7 +32,6 @@ struct StampControls: View {
 
                 if group == .sticker || group == .sport {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: DCSpacing.s)], spacing: DCSpacing.s) {
-                        noneChip
                         ForEach(presets) { preset in
                             presetButton(preset, thumbnailHeight: 56)
                         }
@@ -32,7 +39,6 @@ struct StampControls: View {
                 } else {
                     ScrollView(.horizontal) {
                         HStack(spacing: DCSpacing.s) {
-                            noneChip
                             ForEach(presets) { preset in
                                 presetButton(preset, thumbnailHeight: 40)
                             }
@@ -43,12 +49,16 @@ struct StampControls: View {
                 }
             }
 
-            section("색") {
+            section("붙인 스탬프 \(stamps.count)개", detail: stamps.isEmpty ? nil : "미리보기에서 끌어 옮기고, 두 손가락으로 크기 · 각도를 바꿔요") {
+                layersRow
+            }
+
+            section("색", detail: nil) {
                 HStack(spacing: DCSpacing.s) {
                     ForEach(StampSelection.Tone.allCases) { tone in
-                        let isSelected = stamp?.tone == tone
+                        let isSelected = selected?.tone == tone
                         Button {
-                            stamp?.tone = tone
+                            updateSelected { $0.tone = tone }
                         } label: {
                             DCChip(title: tone == .white ? "화이트" : "블랙", isSelected: isSelected)
                         }
@@ -58,15 +68,15 @@ struct StampControls: View {
                     }
                 }
             }
-            .disabled(stamp == nil)
-            .opacity(stamp == nil ? 0.4 : 1)
+            .disabled(selected == nil)
+            .opacity(selected == nil ? 0.4 : 1)
 
-            section("위치") {
+            section("빠른 위치", detail: nil) {
                 HStack(spacing: DCSpacing.s) {
                     ForEach(StampSelection.Position.allCases) { position in
-                        let isSelected = stamp?.position == position
+                        let isSelected = isAtCorner(position)
                         Button {
-                            stamp?.position = position
+                            moveSelected(to: position)
                         } label: {
                             Image(systemName: symbol(for: position))
                                 .font(DCFont.bodyStrong)
@@ -82,15 +92,149 @@ struct StampControls: View {
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                         .accessibilityIdentifier("stamp.position.\(position.rawValue)")
                     }
+
+                    Button {
+                        updateSelected {
+                            $0.scale = 1
+                            $0.rotation = 0
+                        }
+                    } label: {
+                        DCChip(title: "크기 · 회전 처음대로", isSelected: false)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("stamp.resetTransform")
                 }
             }
-            .disabled(stamp == nil)
-            .opacity(stamp == nil ? 0.4 : 1)
+            .disabled(selected == nil)
+            .opacity(selected == nil ? 0.4 : 1)
         }
     }
 
+    // MARK: - 붙인 스탬프 (레이어)
+
+    private var layersRow: some View {
+        VStack(alignment: .leading, spacing: DCSpacing.s) {
+            if stamps.isEmpty {
+                Text("아직 붙인 스탬프가 없어요. 위에서 골라 붙여 주세요")
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textTertiary)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: DCSpacing.s) {
+                        ForEach(Array(stamps.enumerated()), id: \.element.id) { index, stamp in
+                            let isSelected = stamp.id == selectedID
+                            Button {
+                                selectedID = stamp.id
+                            } label: {
+                                DCChip(title: "\(index + 1) · \(title(of: stamp))", isSelected: isSelected)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
+                            .accessibilityIdentifier("stamp.layer.\(index)")
+                        }
+                    }
+                    .padding(.vertical, DCSpacing.xxs)
+                }
+                .scrollIndicators(.hidden)
+            }
+
+            HStack(spacing: DCSpacing.s) {
+                Button {
+                    bringSelectedToFront()
+                } label: {
+                    Label("맨 앞으로", systemImage: "square.3.layers.3d.top.filled")
+                        .font(DCFont.caption)
+                }
+                .buttonStyle(.bordered)
+                .disabled(selected == nil || stamps.last?.id == selectedID)
+                .accessibilityIdentifier("stamp.bringToFront")
+
+                Button(role: .destructive) {
+                    removeSelected()
+                } label: {
+                    Label("선택 삭제", systemImage: "trash")
+                        .font(DCFont.caption)
+                }
+                .buttonStyle(.bordered)
+                .disabled(selected == nil)
+                .accessibilityIdentifier("stamp.deleteSelected")
+
+                Button(role: .destructive) {
+                    stamps.removeAll()
+                    selectedID = nil
+                } label: {
+                    Text("모두 지우기")
+                        .font(DCFont.caption)
+                }
+                .buttonStyle(.bordered)
+                .disabled(stamps.isEmpty)
+                .accessibilityIdentifier("stamp.none")
+            }
+            .tint(DCColor.textPrimary)
+        }
+    }
+
+    // MARK: - 선택 · 바꾸기
+
+    private var selected: StampSelection? {
+        stamps.first { $0.id == selectedID }
+    }
+
+    private var isFull: Bool { stamps.count >= Self.maxStamps }
+
+    private func updateSelected(_ change: (inout StampSelection) -> Void) {
+        guard let index = stamps.firstIndex(where: { $0.id == selectedID }) else { return }
+        change(&stamps[index])
+    }
+
+    private func title(of stamp: StampSelection) -> String {
+        StampPreset.preset(id: stamp.presetID)?.text(for: context) ?? stamp.presetID
+    }
+
+    /// 스탬프를 하나 더 붙인다. 색 · 글자 정렬은 지금 고른 스탬프를 따르고,
+    /// 자리는 가운데 근처에 조금씩 비켜 놓는다 (겹쳐 쌓여도 보이게).
+    private func add(_ preset: StampPreset) {
+        guard !isFull else { return }
+        var stamp = StampSelection.selecting(preset, from: selected)
+        let step = Double(stamps.count % 5)
+        stamp.x = 0.5 + (step - 2) * 0.04
+        stamp.y = 0.42 + step * 0.05
+        stamps.append(stamp)
+        selectedID = stamp.id
+    }
+
+    private func removeSelected() {
+        guard let index = stamps.firstIndex(where: { $0.id == selectedID }) else { return }
+        stamps.remove(at: index)
+        selectedID = stamps.isEmpty ? nil : stamps[min(max(index - 1, 0), stamps.count - 1)].id
+    }
+
+    private func bringSelectedToFront() {
+        guard let index = stamps.firstIndex(where: { $0.id == selectedID }) else { return }
+        stamps.append(stamps.remove(at: index))
+    }
+
+    /// 모서리 빠른 위치: 글자 정렬도 그 모서리 쪽으로 맞추고, 지금 크기 그대로 모서리 여백 안쪽에 붙인다
+    private func moveSelected(to position: StampSelection.Position) {
+        updateSelected { stamp in
+            stamp.position = position
+            if let center = StampRenderer.normalizedCornerCenter(position, for: stamp, context: context) {
+                stamp.x = Double(center.x)
+                stamp.y = Double(center.y)
+            }
+        }
+    }
+
+    private func isAtCorner(_ position: StampSelection.Position) -> Bool {
+        guard let stamp = selected, stamp.position == position, let x = stamp.x, let y = stamp.y,
+              let corner = StampRenderer.normalizedCornerCenter(position, for: stamp, context: context) else { return false }
+        return abs(Double(corner.x) - x) < 0.005 && abs(Double(corner.y) - y) < 0.005
+    }
+
+    // MARK: - 목록
+
     private var presets: [StampPreset] {
-        StampPreset.listed(in: group, selectedID: stamp?.presetID, category: context.category)
+        StampPreset.listed(in: group, selectedID: selected?.presetID, category: context.category)
     }
 
     /// 칩 그림은 칩 바탕에서 잘 보이는 색으로 그린다 (다크 → 화이트, 라이트 → 블랙).
@@ -99,23 +243,12 @@ struct StampControls: View {
         DCColor.colorScheme == .dark ? .white : .black
     }
 
-    private var noneChip: some View {
-        Button {
-            stamp = nil
-        } label: {
-            DCChip(title: "없음", isSelected: stamp == nil)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(stamp == nil ? .isSelected : [])
-        .accessibilityIdentifier("stamp.none")
-    }
-
-    /// 글자 스탬프는 글자 칩, 스티커는 작은 그림 타일
+    /// 글자 스탬프는 글자 칩, 스티커는 작은 그림 타일. 선택 표시 = 지금 고른 스탬프의 종류.
     private func presetButton(_ preset: StampPreset, thumbnailHeight: CGFloat) -> some View {
-        let isSelected = stamp?.presetID == preset.id
+        let isSelected = selected?.presetID == preset.id
         let title = preset.text(for: context)
         return Button {
-            select(preset)
+            add(preset)
         } label: {
             if preset.isSticker {
                 StickerTile(
@@ -133,20 +266,26 @@ struct StampControls: View {
             }
         }
         .buttonStyle(.plain)
+        .disabled(isFull)
         .accessibilityLabel(title)
+        .accessibilityHint("눌러서 붙이기")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("stamp.preset.\(preset.id)")
     }
 
-    private func select(_ preset: StampPreset) {
-        stamp = StampSelection.selecting(preset, from: stamp)
-    }
-
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String, detail: String?, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: DCSpacing.s) {
-            Text(title)
-                .font(DCFont.bodyStrong)
-                .foregroundStyle(DCColor.textPrimary)
+            HStack(alignment: .firstTextBaseline, spacing: DCSpacing.s) {
+                Text(title)
+                    .font(DCFont.bodyStrong)
+                    .foregroundStyle(DCColor.textPrimary)
+                if let detail {
+                    Text(detail)
+                        .font(DCFont.caption)
+                        .foregroundStyle(DCColor.textTertiary)
+                        .lineLimit(2)
+                }
+            }
             content()
         }
     }

@@ -12,8 +12,10 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
     var media: CutMedia
     /// 운동 종목 (선택)
     var category: WorkoutCategory?
-    /// 스탬프 (스탬프 편집기에서 고른다 — 아직 없으면 nil)
-    var stamp: StampSelection?
+    /// 붙인 스탬프 · 스티커 (배열 순서 = 레이어 순서, 앞이 아래 · 뒤가 위). 없으면 빈 배열.
+    ///
+    /// 예전 파일은 `stamp`(1개)로 저장돼 있다 → 읽을 때 1개짜리 배열로 바꾼다. 새로 쓸 때는 `stamps` 만 쓴다.
+    var stamps: [StampSelection]
     var createdAt: Date
     var updatedAt: Date
 
@@ -22,7 +24,7 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         day: CutDay,
         media: CutMedia,
         category: WorkoutCategory? = nil,
-        stamp: StampSelection? = nil,
+        stamps: [StampSelection] = [],
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -30,9 +32,43 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         self.day = day
         self.media = media
         self.category = category
-        self.stamp = stamp
+        self.stamps = stamps
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, day, media, category, stamps, createdAt, updatedAt
+        /// 예전 단일 스탬프 (읽기 전용)
+        case stamp
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        day = try container.decode(CutDay.self, forKey: .day)
+        media = try container.decode(CutMedia.self, forKey: .media)
+        category = try container.decodeIfPresent(WorkoutCategory.self, forKey: .category)
+        if let list = try container.decodeIfPresent([StampSelection].self, forKey: .stamps) {
+            stamps = list
+        } else if let single = try container.decodeIfPresent(StampSelection.self, forKey: .stamp) {
+            stamps = [single]
+        } else {
+            stamps = []
+        }
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(day, forKey: .day)
+        try container.encode(media, forKey: .media)
+        try container.encodeIfPresent(category, forKey: .category)
+        try container.encode(stamps, forKey: .stamps)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(updatedAt, forKey: .updatedAt)
     }
 }
 

@@ -4,7 +4,7 @@ import SwiftUI
 /// 화면 4. 월간 결산 (MONTHLY RECAP)
 ///
 /// 그달의 컷을 날짜순으로 이어 1080×1920 MP4 를 만들고 바로 재생해 본다.
-/// 옵션: 인트로 타이틀 카드 · 컷마다 날짜 스탬프 · 전환(컷/크로스디졸브) · 오디오(원본 현장 소리/무음).
+/// 옵션: 인트로 타이틀 카드 · 붙였던 스티커 그대로 표시(기본 켬, 각 컷의 스탬프 배열 · 위치 · 크기 · 회전 · 색) · 컷마다 날짜 스탬프 · 전환(컷/크로스디졸브) · 오디오(원본 현장 소리/무음).
 /// 월말을 기다리지 않고 지금까지 모인 컷으로 언제든 만들 수 있다.
 struct RecapView: View {
     @Environment(CutStore.self) private var store
@@ -13,6 +13,7 @@ struct RecapView: View {
     let month: CutMonth
 
     @AppStorage("recap.includeIntro") private var includeIntro = true
+    @AppStorage("recap.showStamps") private var showStamps = true
     @AppStorage("recap.showDates") private var showDates = true
     @AppStorage("recap.transition") private var transitionRaw = StoryComposer.Transition.crossfade.rawValue
     @AppStorage("recap.audio") private var audioRaw = RecapAudioMode.original.rawValue
@@ -28,6 +29,7 @@ struct RecapView: View {
         StoryExporter.RecapSettings(
             includeIntro: includeIntro,
             showDates: showDates,
+            showStamps: showStamps,
             transition: StoryComposer.Transition(rawValue: transitionRaw) ?? .crossfade,
             audio: RecapAudioMode(rawValue: audioRaw) ?? .original
         )
@@ -46,6 +48,7 @@ struct RecapView: View {
                         .frame(maxWidth: .infinity)
                     RecapOptionsCard(
                         includeIntro: $includeIntro,
+                        showStamps: $showStamps,
                         showDates: $showDates,
                         transitionRaw: $transitionRaw,
                         audioRaw: $audioRaw
@@ -75,6 +78,7 @@ struct RecapView: View {
         .preferredColorScheme(.dark)
         // 옵션을 바꾸면 만든 영상은 지우고 다시 만들게 한다
         .onChange(of: includeIntro) { _, _ in discardResult() }
+        .onChange(of: showStamps) { _, _ in discardResult() }
         .onChange(of: showDates) { _, _ in discardResult() }
         .onChange(of: transitionRaw) { _, _ in discardResult() }
         .onChange(of: audioRaw) { _, _ in discardResult() }

@@ -41,9 +41,11 @@ enum DebugSelfTest {
         let syncChecks: [(String, () -> String?)] = [
             ("dates", dateChecks),
             ("stamps", stampChecks),
+            ("multiStampModel", multiStampModelChecks),
             ("trim", trimMathChecks),
             ("stampRender", stampRenderChecks),
             ("stickerRender", stickerRenderChecks),
+            ("multiStampRender", multiStampRenderChecks),
             ("theme", themeChecks),
         ]
         for (name, check) in syncChecks {
@@ -138,20 +140,22 @@ enum DebugSelfTest {
         let context = StampContext(day: CutDay(year: 2026, month: 12, day: 17), countInMonth: 12, category: .tennis)
         let expected: [String: String] = [
             "ko.todayCut": "오늘의 컷",
-            "ko.ounwan": "오운완.",
+            "ko.ounwan": "오운완",
             "ko.oneStep": "오늘도 한 걸음",
             "ko.record": "꾸준함의 기록",
             "ko.monthCount": "이번 달 12번째",
             "ko.done": "오늘도 완료",
             "ko.plusOne": "꾸준함 +1",
-            "en.done": "done.",
-            "en.stillMoving": "still moving.",
-            "en.afterSweat": "after sweat.",
+            "en.done": "done",
+            "en.stillMoving": "still moving",
+            "en.afterSweat": "after sweat",
             "en.noZeroDay": "no zero day",
-            "en.keepGoing": "keep going.",
+            "en.keepGoing": "keep going",
             "en.dayCount": "day 12",
             "en.progress": "12 / 17",
-            "en.daycut": "daycut.",
+            "en.daycut": "daycut",
+            "en.today": "today",
+            "en.moveMore": "move more",
             "date.sport": "2026.12.17 THU",
             "date.only": "2026.12.17 THU",
             "date.korean": "12월 17일",
@@ -164,7 +168,13 @@ enum DebugSelfTest {
             guard actual == text else { return "\(id): '\(actual)' != '\(text)'" }
         }
         guard StampPreset.preset(id: "en.done")?.captionText(for: context) == "// 012" else { return "number caption" }
-        guard StampPreset.preset(id: "en.noZeroDay")?.captionText(for: context) == "today's cut." else { return "today's cut caption" }
+        guard StampPreset.preset(id: "en.noZeroDay")?.captionText(for: context) == "today's cut" else { return "today's cut caption" }
+        // 한글 · 영어 스티커 · 캡션은 끝에 마침표를 붙이지 않는다 (레거시 숨김 문구 포함)
+        for preset in StampPreset.all where !preset.isSticker {
+            guard !preset.text(for: context).hasSuffix("."), !preset.captionText(for: context).hasSuffix(".") else {
+                return "trailing period \(preset.id)"
+            }
+        }
         let first = StampContext(day: CutDay(year: 2026, month: 12, day: 3), countInMonth: 1, category: nil)
         guard StampPreset.preset(id: "en.progress")?.text(for: first) == "01 / 03" else { return "progress zero padding" }
         guard StampPreset.preset(id: "date.sport")?.showsSportIcon == true else { return "date.sport icon" }
@@ -191,6 +201,62 @@ enum DebugSelfTest {
             let artwork = StickerArtwork.artwork(for: preset, context: context, tone: .white)
             guard (artwork != nil) == preset.isSticker else { return "artwork mismatch \(preset.id)" }
         }
+        return nil
+    }
+
+    // MARK: - 멀티 스탬프 (저장 형식)
+
+    private static func multiStampModelChecks() -> String? {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let media = #"{"kind":"photo","filePath":"2026-12/a.jpg","thumbnailPath":"2026-12/a-thumb.jpg","duration":0,"hasAudio":false,"pixelWidth":10,"pixelHeight":10}"#
+        func cutJSON(_ stampPart: String) -> Data {
+            Data(#"{"id":"0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0","day":"2026-12-17","media":\#(media),"category":"tennis",\#(stampPart)"createdAt":"2026-12-17T01:00:00Z","updatedAt":"2026-12-17T01:00:00Z"}"#.utf8)
+        }
+        do {
+            // 1) 예전 파일: 단일 stamp → 1개짜리 배열, 모서리 위치 그대로 (자유 위치 · 크기 · 회전은 기본값)
+            let legacy = try decoder.decode(WorkoutCut.self, from: cutJSON(#""stamp":{"presetID":"en.noZeroDay","tone":"black","position":"topTrailing"},"#))
+            guard legacy.stamps.count == 1, let one = legacy.stamps.first else { return "legacy stamp not wrapped: \(legacy.stamps.count)" }
+            guard one.presetID == "en.noZeroDay", one.tone == .black, one.position == .topTrailing,
+                  one.x == nil, one.y == nil, one.scale == 1, one.rotation == 0 else { return "legacy stamp fields" }
+            // 2) 스탬프 없던 예전 파일 → 빈 배열
+            let none = try decoder.decode(WorkoutCut.self, from: cutJSON(""))
+            guard none.stamps.isEmpty else { return "legacy no-stamp should be empty" }
+            // 3) 새 형식: stamps 배열 (순서 · 위치 · 크기 · 회전) 그대로 왕복, 예전 키(stamp)는 쓰지 않는다
+            var cut = legacy
+            cut.stamps = [
+                StampSelection(presetID: "date.enLong", tone: .white, position: .bottomLeading, x: 0.25, y: 0.3, scale: 1.8, rotation: -0.4),
+                StampSelection(presetID: "sp.tennis.racket", tone: .white, position: .bottomLeading, x: 0.7, y: 0.62, scale: 0.6, rotation: 1.2),
+                one,
+            ]
+            let data = try encoder.encode(cut)
+            guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return "encode object" }
+            guard object["stamp"] == nil, (object["stamps"] as? [Any])?.count == 3 else { return "encoded keys" }
+            let back = try decoder.decode(WorkoutCut.self, from: data)
+            guard back.stamps == cut.stamps else { return "multi stamp round trip" }
+            // 4) 이상한 크기 값은 범위 안으로
+            let wild = try decoder.decode(StampSelection.self, from: Data(#"{"presetID":"en.done","tone":"white","position":"bottomLeading","scale":99}"#.utf8))
+            guard wild.scale == StampSelection.scaleRange.upperBound else { return "scale clamp" }
+        } catch {
+            return "decode error \(error)"
+        }
+        // 5) 모서리 스탬프 → 자유 위치 비율: 오른쪽 위 스탬프 중심은 오른쪽 위 사분면
+        let context = StampContext(day: CutDay(year: 2026, month: 12, day: 17), countInMonth: 3, category: .tennis)
+        guard let center = StampRenderer.normalizedCenter(
+            of: StampSelection(presetID: "en.noZeroDay", tone: .white, position: .topTrailing), context: context
+        ), center.x > 0.5, center.x < 1, center.y > 0, center.y < 0.5 else { return "legacy corner center" }
+        // 6) 새로 붙인 스탬프는 새 id (같은 종류를 여러 번 붙여도 따로 움직인다)
+        if let done = StampPreset.preset(id: "en.done") {
+            let a = StampSelection.selecting(done, from: nil)
+            let b = StampSelection.selecting(done, from: a)
+            guard a.id != b.id else { return "selecting should make a new id" }
+        }
+        // 7) 편집 캔버스 값 정리
+        guard StampEditCanvas.clampUnit(1.4) == 1, StampEditCanvas.clampUnit(-0.2) == 0 else { return "clamp unit" }
+        guard StampEditCanvas.clampScale(10) == StampSelection.scaleRange.upperBound else { return "clamp scale" }
+        guard StampEditCanvas.tidyRotation(0.03) == 0, abs(StampEditCanvas.tidyRotation(2 * .pi + 1) - 1) < 1e-9 else { return "tidy rotation" }
         return nil
     }
 
@@ -270,7 +336,7 @@ enum DebugSelfTest {
             // 1) 저장 (긴 변 3000px 사진 → 2400px 이하로 줄어야 한다)
             let first = try await store.save(CutDraft(
                 day: today, source: .photo(solidImage(width: 2250, height: 3000, color: .systemTeal)),
-                category: .running, stamp: StampSelection.default
+                category: .running, stamps: [StampSelection.default]
             ))
             guard first.media.kind == .photo else { return "kind" }
             guard max(first.media.pixelWidth, first.media.pixelHeight) <= 2400 else {
@@ -283,14 +349,14 @@ enum DebugSelfTest {
             // 2) 저장소를 새로 열어 읽는다 (앱을 다시 켠 것과 같은 상황)
             let reopened = CutStore(repository: try JSONCutRepository(rootURL: root))
             guard reopened.cuts.count == 1, let loaded = reopened.cut(on: today) else { return "reopen count \(reopened.cuts.count)" }
-            guard loaded.id == first.id, loaded.category == .running, loaded.stamp == StampSelection.default, loaded.media == first.media else {
+            guard loaded.id == first.id, loaded.category == .running, loaded.stamps == [StampSelection.default], loaded.media == first.media else {
                 return "reopened cut differs"
             }
 
             // 3) 같은 날 다시 저장하면 바뀌고 이전 파일은 지워진다
             let second = try await reopened.save(CutDraft(
                 day: today, source: .photo(solidImage(width: 800, height: 600, color: .systemOrange)),
-                category: nil, stamp: nil
+                category: nil, stamps: []
             ))
             guard reopened.cuts.count == 1, reopened.cut(on: today)?.id == second.id else { return "replace count" }
             // (JSON 날짜는 초 단위라 다시 읽은 값과 비교한다)
@@ -301,7 +367,7 @@ enum DebugSelfTest {
             let tomorrow = CutDay(date: Calendar.daycut.date(byAdding: .day, value: 1, to: Date()) ?? Date())
             do {
                 _ = try await reopened.save(CutDraft(
-                    day: tomorrow, source: .photo(solidImage(width: 10, height: 10, color: .gray)), category: nil, stamp: nil
+                    day: tomorrow, source: .photo(solidImage(width: 10, height: 10, color: .gray)), category: nil, stamps: []
                 ))
                 return "future day saved"
             } catch CutStore.StoreError.futureDay {
@@ -334,7 +400,7 @@ enum DebugSelfTest {
 
             let store = CutStore(repository: try JSONCutRepository(rootURL: root))
             let cut = try await store.save(CutDraft(
-                day: CutDay.today(), source: .video(url: source, start: 1, length: 2), category: .gym, stamp: nil
+                day: CutDay.today(), source: .video(url: source, start: 1, length: 2), category: .gym, stamps: []
             ))
             guard cut.media.kind == .video else { return "kind" }
             guard abs(cut.media.duration - 2) < 0.2 else { return "trimmed duration \(cut.media.duration)" }
@@ -350,7 +416,7 @@ enum DebugSelfTest {
 
             // 3초 구간을 영상 끝 너머에서 고르면 끝에 맞춰 당긴다
             let clamped = try await store.save(CutDraft(
-                day: CutDay.today(), source: .video(url: source, start: 3.5, length: 3), category: nil, stamp: nil
+                day: CutDay.today(), source: .video(url: source, start: 3.5, length: 3), category: nil, stamps: []
             ))
             guard abs(clamped.media.duration - 3) < 0.2 else { return "clamped duration \(clamped.media.duration)" }
             print(String(format: "[selftest] video clips %.2fs, %.2fs", cut.media.duration, clamped.media.duration))
@@ -374,7 +440,7 @@ enum DebugSelfTest {
             guard store.storageProblem != nil, !store.canSave else { return "corrupt index not reported" }
             do {
                 _ = try await store.save(CutDraft(
-                    day: CutDay.today(), source: .photo(solidImage(width: 10, height: 10, color: .gray)), category: nil, stamp: nil
+                    day: CutDay.today(), source: .photo(solidImage(width: 10, height: 10, color: .gray)), category: nil, stamps: []
                 ))
                 return "saved over corrupt index"
             } catch CutStore.StoreError.storageUnavailable {

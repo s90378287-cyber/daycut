@@ -35,7 +35,7 @@ struct StampPreset: Identifiable, Hashable {
 
     /// 글자 스탬프의 본문 글꼴 (잡지 캡션 · 미니멀 룩북 느낌)
     enum Typeface: Hashable {
-        /// 얇은 산세리프 + 넓은 자간 (`d o n e .`)
+        /// 얇은 산세리프 + 넓은 자간 (`d o n e`)
         case spaced
         /// 얇은 이탤릭 (한글은 기울임 글꼴이 없어 얇은 글꼴로 그린다)
         case italic
@@ -47,7 +47,7 @@ struct StampPreset: Identifiable, Hashable {
     enum Caption: Hashable {
         /// `// 012` (이번 달 몇 번째 기록)
         case number
-        /// `today's cut.`
+        /// `today's cut`
         case todayCut
     }
 
@@ -122,11 +122,11 @@ struct StampPreset: Identifiable, Hashable {
         }
     }
 
-    /// 글자 스탬프 캡션 글자 (`// 012`, `today's cut.`)
+    /// 글자 스탬프 캡션 글자 (`// 012`, `today's cut`)
     func captionText(for context: StampContext) -> String {
         switch caption {
         case .number: return String(format: "// %03d", context.countInMonth)
-        case .todayCut: return "today's cut."
+        case .todayCut: return "today's cut"
         }
     }
 }
@@ -189,7 +189,7 @@ extension StampPreset {
 
     static let korean: [StampPreset] = [
         StampPreset(id: "ko.todayCut", group: .korean, content: .fixed("오늘의 컷"), caption: .number),
-        StampPreset(id: "ko.ounwan", group: .korean, content: .fixed("오운완."), caption: .todayCut),
+        StampPreset(id: "ko.ounwan", group: .korean, content: .fixed("오운완"), caption: .todayCut),
         StampPreset(id: "ko.oneStep", group: .korean, content: .fixed("오늘도 한 걸음"), caption: .number),
         StampPreset(id: "ko.record", group: .korean, content: .fixed("꾸준함의 기록"), caption: .todayCut),
         StampPreset(id: "ko.monthCount", group: .korean, content: .monthCountKorean, typeface: .mono, caption: .todayCut),
@@ -202,17 +202,17 @@ extension StampPreset {
     ]
 
     static let english: [StampPreset] = [
-        StampPreset(id: "en.done", group: .english, content: .fixed("done."), typeface: .spaced, caption: .number),
-        StampPreset(id: "en.stillMoving", group: .english, content: .fixed("still moving."), typeface: .italic, caption: .todayCut),
-        StampPreset(id: "en.afterSweat", group: .english, content: .fixed("after sweat."), typeface: .spaced, caption: .number),
+        StampPreset(id: "en.done", group: .english, content: .fixed("done"), typeface: .spaced, caption: .number),
+        StampPreset(id: "en.stillMoving", group: .english, content: .fixed("still moving"), typeface: .italic, caption: .todayCut),
+        StampPreset(id: "en.afterSweat", group: .english, content: .fixed("after sweat"), typeface: .spaced, caption: .number),
         StampPreset(id: "en.noZeroDay", group: .english, content: .fixed("no zero day"), typeface: .mono, caption: .todayCut),
-        StampPreset(id: "en.keepGoing", group: .english, content: .fixed("keep going."), typeface: .italic, caption: .number),
+        StampPreset(id: "en.keepGoing", group: .english, content: .fixed("keep going"), typeface: .italic, caption: .number),
         StampPreset(id: "en.dayCount", group: .english, content: .dayCount, typeface: .mono, caption: .todayCut),
         StampPreset(id: "en.progress", group: .english, content: .progress, typeface: .mono, caption: .todayCut),
         // 아래는 편집기 목록에서 뺀 문구 (예전 기록 표시용)
-        StampPreset(id: "en.today", group: .english, content: .fixed("today."), listed: false),
-        StampPreset(id: "en.moveMore", group: .english, content: .fixed("move more."), listed: false, typeface: .italic),
-        StampPreset(id: "en.daycut", group: .english, content: .fixed("daycut."), listed: false),
+        StampPreset(id: "en.today", group: .english, content: .fixed("today"), listed: false),
+        StampPreset(id: "en.moveMore", group: .english, content: .fixed("move more"), listed: false, typeface: .italic),
+        StampPreset(id: "en.daycut", group: .english, content: .fixed("daycut"), listed: false),
     ]
 
     /// 날짜 탭: 인스타 감성 날짜 스티커(한글 · 영문)를 앞에, 글자 날짜(날짜만 · 날짜 + 종목)를 뒤에
@@ -245,29 +245,90 @@ extension StampPreset {
     }
 }
 
-/// 컷에 저장되는 스탬프 선택 (종류 · 색 · 위치).
-struct StampSelection: Codable, Hashable {
+/// 컷에 붙인 스탬프 하나 (종류 · 색 · 위치 · 크기 · 회전). 한 컷에 여러 개를 붙일 수 있다.
+///
+/// 저장 파일(JSON)에 들어간다. 예전 파일에는 `presetID` · `tone` · `position` 만 있다 →
+/// 나머지는 기본값으로 읽는다 (`x` · `y` 가 없으면 `position` 모서리에 그린다).
+struct StampSelection: Codable, Hashable, Identifiable {
     enum Tone: String, Codable, CaseIterable, Identifiable {
         case white
         case black
         var id: String { rawValue }
     }
 
+    /// 네 모서리 (빠른 위치). 글자 스탬프 줄 정렬(왼쪽 · 오른쪽)의 기준도 된다.
     enum Position: String, Codable, CaseIterable, Identifiable {
         case topLeading
         case topTrailing
         case bottomLeading
         case bottomTrailing
         var id: String { rawValue }
+
+        var isLeading: Bool { self == .topLeading || self == .bottomLeading }
+        var isTop: Bool { self == .topLeading || self == .topTrailing }
     }
 
+    /// 크기 배율 범위 (두 손가락 핀치)
+    static let scaleRange: ClosedRange<Double> = 0.3...4
+
+    var id: UUID
     var presetID: String
     var tone: Tone
+    /// 모서리 위치 · 글자 줄 정렬. `x` · `y` 가 있으면 자리는 `x` · `y` 를 따른다.
     var position: Position
+    /// 스탬프 중심의 가로 위치 (9:16 이미지 영역 기준 0.0~1.0). nil 이면 `position` 모서리.
+    var x: Double?
+    /// 스탬프 중심의 세로 위치 (0.0 = 위, 1.0 = 아래). nil 이면 `position` 모서리.
+    var y: Double?
+    /// 크기 배율 (1 = 기본 크기)
+    var scale: Double
+    /// 회전 (라디안, 화면에서 시계 방향이 +)
+    var rotation: Double
+
+    init(
+        id: UUID = UUID(),
+        presetID: String,
+        tone: Tone,
+        position: Position,
+        x: Double? = nil,
+        y: Double? = nil,
+        scale: Double = 1,
+        rotation: Double = 0
+    ) {
+        self.id = id
+        self.presetID = presetID
+        self.tone = tone
+        self.position = position
+        self.x = x
+        self.y = y
+        self.scale = scale
+        self.rotation = rotation
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, presetID, tone, position, x, y, scale, rotation
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        presetID = try container.decode(String.self, forKey: .presetID)
+        tone = (try? container.decodeIfPresent(Tone.self, forKey: .tone)) ?? .white
+        position = (try? container.decodeIfPresent(Position.self, forKey: .position)) ?? .bottomLeading
+        x = try container.decodeIfPresent(Double.self, forKey: .x)
+        y = try container.decodeIfPresent(Double.self, forKey: .y)
+        let rawScale = try container.decodeIfPresent(Double.self, forKey: .scale) ?? 1
+        scale = rawScale.isFinite ? min(max(rawScale, Self.scaleRange.lowerBound), Self.scaleRange.upperBound) : 1
+        let rawRotation = try container.decodeIfPresent(Double.self, forKey: .rotation) ?? 0
+        rotation = rawRotation.isFinite ? rawRotation : 0
+    }
+
+    /// 자유 위치(x · y)가 정해져 있는지
+    var hasFreePosition: Bool { x != nil && y != nil }
 
     static let `default` = StampSelection(presetID: "en.done", tone: .white, position: .bottomLeading)
 
-    /// 편집기에서 스탬프를 고를 때의 새 선택. 위치는 그대로 둔다.
+    /// 편집기에서 스탬프를 새로 붙일 때의 선택 (새 id). 색 · 모서리는 지금 고른 스탬프를 따른다.
     /// 색: 종목 두들 스티커는 어두운 사진 위에서 바로 보이게 화이트 선으로 시작한다
     /// (다른 스탬프 · 없음에서 종목 스티커로 넘어올 때). 종목 스티커끼리 바꿀 때와 그 밖의 스탬프는 지금 색을 유지한다.
     static func selecting(_ preset: StampPreset, from current: StampSelection?) -> StampSelection {

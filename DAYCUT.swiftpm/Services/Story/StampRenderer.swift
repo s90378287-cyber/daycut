@@ -4,7 +4,11 @@ import UIKit
 /// 어디서 보든 같은 모양이 나온다.
 ///
 /// 크기는 1080×1920 캔버스 기준 픽셀로 정하고, 다른 크기에서는 가로 비율로 줄이거나 늘린다.
-/// 인스타 스토리 위 · 아래 UI(프로필 · 답장 칸)에 가리지 않도록 위 · 아래 여백을 넉넉히 둔다.
+/// 인스타 스토리 위 · 아래 UI(프로필 · 답장 칸)에 가리지 않도록 모서리 위치는 위 · 아래 여백을 넉넉히 둔다.
+///
+/// 여러 스탬프는 배열 순서대로 그린다 (앞이 아래 · 뒤가 위). 스탬프 하나는 먼저 투명한 조각 이미지
+/// (`piece`, 그림자 여백 포함)로 그리고, 그 조각을 중심(x · y 비율) · 크기 · 회전대로 얹는다.
+/// 편집 화면도 같은 조각 이미지를 같은 방식으로 얹어서, 보이는 그대로 저장된다.
 enum StampRenderer {
     static let referenceSize = CGSize(width: 1080, height: 1920)
 
@@ -16,10 +20,30 @@ enum StampRenderer {
 
     // MARK: - 투명 오버레이 이미지
 
-    /// 캔버스 크기의 투명 이미지에 스탬프만 그린다 (미리보기 · 영상 오버레이용)
-    static func overlayImage(_ selection: StampSelection, context: StampContext, canvasSize: CGSize) -> UIImage {
+    /// 캔버스 크기의 투명 이미지에 스탬프들만 그린다 (미리보기 · 영상 오버레이용)
+    static func overlayImage(_ stamps: [StampSelection], context: StampContext, canvasSize: CGSize) -> UIImage {
         renderTransparent(canvasSize) { _ in
-            drawStamp(selection, context: context, canvasSize: canvasSize)
+            drawStamps(stamps, context: context, canvasSize: canvasSize)
+        }
+    }
+
+    /// 스탬프 1개짜리 오버레이
+    static func overlayImage(_ selection: StampSelection, context: StampContext, canvasSize: CGSize) -> UIImage {
+        overlayImage([selection], context: context, canvasSize: canvasSize)
+    }
+
+    /// 월간 영상 컷 오버레이: (켜져 있으면) 구석 날짜 + 그 컷에 붙였던 스탬프들. 그릴 것이 없으면 nil.
+    /// 사용자가 붙인 스탬프는 9:16 카드와 같은 함수 · 같은 비율 좌표 · 크기 · 회전 · 색 · 레이어 순서로 그리고,
+    /// 날짜는 그 아래 겹에 깔아 스탬프를 가리지 않게 한다.
+    static func recapOverlayImage(
+        _ stamps: [StampSelection], context: StampContext, showDate: Bool, canvasSize: CGSize
+    ) -> UIImage? {
+        guard !stamps.isEmpty || showDate else { return nil }
+        return renderTransparent(canvasSize) { _ in
+            if showDate {
+                drawDateBadge(context.day, canvasSize: canvasSize)
+            }
+            drawStamps(stamps, context: context, canvasSize: canvasSize)
         }
     }
 
@@ -41,16 +65,105 @@ enum StampRenderer {
 
     // MARK: - 현재 그래픽 컨텍스트에 그리기
 
-    /// 지금 열려 있는 UIKit 그래픽 컨텍스트(캔버스 크기)에 스탬프를 그린다.
+    /// 지금 열려 있는 UIKit 그래픽 컨텍스트(캔버스 크기)에 스탬프들을 배열 순서대로 그린다 (뒤가 위).
+    static func drawStamps(_ stamps: [StampSelection], context: StampContext, canvasSize: CGSize) {
+        for stamp in stamps {
+            drawStamp(stamp, context: context, canvasSize: canvasSize)
+        }
+    }
+
+    /// 지금 열려 있는 UIKit 그래픽 컨텍스트(캔버스 크기)에 스탬프 하나를 그린다 (중심 · 크기 · 회전 반영).
     static func drawStamp(_ selection: StampSelection, context: StampContext, canvasSize: CGSize) {
-        let scale = canvasSize.width / referenceSize.width
-        guard let stamp = block(for: selection, context: context, scale: scale) else { return }
-        let isLeading = selection.position == .topLeading || selection.position == .bottomLeading
-        let isTop = selection.position == .topLeading || selection.position == .topTrailing
-        stamp.draw(CGPoint(
-            x: isLeading ? Insets.side * scale : canvasSize.width - Insets.side * scale - stamp.size.width,
-            y: isTop ? Insets.top * scale : canvasSize.height - Insets.bottom * scale - stamp.size.height
+        let canvasScale = canvasSize.width / referenceSize.width
+        // 조각은 2배 이상 촘촘히 그린다 (자유 위치의 소수점 자리 · 회전 · 키운 스탬프도 글자가 흐리지 않게)
+        let pixelScale = max(2, ceil(CGFloat(selection.scale) * 2))
+        guard let rendered = piece(for: selection, context: context, canvasScale: canvasScale, pixelScale: pixelScale),
+              let cg = UIGraphicsGetCurrentContext() else { return }
+        let center = stampCenter(of: selection, blockSize: rendered.blockSize, canvasSize: canvasSize)
+        cg.saveGState()
+        cg.interpolationQuality = .high
+        cg.translateBy(x: center.x, y: center.y)
+        cg.rotate(by: CGFloat(selection.rotation))
+        cg.scaleBy(x: CGFloat(selection.scale), y: CGFloat(selection.scale))
+        rendered.image.draw(in: CGRect(
+            x: -rendered.image.size.width / 2,
+            y: -rendered.image.size.height / 2,
+            width: rendered.image.size.width,
+            height: rendered.image.size.height
         ))
+        cg.restoreGState()
+    }
+
+    // MARK: - 조각 (스탬프 하나의 투명 이미지)
+
+    /// 스탬프 하나를 그린 투명 이미지. 이미지 크기 = 스탬프(block) + 사방 그림자 여백 (같은 중심).
+    struct Piece {
+        var image: UIImage
+        /// 그림자 여백을 뺀 스탬프 크기 (캔버스 좌표, 크기 배율 적용 전)
+        var blockSize: CGSize
+        var padding: CGFloat
+    }
+
+    /// 그림자가 잘리지 않게 조각 사방에 두는 여백 (1080 캔버스 기준)
+    static let piecePadding: CGFloat = 48
+
+    /// - Parameters:
+    ///   - canvasScale: 캔버스 가로 / 1080
+    ///   - pixelScale: 조각 이미지의 픽셀 배율 (화면 미리보기는 화면 배율, 저장은 크기 배율)
+    static func piece(for selection: StampSelection, context: StampContext, canvasScale: CGFloat, pixelScale: CGFloat) -> Piece? {
+        guard let stamp = block(for: selection, context: context, scale: canvasScale),
+              stamp.size.width > 0, stamp.size.height > 0 else { return nil }
+        let padding = ceil(piecePadding * canvasScale)
+        let size = CGSize(width: stamp.size.width + padding * 2, height: stamp.size.height + padding * 2)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = pixelScale
+        format.opaque = false
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            stamp.draw(CGPoint(x: padding, y: padding))
+        }
+        return Piece(image: image, blockSize: stamp.size, padding: padding)
+    }
+
+    /// 스탬프 중심 (캔버스 좌표). 자유 위치(x · y 비율)가 있으면 그것, 없으면 예전 모서리 자리
+    /// (모서리 여백 안쪽에 크기 배율을 반영한 스탬프가 붙는 자리 — 배율 1 이면 예전과 같다).
+    static func stampCenter(of selection: StampSelection, blockSize: CGSize, canvasSize: CGSize) -> CGPoint {
+        if let x = selection.x, let y = selection.y {
+            return CGPoint(x: CGFloat(x) * canvasSize.width, y: CGFloat(y) * canvasSize.height)
+        }
+        return cornerCenter(selection.position, scaledSize: CGSize(
+            width: blockSize.width * CGFloat(selection.scale),
+            height: blockSize.height * CGFloat(selection.scale)
+        ), canvasSize: canvasSize)
+    }
+
+    static func cornerCenter(_ position: StampSelection.Position, scaledSize: CGSize, canvasSize: CGSize) -> CGPoint {
+        let canvasScale = canvasSize.width / referenceSize.width
+        return CGPoint(
+            x: position.isLeading
+                ? Insets.side * canvasScale + scaledSize.width / 2
+                : canvasSize.width - Insets.side * canvasScale - scaledSize.width / 2,
+            y: position.isTop
+                ? Insets.top * canvasScale + scaledSize.height / 2
+                : canvasSize.height - Insets.bottom * canvasScale - scaledSize.height / 2
+        )
+    }
+
+    /// 스탬프 중심을 0~1 비율로 (모서리 위치 스탬프를 편집기에서 자유 위치로 바꿀 때 쓴다)
+    static func normalizedCenter(of selection: StampSelection, context: StampContext) -> CGPoint? {
+        if let x = selection.x, let y = selection.y { return CGPoint(x: x, y: y) }
+        guard let stamp = block(for: selection, context: context, scale: 1) else { return nil }
+        let center = stampCenter(of: selection, blockSize: stamp.size, canvasSize: referenceSize)
+        return CGPoint(x: center.x / referenceSize.width, y: center.y / referenceSize.height)
+    }
+
+    /// 모서리 빠른 위치의 중심 비율 (지금 크기 배율 반영)
+    static func normalizedCornerCenter(_ position: StampSelection.Position, for selection: StampSelection, context: StampContext) -> CGPoint? {
+        var corner = selection
+        corner.position = position
+        corner.x = nil
+        corner.y = nil
+        return normalizedCenter(of: corner, context: context)
     }
 
     /// 스탬프 한 덩어리 (크기 + 왼쪽 위 기준으로 그리기). 글자 줄은 위치(왼쪽/오른쪽)에 맞춰 정렬한다.
@@ -68,7 +181,7 @@ enum StampRenderer {
             }
         }
 
-        let isLeading = selection.position == .topLeading || selection.position == .bottomLeading
+        let isLeading = selection.position.isLeading
         let lines = layoutLines(preset: preset, context: context, color: textColor(selection.tone), scale: scale)
         let blockWidth = lines.map(\.size.width).max() ?? 0
         let blockHeight = lines.reduce(0) { $0 + $1.size.height + $1.gapAfter }
@@ -230,7 +343,7 @@ enum StampRenderer {
         }
     }
 
-    /// 글자 스탬프: 작은 캡션(`// 012` · `today's cut.`) → 얇은 본문(넓은 자간 · 이탤릭 · 모노) → 작은 날짜.
+    /// 글자 스탬프: 작은 캡션(`// 012` · `today's cut`) → 얇은 본문(넓은 자간 · 이탤릭 · 모노) → 작은 날짜.
     /// 잡지 캡션 · 미니멀 룩북처럼 절제된 느낌.
     private static func typographyLines(preset: StampPreset, context: StampContext, color: UIColor, scale: CGFloat) -> [Line] {
         let mainText = preset.text(for: context)
