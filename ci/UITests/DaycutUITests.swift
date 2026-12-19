@@ -202,7 +202,7 @@ final class DaycutUITests: XCTestCase {
         let moving = element("stamp.item.1")
         XCTAssertTrue(moving.waitForExistence(timeout: 10), "no zero day 가 캔버스에 없어요")
         let cornerValue = moving.value as? String ?? ""
-        moving.press(forDuration: 0.3, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.86)))
+        moving.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.3, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.86)))
         XCTAssertTrue(waitFor { (moving.value as? String ?? "") != cornerValue }, "끌어도 스탬프가 움직이지 않았어요: \(cornerValue)")
         XCTAssertTrue(waitFor { !self.element("stamp.position.topTrailing").isSelected }, "옮긴 뒤에도 오른쪽 위로 표시돼요")
         XCTAssertTrue(waitFor { self.element("stamp.layer.1").isSelected }, "끈 스탬프가 선택돼 있지 않아요")
