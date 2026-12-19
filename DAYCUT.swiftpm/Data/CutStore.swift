@@ -13,7 +13,8 @@ struct CutDraft {
     var day: CutDay
     var source: Source
     var category: WorkoutCategory?
-    var stamp: StampSelection?
+    /// 붙인 스탬프들 (레이어 순서)
+    var stamps: [StampSelection] = []
 }
 
 /// 화면이 쓰는 컷 기록 저장소 (`@Environment(CutStore.self)`).
@@ -114,7 +115,7 @@ final class CutStore {
             day: draft.day,
             media: media,
             category: draft.category,
-            stamp: draft.stamp,
+            stamps: draft.stamps,
             createdAt: previous?.createdAt ?? now,
             updatedAt: now
         )
@@ -136,11 +137,11 @@ final class CutStore {
     }
 
     /// 이미 남긴 컷의 스탬프만 바꾼다 (사진 · 영상 파일은 그대로)
-    func updateStamp(of cut: WorkoutCut, to stamp: StampSelection?) throws {
+    func updateStamps(of cut: WorkoutCut, to stamps: [StampSelection]) throws {
         guard canSave, let repository else { throw StoreError.storageUnavailable }
         guard let index = cuts.firstIndex(where: { $0.id == cut.id }) else { return }
         var updated = cuts
-        updated[index].stamp = stamp
+        updated[index].stamps = stamps
         updated[index].updatedAt = Date()
         try repository.saveAll(updated)
         cuts = updated

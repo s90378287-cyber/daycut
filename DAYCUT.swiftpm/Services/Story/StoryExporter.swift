@@ -2,8 +2,9 @@ import AVFoundation
 import UIKit
 
 /// 9:16 결과물 만들기
-/// - 단일 컷 카드: 사진 → 스탬프를 얹은 1080×1920 JPEG, 영상 → 스탬프를 얹은 1080×1920 MP4 (현장 소리 유지)
+/// - 단일 컷 카드: 사진 → 스탬프들을 얹은 1080×1920 JPEG, 영상 → 스탬프들을 얹은 1080×1920 MP4 (현장 소리 유지)
 /// - 월간 결산: 인트로 카드(선택) + 날짜순 컷(사진 1.5초 Ken Burns, 영상은 고른 1~3초) → 1080×1920 MP4
+///   컷마다 그 컷의 스탬프(편집기와 같은 위치 · 크기 · 회전 · 순서)와 구석 날짜(선택)를 얹는다.
 enum StoryExporter {
     /// 단일 컷 카드의 원본
     enum CardSource {
@@ -25,11 +26,11 @@ enum StoryExporter {
 
     // MARK: - 단일 컷 카드
 
-    static func exportCard(_ source: CardSource, stamp: StampSelection?, context: StampContext) async throws -> Output {
+    static func exportCard(_ source: CardSource, stamps: [StampSelection], context: StampContext) async throws -> Output {
         let baseName = "DAYCUT-\(context.day.key)"
         switch source {
         case .photo(let image):
-            let card = StoryRenderer.photoCard(image, stamp: stamp, context: context)
+            let card = StoryRenderer.photoCard(image, stamps: stamps, context: context)
             guard let data = card.jpegData(compressionQuality: 0.92) else {
                 throw StoryComposer.ComposeError(reason: "jpeg")
             }
@@ -38,9 +39,9 @@ enum StoryExporter {
             return Output(url: url, isVideo: false)
 
         case .video(let url, let start, let length):
-            let overlay = stamp.map {
-                StampRenderer.overlayImage($0, context: context, canvasSize: StoryRenderer.canvasSize)
-            }
+            let overlay = stamps.isEmpty
+                ? nil
+                : StampRenderer.overlayImage(stamps, context: context, canvasSize: StoryRenderer.canvasSize)
             let range = CMTimeRange(
                 start: CMTime(seconds: max(0, start), preferredTimescale: 600),
                 duration: CMTime(seconds: max(0.1, length), preferredTimescale: 600)
@@ -60,6 +61,8 @@ enum StoryExporter {
     struct RecapSettings {
         var includeIntro = true
         var showDates = true
+        /// 컷마다 붙인 스탬프 · 스티커를 얹는다
+        var showStamps = true
         var transition: StoryComposer.Transition = .crossfade
         var audio: RecapAudioMode = .original
     }
@@ -70,12 +73,27 @@ enum StoryExporter {
         var kind: CutMedia.Kind
         var fileURL: URL
         var duration: Double
+        /// 그 컷에 붙인 스탬프 (레이어 순서 그대로)
+        var stamps: [StampSelection] = []
+        /// 스탬프 글자(이번 달 N번째 · 종목)를 만들 정보
+        var context: StampContext? = nil
     }
 
+    /// 한 달 치 컷 → 월간 영상 재료. 스탬프 글자의 "이번 달 N번째"는 그달 날짜순 순번이다.
     static func recapItems(for cuts: [WorkoutCut], fileURL: (String) -> URL?) -> [RecapItem] {
-        cuts.sorted { $0.day < $1.day }.compactMap { cut in
+        var countByMonth: [CutMonth: Int] = [:]
+        return cuts.sorted { $0.day < $1.day }.compactMap { cut in
+            let count = (countByMonth[cut.day.cutMonth] ?? 0) + 1
+            countByMonth[cut.day.cutMonth] = count
             guard let url = fileURL(cut.media.filePath) else { return nil }
-            return RecapItem(day: cut.day, kind: cut.media.kind, fileURL: url, duration: cut.media.duration)
+            return RecapItem(
+                day: cut.day,
+                kind: cut.media.kind,
+                fileURL: url,
+                duration: cut.media.duration,
+                stamps: cut.stamps,
+                context: StampContext(day: cut.day, countInMonth: count, category: cut.category)
+            )
         }
     }
 
@@ -96,9 +114,13 @@ enum StoryExporter {
             ))
         }
         for item in items {
-            let overlay = settings.showDates
-                ? StampRenderer.dateBadgeImage(item.day, canvasSize: StoryRenderer.canvasSize)
-                : nil
+            let context = item.context ?? StampContext(day: item.day, countInMonth: 1, category: nil)
+            let overlay = StampRenderer.recapOverlayImage(
+                settings.showStamps ? item.stamps : [],
+                context: context,
+                showDate: settings.showDates,
+                canvasSize: StoryRenderer.canvasSize
+            )
             switch item.kind {
             case .photo:
                 segments.append(StoryComposer.Segment(

@@ -62,9 +62,9 @@ struct AddCutView: View {
                     StampEditorView(
                         source: editorSource,
                         context: StampContext(day: day, countInMonth: store.countInMonth(upTo: day), category: category),
-                        initialStamp: StampSelection.default,
+                        initialStamps: [StampSelection.default],
                         saveTitle: "저장",
-                        onSave: { stamp in try await save(stamp: stamp) }
+                        onSave: { stamps in try await save(stamps: stamps) }
                     )
                 }
             }
@@ -270,7 +270,7 @@ struct AddCutView: View {
     }
 
     /// 스탬프 편집 화면의 [저장]: 달력에 기록하고 기록 추가 화면을 닫는다 (실패하면 편집 화면이 알린다)
-    private func save(stamp: StampSelection?) async throws {
+    private func save(stamps: [StampSelection]) async throws {
         guard let editorSource else { return }
         let source: CutDraft.Source
         switch editorSource {
@@ -279,7 +279,7 @@ struct AddCutView: View {
         case .video(let url, let start, let length):
             source = .video(url: url, start: start, length: length)
         }
-        try await store.save(CutDraft(day: day, source: source, category: category, stamp: stamp))
+        try await store.save(CutDraft(day: day, source: source, category: category, stamps: stamps))
         close()
     }
 

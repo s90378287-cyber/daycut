@@ -230,6 +230,111 @@ extension DebugSelfTest {
         }
     }
 
+    // MARK: - 멀티 스탬프 그림 (자유 위치 · 크기 · 회전 · 레이어 순서)
+
+    static func multiStampRenderChecks() -> String? {
+        let context = StampContext(day: probeDay, countInMonth: 3, category: .tennis)
+
+        // 1) 자유 위치: 비율 좌표(0.25, 0.75) 둘레에만 그려진다
+        let free = StampSelection(presetID: "en.done", tone: .white, position: .bottomLeading, x: 0.25, y: 0.75)
+        guard let p1 = SelfTestPixels(StampRenderer.overlayImage([free], context: context, canvasSize: canvas)),
+              let b1 = opaqueBounds(p1) else { return "free stamp not drawn" }
+        guard abs(b1.midX - 270) < 40, abs(b1.midY - 1440) < 40 else {
+            return "free stamp center \(b1)"
+        }
+        guard b1.minY > 960 else { return "free stamp leaks to top \(b1)" }
+
+        // 2) 해상도가 달라도 같은 비율 자리 · 크기 (편집 미리보기 540×960 = 저장 1080×1920 의 절반)
+        guard let half = SelfTestPixels(StampRenderer.overlayImage([free], context: context, canvasSize: CGSize(width: 540, height: 960))),
+              let bh = opaqueBounds(half) else { return "half canvas not drawn" }
+        guard abs(bh.midX * 2 - b1.midX) < 10, abs(bh.midY * 2 - b1.midY) < 10, abs(bh.width * 2 - b1.width) < 14 else {
+            return "preview/export mismatch \(bh) vs \(b1)"
+        }
+
+        // 3) 크기 배율: 2배면 너비도 약 2배
+        var big = free
+        big.scale = 2
+        guard let p2 = SelfTestPixels(StampRenderer.overlayImage([big], context: context, canvasSize: canvas)),
+              let b2 = opaqueBounds(p2) else { return "scaled stamp not drawn" }
+        guard abs(b2.width / max(b1.width, 1) - 2) < 0.2 else { return "scale 2 width ratio \(b2.width / max(b1.width, 1))" }
+        guard abs(b2.midX - b1.midX) < 30, abs(b2.midY - b1.midY) < 30 else { return "scale should keep center" }
+
+        // 4) 회전: 가로로 긴 날짜 줄을 90° 돌리면 세로로 길어진다
+        let line = StampSelection(presetID: "date.only", tone: .white, position: .bottomLeading, x: 0.5, y: 0.5)
+        var turned = line
+        turned.rotation = .pi / 2
+        guard let flat = SelfTestPixels(StampRenderer.overlayImage([line], context: context, canvasSize: canvas)).flatMap(opaqueBounds),
+              let tall = SelfTestPixels(StampRenderer.overlayImage([turned], context: context, canvasSize: canvas)).flatMap(opaqueBounds)
+        else { return "rotation images" }
+        guard flat.width > flat.height * 3, tall.height > tall.width * 3 else { return "rotation flat \(flat) tall \(tall)" }
+        guard abs(tall.height - flat.width) < 30 else { return "rotation length \(tall.height) vs \(flat.width)" }
+
+        // 5) 레이어 순서: 같은 자리에 블랙 → 화이트면 화이트가 위, 순서를 바꾸면 블랙이 위
+        let under = StampSelection(presetID: "en.noZeroDay", tone: .black, position: .bottomLeading, x: 0.5, y: 0.4)
+        var over = under
+        over.id = UUID()
+        over.tone = .white
+        guard let whiteTop = SelfTestPixels(StampRenderer.overlayImage([under, over], context: context, canvasSize: canvas)),
+              let blackTop = SelfTestPixels(StampRenderer.overlayImage([over, under], context: context, canvasSize: canvas)),
+              let area = opaqueBounds(whiteTop)
+        else { return "layer images" }
+        let whiteCount = { (p: SelfTestPixels) in countPixels(p, in: area) { $0.a > 200 && $0.r > 200 } }
+        let darkCount = { (p: SelfTestPixels) in countPixels(p, in: area) { $0.a > 200 && $0.r < 60 } }
+        guard whiteCount(whiteTop) > darkCount(whiteTop) * 3 else { return "white on top: \(whiteCount(whiteTop)) / \(darkCount(whiteTop))" }
+        guard darkCount(blackTop) > whiteCount(blackTop) * 3 else { return "black on top: \(darkCount(blackTop)) / \(whiteCount(blackTop))" }
+
+        // 6) 여러 개가 각자 자리에 (위 · 아래 둘 다 그려진다)
+        let pair = [
+            StampSelection(presetID: "date.enLong", tone: .white, position: .bottomLeading, x: 0.3, y: 0.2),
+            StampSelection(presetID: "sp.tennis.racket", tone: .white, position: .bottomLeading, x: 0.7, y: 0.8, scale: 0.8, rotation: 0.5),
+        ]
+        guard let both = SelfTestPixels(StampRenderer.overlayImage(pair, context: context, canvasSize: canvas)) else { return "pair image" }
+        guard both.maxAlpha(in: CGRect(x: 0, y: 150, width: 700, height: 300)) > 200,
+              both.maxAlpha(in: CGRect(x: 450, y: 1300, width: 630, height: 500)) > 200,
+              both.maxAlpha(in: CGRect(x: 0, y: 820, width: 1080, height: 200)) < 40
+        else { return "two stamps not at their own spots" }
+
+        // 7) 예전 모서리 스탬프 = 편집기에서 자유 위치로 바꾼 같은 스탬프 (다시 저장해도 자리가 그대로)
+        let legacy = StampSelection(presetID: "en.noZeroDay", tone: .white, position: .topTrailing)
+        guard let normalized = StampRenderer.normalizedCenter(of: legacy, context: context) else { return "normalized center" }
+        var resolved = legacy
+        resolved.x = Double(normalized.x)
+        resolved.y = Double(normalized.y)
+        guard let lb = SelfTestPixels(StampRenderer.overlayImage([legacy], context: context, canvasSize: canvas)).flatMap(opaqueBounds),
+              let rb = SelfTestPixels(StampRenderer.overlayImage([resolved], context: context, canvasSize: canvas)).flatMap(opaqueBounds)
+        else { return "legacy images" }
+        guard abs(lb.minX - rb.minX) <= 2, abs(lb.minY - rb.minY) <= 2, abs(lb.maxX - rb.maxX) <= 2 else {
+            return "legacy \(lb) vs resolved \(rb)"
+        }
+        return nil
+    }
+
+    /// 알파 200 넘는 픽셀을 감싸는 사각형 (2픽셀 간격으로 훑는다)
+    private static func opaqueBounds(_ p: SelfTestPixels) -> CGRect? {
+        var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
+        for y in stride(from: 0, to: p.height, by: 2) {
+            for x in stride(from: 0, to: p.width, by: 2) where p.pixel(x, y).a > 200 {
+                minX = min(minX, x); maxX = max(maxX, x)
+                minY = min(minY, y); maxY = max(maxY, y)
+            }
+        }
+        guard maxX >= 0 else { return nil }
+        return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+    }
+
+    private static func countPixels(_ p: SelfTestPixels, in rect: CGRect, where test: (SelfTestPixels.Pixel) -> Bool) -> Int {
+        var count = 0
+        let x0 = max(0, Int(rect.minX)), x1 = min(p.width, Int(rect.maxX))
+        let y0 = max(0, Int(rect.minY)), y1 = min(p.height, Int(rect.maxY))
+        guard x0 < x1, y0 < y1 else { return 0 }
+        for y in stride(from: y0, to: y1, by: 2) {
+            for x in stride(from: x0, to: x1, by: 2) where test(p.pixel(x, y)) {
+                count += 1
+            }
+        }
+        return count
+    }
+
     // MARK: - 스탬프 바꾸기 저장
 
     static func stampUpdateRoundTrip() async -> String? {
@@ -238,15 +343,25 @@ extension DebugSelfTest {
         do {
             let store = CutStore(repository: try JSONCutRepository(rootURL: root))
             let cut = try await store.save(CutDraft(
-                day: CutDay.today(), source: .photo(solidImage(width: 300, height: 400, color: probeColor)), category: nil, stamp: nil
+                day: CutDay.today(), source: .photo(solidImage(width: 300, height: 400, color: probeColor)), category: nil, stamps: []
             ))
-            let newStamp = StampSelection(presetID: "ko.ounwan", tone: .black, position: .topTrailing)
-            try store.updateStamp(of: cut, to: newStamp)
+            // 여러 개 (순서 · 자유 위치 · 크기 · 회전) 저장 → 다시 열어도 그대로
+            let newStamps = [
+                StampSelection(presetID: "ko.ounwan", tone: .black, position: .topTrailing),
+                StampSelection(presetID: "date.enShort", tone: .white, position: .bottomLeading, x: 0.3, y: 0.55, scale: 1.5, rotation: 0.3),
+                StampSelection(presetID: "sp.tennis.racket", tone: .white, position: .bottomLeading, x: 0.72, y: 0.4, scale: 0.8, rotation: -0.5),
+            ]
+            try store.updateStamps(of: cut, to: newStamps)
             let reopened = CutStore(repository: try JSONCutRepository(rootURL: root))
-            guard reopened.cut(on: CutDay.today())?.stamp == newStamp else { return "stamp not persisted" }
+            guard reopened.cut(on: CutDay.today())?.stamps == newStamps else { return "stamps not persisted" }
             guard reopened.cut(on: CutDay.today())?.media == cut.media else { return "media changed by stamp update" }
-            try reopened.updateStamp(of: cut, to: nil)
-            guard CutStore(repository: try JSONCutRepository(rootURL: root)).cut(on: CutDay.today())?.stamp == nil else {
+            // 하나 지우기
+            try reopened.updateStamps(of: cut, to: Array(newStamps.dropFirst()))
+            guard CutStore(repository: try JSONCutRepository(rootURL: root)).cut(on: CutDay.today())?.stamps == Array(newStamps.dropFirst()) else {
+                return "single stamp removal not persisted"
+            }
+            try reopened.updateStamps(of: cut, to: [])
+            guard CutStore(repository: try JSONCutRepository(rootURL: root)).cut(on: CutDay.today())?.stamps.isEmpty == true else {
                 return "stamp removal not persisted"
             }
             return nil
@@ -262,7 +377,7 @@ extension DebugSelfTest {
             // 가로 사진(800×600)이 9:16 을 꽉 채우고, 왼쪽 위에 흰 스탬프가 얹혀야 한다
             let output = try await StoryExporter.exportCard(
                 .photo(solidImage(width: 800, height: 600, color: probeColor)),
-                stamp: StampSelection(presetID: "en.done", tone: .white, position: .topLeading),
+                stamps: [StampSelection(presetID: "en.done", tone: .white, position: .topLeading)],
                 context: StampContext(day: probeDay, countInMonth: 1, category: nil)
             )
             defer { try? FileManager.default.removeItem(at: output.url.deletingLastPathComponent()) }
@@ -292,7 +407,7 @@ extension DebugSelfTest {
             stage = "export card"
             let output = try await StoryExporter.exportCard(
                 .video(url: source, start: 1, length: 2),
-                stamp: StampSelection(presetID: "en.daycut", tone: .white, position: .topTrailing),
+                stamps: [StampSelection(presetID: "en.daycut", tone: .white, position: .topTrailing)],
                 context: StampContext(day: probeDay, countInMonth: 1, category: nil)
             )
             defer { try? FileManager.default.removeItem(at: output.url.deletingLastPathComponent()) }
@@ -329,7 +444,27 @@ extension DebugSelfTest {
             try await writeTestVideo(to: source, seconds: 4, width: 640, height: 360, rotated: true)
             let month = CutMonth(year: 2026, month: 12)
             let badge1 = StampRenderer.dateBadgeImage(CutDay(year: 2026, month: 12, day: 3), canvasSize: canvas)
-            let badge2 = StampRenderer.dateBadgeImage(probeDay, canvasSize: canvas)
+            // 영상 컷: 편집기에서 오른쪽 위로 옮기고 키우고 돌린 스탬프 + 구석 날짜 (실제 앱과 같은 recapSegments 경로)
+            let recapStamp = StampSelection(presetID: "en.noZeroDay", tone: .white, position: .bottomLeading, x: 0.72, y: 0.2, scale: 1.3, rotation: 0.35)
+            let recapItem = StoryExporter.RecapItem(
+                day: probeDay, kind: .video, fileURL: source, duration: 4,
+                stamps: [recapStamp], context: StampContext(day: probeDay, countInMonth: 2, category: nil)
+            )
+            let itemSegments = StoryExporter.recapSegments(
+                month: month, items: [recapItem],
+                settings: StoryExporter.RecapSettings(includeIntro: false, showDates: true, showStamps: true)
+            )
+            guard itemSegments.count == 1, let badge2 = itemSegments.first?.overlay else { return "recap segment overlay missing" }
+            // 스탬프 · 날짜를 모두 끄면 오버레이가 없다, 날짜만 끄면 스탬프는 남는다
+            guard StoryExporter.recapSegments(month: month, items: [recapItem], settings: StoryExporter.RecapSettings(
+                includeIntro: false, showDates: false, showStamps: false
+            )).first?.overlay == nil else { return "recap overlay should be off" }
+            guard let stampsOnly = StoryExporter.recapSegments(month: month, items: [recapItem], settings: StoryExporter.RecapSettings(
+                includeIntro: false, showDates: false, showStamps: true
+            )).first?.overlay, let stampsPixels = SelfTestPixels(stampsOnly),
+                  stampsPixels.maxAlpha(in: CGRect(x: 0, y: 1450, width: 500, height: 260)) < 40,
+                  stampsPixels.maxAlpha(in: CGRect(x: 560, y: 200, width: 520, height: 400)) > 200
+            else { return "recap stamps-only overlay" }
             let segments: [StoryComposer.Segment] = [
                 StoryComposer.Segment(media: .still(StoryRenderer.titleCard(month: month, cutCount: 2), duration: StoryExporter.introSeconds)),
                 StoryComposer.Segment(
@@ -367,6 +502,7 @@ extension DebugSelfTest {
                 return "video segment corner (\(x),\(y)) is black"
             }
             guard videoFrame.containsNearWhite(in: CGRect(x: 0, y: 1450, width: 800, height: 260)) else { return "date badge missing on video" }
+            guard videoFrame.containsNearWhite(in: CGRect(x: 560, y: 200, width: 520, height: 400)) else { return "moved stamp missing on recap video" }
 
             // 무음 옵션 + 컷 전환
             let muted = root.appendingPathComponent("muted.mp4")
