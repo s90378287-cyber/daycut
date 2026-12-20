@@ -290,6 +290,7 @@ jobs:
           name: screenshots
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+          retention-days: 3
 
       - name: Upload logs
         if: always()
@@ -301,3 +302,4 @@ jobs:
             ${{ runner.temp }}/uitest.log
             ${{ runner.temp }}/UITests.xcresult
           if-no-files-found: ignore
+          retention-days: 3
