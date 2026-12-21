@@ -278,3 +278,4 @@ jobs:
             ${{ runner.temp }}/export.log
             ${{ runner.temp }}/export-manual.log
           if-no-files-found: ignore
+          retention-days: 3
