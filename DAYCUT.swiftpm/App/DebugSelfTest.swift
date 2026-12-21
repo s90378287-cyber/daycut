@@ -46,6 +46,7 @@ enum DebugSelfTest {
             ("stampRender", stampRenderChecks),
             ("stickerRender", stickerRenderChecks),
             ("multiStampRender", multiStampRenderChecks),
+            ("watermark", watermarkChecks),
             ("theme", themeChecks),
         ]
         for (name, check) in syncChecks {

@@ -17,6 +17,82 @@ extension DebugSelfTest {
         p.r < 90 && p.g > 110 && p.b > 130
     }
 
+    /// 1080×1920 워터마크 자리 (그림자 · 글자 끝 여유 포함)
+    private static var watermarkArea: CGRect {
+        StampRenderer.watermarkRect(canvasSize: canvas).insetBy(dx: -14, dy: -14)
+    }
+
+    /// 워터마크 필름 프레임의 라임(#D6FF00)
+    private static func isLime(_ p: SelfTestPixels.Pixel) -> Bool {
+        p.a > 200 && p.g > 215 && p.r > 160 && p.r < 245 && p.b < 90
+    }
+
+    // MARK: - 워터마크 (내보내기 결과물에만)
+
+    static func watermarkChecks() -> String? {
+        let context = StampContext(day: probeDay, countInMonth: 1, category: nil)
+        guard FeatureFlags.exportWatermark else { return "free build should export with a watermark" }
+
+        // 자리: 오른쪽 아래, 오른쪽 여백 60, 아래 끝은 구석 날짜와 같은 줄, 날짜 자리(왼쪽)와 겹치지 않음
+        let rect = StampRenderer.watermarkRect(canvasSize: canvas)
+        guard abs(rect.maxX - (1080 - 60)) < 6 else { return "watermark right edge \(rect.maxX)" }
+        guard abs(rect.maxY - (1920 - StampRenderer.Insets.bottom)) < 1 else { return "watermark bottom \(rect.maxY)" }
+        guard rect.minX > 700, rect.width > 120, rect.width < 320, rect.height >= 37, rect.height < 60 else {
+            return "watermark rect \(rect)"
+        }
+        let half = StampRenderer.watermarkRect(canvasSize: CGSize(width: 540, height: 960))
+        // 30pt(SF Pro Display) vs 15pt(SF Pro Text) 광학 크기 차이는 너비에서만 상대 오차 12%까지 허용하고, maxX는 그대로 엄격히 본다
+        let widthDelta = abs(half.width * 2 - rect.width)
+        let maxXDelta = abs(half.maxX * 2 - rect.maxX)
+        guard widthDelta <= max(4, rect.width * 0.12), maxXDelta < 4 else {
+            return "watermark does not scale with canvas (full width \(rect.width), half×2 width \(half.width * 2), widthΔ \(widthDelta), maxXΔ \(maxXDelta))"
+        }
+
+        // 편집 · 상세 미리보기 오버레이에는 워터마크가 없다
+        guard let preview = SelfTestPixels(StampRenderer.overlayImage([], context: context, canvasSize: canvas)),
+              preview.maxAlpha(in: watermarkArea) == 0
+        else { return "preview overlay must stay clean" }
+
+        // 영상 카드 오버레이: 스탬프 0개 + 워터마크 끔 → 없음, 켬 → 워터마크만
+        guard StampRenderer.exportOverlayImage([], context: context, watermark: false, canvasSize: canvas) == nil else {
+            return "no stamps and no watermark should give no overlay"
+        }
+        guard let only = StampRenderer.exportOverlayImage([], context: context, watermark: true, canvasSize: canvas)
+            .flatMap({ SelfTestPixels($0) })
+        else { return "watermark-only overlay missing" }
+        guard only.containsNearWhite(in: watermarkArea) else { return "watermark text/body missing" }
+        guard only.contains(in: watermarkArea, where: isLime) else { return "watermark lime frame missing" }
+        guard only.containsOpaqueDark(in: watermarkArea) || only.contains(in: watermarkArea, where: { $0.a > 200 && $0.r < 60 && $0.g < 60 })
+        else { return "watermark sprocket/play mark missing" }
+        // 워터마크 밖은 비어 있다
+        for band in [CGRect(x: 0, y: 0, width: 1080, height: watermarkArea.minY), CGRect(x: 0, y: watermarkArea.minY, width: watermarkArea.minX, height: 1920 - watermarkArea.minY)]
+        where only.maxAlpha(in: band) > 0 {
+            return "watermark drawn outside its corner \(band)"
+        }
+
+        // 월간 결산: 인트로에는 없고(이미 DAYCUT. 글자), 사진 · 영상 컷마다 있다. 끄면 날짜 · 스탬프도 없을 때 오버레이 없음
+        let media = CutMedia(
+            kind: .photo, filePath: "2026-12/probe.jpg", thumbnailPath: "2026-12/probe-thumb.jpg",
+            duration: 0, hasAudio: false, pixelWidth: 10, pixelHeight: 10
+        )
+        let items = StoryExporter.recapItems(for: [
+            WorkoutCut(day: CutDay(year: 2026, month: 12, day: 3), media: media, category: nil, stamps: []),
+            WorkoutCut(day: probeDay, media: media, category: nil, stamps: [StampSelection(presetID: "en.done", tone: .white, position: .topLeading)]),
+        ]) { URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent($0) }
+        let month = CutMonth(year: 2026, month: 12)
+        let quiet = StoryExporter.RecapSettings(includeIntro: true, showDates: false, showStamps: false)
+        let marked = StoryExporter.recapSegments(month: month, items: items, settings: quiet)
+        guard marked.count == 3, marked[0].overlay == nil else { return "recap intro should have no watermark" }
+        for (index, segment) in marked.dropFirst().enumerated() {
+            guard let p = segment.overlay.flatMap({ SelfTestPixels($0) }),
+                  p.containsNearWhite(in: watermarkArea), p.contains(in: watermarkArea, where: isLime)
+            else { return "recap cut \(index + 1) has no watermark" }
+        }
+        let clean = StoryExporter.recapSegments(month: month, items: items, settings: quiet, watermark: false)
+        guard clean.count == 3, clean.allSatisfy({ $0.overlay == nil }) else { return "watermark off should leave recap cuts clean" }
+        return nil
+    }
+
     // MARK: - 스탬프 그림
 
     static func stampRenderChecks() -> String? {
@@ -327,7 +403,7 @@ extension DebugSelfTest {
         guard StoryExporter.RecapSettings().showStamps else { return "recap stamps should be on by default" }
         let month = CutMonth(year: 2026, month: 12)
         let stampsOnly = StoryExporter.recapSegments(
-            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false, showDates: false)
+            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false, showDates: false), watermark: false
         )
         guard stampsOnly.count == 2, stampsOnly[0].overlay == nil else { return "cut without stamps should have no overlay when dates are off" }
         // 리캡 오버레이 = 9:16 카드와 같은 그림 (픽셀 단위로 같다)
@@ -437,7 +513,9 @@ extension DebugSelfTest {
                 return "corner (\(x),\(y)) not filled: \(p.pixel(x, y))"
             }
             guard p.containsNearWhite(in: CGRect(x: 0, y: 100, width: 700, height: 450)) else { return "stamp missing top-left" }
-            guard !p.containsNearWhite(in: CGRect(x: 0, y: 1200, width: 1080, height: 720)) else { return "stamp drawn at bottom" }
+            // 아래쪽에는 오른쪽 아래 워터마크만 있다
+            guard !p.containsNearWhite(in: CGRect(x: 0, y: 1200, width: 1080, height: 720), excluding: watermarkArea) else { return "stamp drawn at bottom" }
+            guard p.containsNearWhite(in: watermarkArea), p.contains(in: watermarkArea, where: isLime) else { return "photo card watermark missing" }
             return nil
         } catch {
             return "error \(error)"
@@ -456,7 +534,21 @@ extension DebugSelfTest {
             guard !output.isVideo else { return "not a photo card" }
             guard let image = UIImage(contentsOfFile: output.url.path), let p = SelfTestPixels(image) else { return "unreadable" }
             guard p.width == 1080, p.height == 1920 else { return "card size \(p.width)x\(p.height)" }
-            guard !p.containsNearWhite(in: CGRect(x: 0, y: 0, width: 1080, height: 1920)) else { return "stamp drawn without stamps" }
+            // 스탬프는 없고, 오른쪽 아래 워터마크(흰 글자 · 라임 프레임)만 있다
+            guard !p.containsNearWhite(in: CGRect(x: 0, y: 0, width: 1080, height: 1920), excluding: watermarkArea) else { return "stamp drawn without stamps" }
+            guard p.containsNearWhite(in: watermarkArea), p.contains(in: watermarkArea, where: isLime) else { return "watermark missing on empty-stamp card" }
+            // 워터마크를 끄면(유료 해제) 사진만
+            let clean = try await StoryExporter.exportCard(
+                .photo(solidImage(width: 800, height: 600, color: probeColor)),
+                stamps: [],
+                context: StampContext(day: probeDay, countInMonth: 1, category: nil),
+                watermark: false
+            )
+            defer { try? FileManager.default.removeItem(at: clean.url.deletingLastPathComponent()) }
+            guard let cleanImage = UIImage(contentsOfFile: clean.url.path), let c = SelfTestPixels(cleanImage) else { return "unreadable clean card" }
+            guard !c.containsNearWhite(in: CGRect(x: 0, y: 0, width: 1080, height: 1920)), !c.contains(in: watermarkArea, where: isLime) else {
+                return "watermark drawn while turned off"
+            }
             return nil
         } catch {
             return "error \(error)"
@@ -492,7 +584,8 @@ extension DebugSelfTest {
             }
             // 점검용 영상은 회색(최대 199)이라 흰 글자가 있으면 스탬프다. 위아래가 뒤집히면 아래에서 보인다.
             guard frame.containsNearWhite(in: CGRect(x: 540, y: 100, width: 540, height: 450)) else { return "stamp missing top-right" }
-            guard !frame.containsNearWhite(in: CGRect(x: 0, y: 1200, width: 1080, height: 720)) else { return "stamp flipped to bottom" }
+            guard !frame.containsNearWhite(in: CGRect(x: 0, y: 1200, width: 1080, height: 720), excluding: watermarkArea) else { return "stamp flipped to bottom" }
+            guard frame.containsNearWhite(in: watermarkArea) else { return "video card watermark missing bottom-right" }
             return nil
         } catch {
             return "error at \(stage): \(error)"
@@ -524,7 +617,7 @@ extension DebugSelfTest {
             // 스탬프 · 날짜를 모두 끄면 오버레이가 없다, 날짜만 끄면 스탬프는 남는다
             guard StoryExporter.recapSegments(month: month, items: [recapItem], settings: StoryExporter.RecapSettings(
                 includeIntro: false, showDates: false, showStamps: false
-            )).first?.overlay == nil else { return "recap overlay should be off" }
+            ), watermark: false).first?.overlay == nil else { return "recap overlay should be off" }
             guard let stampsOnly = StoryExporter.recapSegments(month: month, items: [recapItem], settings: StoryExporter.RecapSettings(
                 includeIntro: false, showDates: false, showStamps: true
             )).first?.overlay, let stampsPixels = SelfTestPixels(stampsOnly),
@@ -569,6 +662,7 @@ extension DebugSelfTest {
             }
             guard videoFrame.containsNearWhite(in: CGRect(x: 0, y: 1450, width: 800, height: 260)) else { return "date badge missing on video" }
             guard videoFrame.containsNearWhite(in: CGRect(x: 560, y: 200, width: 520, height: 400)) else { return "moved stamp missing on recap video" }
+            guard videoFrame.containsNearWhite(in: watermarkArea) else { return "watermark missing on recap video" }
 
             // 무음 옵션 + 컷 전환
             let muted = root.appendingPathComponent("muted.mp4")
@@ -749,6 +843,20 @@ struct SelfTestPixels {
     }
 
     /// 거의 흰 픽셀이 있는지
+    /// `excluding` 사각형 안 픽셀은 건너뛰고 흰 픽셀을 찾는다 (워터마크 자리 빼고 보기)
+    func containsNearWhite(in rect: CGRect, excluding hole: CGRect) -> Bool {
+        let x0 = max(0, Int(rect.minX)), x1 = min(width, Int(rect.maxX))
+        let y0 = max(0, Int(rect.minY)), y1 = min(height, Int(rect.maxY))
+        guard x0 < x1, y0 < y1 else { return false }
+        for y in stride(from: y0, to: y1, by: 2) {
+            for x in stride(from: x0, to: x1, by: 2) where !hole.contains(CGPoint(x: x, y: y)) {
+                let p = pixel(x, y)
+                if p.a > 200 && p.r > 225 && p.g > 225 && p.b > 225 { return true }
+            }
+        }
+        return false
+    }
+
     func containsNearWhite(in rect: CGRect) -> Bool {
         var found = false
         scan(rect) { p in

@@ -6,4 +6,6 @@ enum FeatureFlags {
     static let stampEditor = true
     /// 화면 4. 월간 결산 영상 (미리보기 · 사진첩 저장 · 공유)
     static let monthlyRecap = true
+    /// 무료 버전 내보내기 워터마크 (9:16 카드 · 월간 영상에만, 원본 · 편집 화면에는 없음). 추후 유료 결제 시 false 로 전환
+    static let exportWatermark = true
 }
