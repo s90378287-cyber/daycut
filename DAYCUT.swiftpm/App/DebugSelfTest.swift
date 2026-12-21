@@ -58,6 +58,7 @@ enum DebugSelfTest {
             ("corrupt", corruptIndexIsProtected),
             ("stampUpdate", stampUpdateRoundTrip),
             ("photoCard", photoCardExport),
+            ("emptyStampCard", emptyStampCardExport),
             ("videoCard", videoCardExport),
             ("recap", recapExport),
         ]
