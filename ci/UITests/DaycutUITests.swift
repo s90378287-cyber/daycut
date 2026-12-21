@@ -5,7 +5,7 @@ import XCTest
 /// - testA: 빈 홈 (이번 달 제목 · 0 CUTS · 빈 안내 · 컷이 없으면 결산 배너 비활성) + 달 이동
 /// - testB: 기록 추가 화면 열기 · 종목 선택 · 닫기 (아직 고른 사진이 없으면 [다음] 비활성)
 /// - testC: 사진첩에서 고르기 → [다음] → 스탬프 편집(여러 개 붙이기 · 색 · 모서리 · 끌어 옮기기 · 핀치 · 회전 · × 삭제)
-///          → 저장 → 캘린더 오늘 칸에 기록
+///          (새 컷은 스탬프 0개 · 빈 안내 · 색/위치 비활성으로 시작) → 저장 → 캘린더 오늘 칸에 기록
 ///          → 앱 재시작 후 유지 → 월간 결산 영상 만들기 → 상세(스탬프 4개 · 옮긴 자리 · 크기 · 회전 유지) → 삭제
 ///   (CI 가 시뮬레이터 사진첩에 캡처 이미지를 넣어 둔다. 테스트가 만든 기록은 마지막에 지운다)
 ///   스탬프 편집에서는 스티커 · 종목 · 날짜 · 한글 · ENGLISH 탭을 모두 둘러보고 캡처한다.
@@ -122,10 +122,23 @@ final class DaycutUITests: XCTestCase {
         shot("add-cut-picked")
         next.tap()
 
-        // 스탬프 편집 (멀티 스탬프): 기본 done 1개로 시작 → 누를 때마다 하나씩 더 붙는다
+        // 스탬프 편집 (멀티 스탬프): 새 컷은 스탬프 0개로 시작 → 누를 때마다 하나씩 더 붙는다
         let canvas = element("stamp.canvas")
         XCTAssertTrue(canvas.waitForExistence(timeout: 15), "스탬프 편집 화면이 열리지 않았어요")
-        XCTAssertTrue(element("stamp.item.0").waitForExistence(timeout: 15), "기본 스탬프(done)가 캔버스에 없어요")
+        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "빈 안내 문구가 없어요 (새 컷에 스탬프가 붙어 시작함)")
+        XCTAssertFalse(element("stamp.item.0").exists, "새 컷인데 캔버스에 스탬프가 있어요")
+        XCTAssertFalse(element("stamp.tone.black").isEnabled, "스탬프가 없는데 색 버튼이 켜져 있어요")
+        XCTAssertFalse(element("stamp.position.topTrailing").isEnabled, "스탬프가 없는데 빠른 위치 버튼이 켜져 있어요")
+        XCTAssertTrue(element("stamp.save").isEnabled, "스탬프가 없어도 저장 버튼은 켜져 있어야 해요")
+        shot("stamp-empty")
+        // 첫 스탬프 done → 캔버스 가운데 근처에 붙는다
+        let done = element("stamp.preset.en.done")
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "done 스탬프가 없어요")
+        tapControl(done)
+        XCTAssertTrue(element("stamp.item.0").waitForExistence(timeout: 15), "첫 스탬프(done)가 붙지 않았어요")
+        XCTAssertTrue(waitFor { (self.element("stamp.item.0").value as? String ?? "").hasPrefix("가로 50% · 세로 42%") },
+                      "첫 스탬프가 가운데(50% · 42%)에 붙지 않았어요: \(element("stamp.item.0").value as? String ?? "")")
+        XCTAssertFalse(element("stamp.emptyHint").exists, "스탬프를 붙였는데 빈 안내가 남아 있어요")
         let noZero = element("stamp.preset.en.noZeroDay")
         XCTAssertTrue(noZero.waitForExistence(timeout: 10), "no zero day 스탬프가 없어요")
         tapControl(noZero)

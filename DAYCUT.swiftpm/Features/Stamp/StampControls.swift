@@ -118,6 +118,7 @@ struct StampControls: View {
                 Text("아직 붙인 스탬프가 없어요. 위에서 골라 붙여 주세요")
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textTertiary)
+                    .accessibilityIdentifier("stamp.emptyHint")
             } else {
                 ScrollView(.horizontal) {
                     HStack(spacing: DCSpacing.s) {
@@ -191,14 +192,17 @@ struct StampControls: View {
         StampPreset.preset(id: stamp.presetID)?.text(for: context) ?? stamp.presetID
     }
 
+    /// 새 스탬프 자리의 가로 비킴 (첫 번째는 정가운데, 그다음은 좌우로 번갈아)
+    private static let addOffsetsX: [Double] = [0, -0.06, 0.06, -0.03, 0.03]
+
     /// 스탬프를 하나 더 붙인다. 색 · 글자 정렬은 지금 고른 스탬프를 따르고,
-    /// 자리는 가운데 근처에 조금씩 비켜 놓는다 (겹쳐 쌓여도 보이게).
+    /// 첫 번째는 가운데(0.5, 0.42), 그다음은 조금씩 비켜 아래로 놓는다 (겹쳐 쌓여도 보이게).
     private func add(_ preset: StampPreset) {
         guard !isFull else { return }
         var stamp = StampSelection.selecting(preset, from: selected)
-        let step = Double(stamps.count % 5)
-        stamp.x = 0.5 + (step - 2) * 0.04
-        stamp.y = 0.42 + step * 0.05
+        let step = stamps.count % Self.addOffsetsX.count
+        stamp.x = 0.5 + Self.addOffsetsX[step]
+        stamp.y = 0.42 + Double(step) * 0.05
         stamps.append(stamp)
         selectedID = stamp.id
     }

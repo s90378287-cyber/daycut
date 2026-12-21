@@ -444,6 +444,25 @@ extension DebugSelfTest {
         }
     }
 
+    /// 스탬프 없이 9:16 카드를 저장한다 (새 컷은 스탬프 0개로 시작한다): 사진만 꽉 채운다
+    static func emptyStampCardExport() async -> String? {
+        do {
+            let output = try await StoryExporter.exportCard(
+                .photo(solidImage(width: 800, height: 600, color: probeColor)),
+                stamps: [],
+                context: StampContext(day: probeDay, countInMonth: 1, category: nil)
+            )
+            defer { try? FileManager.default.removeItem(at: output.url.deletingLastPathComponent()) }
+            guard !output.isVideo else { return "not a photo card" }
+            guard let image = UIImage(contentsOfFile: output.url.path), let p = SelfTestPixels(image) else { return "unreadable" }
+            guard p.width == 1080, p.height == 1920 else { return "card size \(p.width)x\(p.height)" }
+            guard !p.containsNearWhite(in: CGRect(x: 0, y: 0, width: 1080, height: 1920)) else { return "stamp drawn without stamps" }
+            return nil
+        } catch {
+            return "error \(error)"
+        }
+    }
+
     static func videoCardExport() async -> String? {
         let root = makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
