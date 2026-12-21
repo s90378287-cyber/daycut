@@ -5,6 +5,8 @@ import UIKit
 /// - 단일 컷 카드: 사진 → 스탬프들을 얹은 1080×1920 JPEG, 영상 → 스탬프들을 얹은 1080×1920 MP4 (현장 소리 유지)
 /// - 월간 결산: 인트로 카드(선택) + 날짜순 컷(사진 1.5초 Ken Burns, 영상은 고른 1~3초) → 1080×1920 MP4
 ///   컷마다 그 컷의 스탬프(편집기와 같은 위치 · 크기 · 회전 · 순서)와 구석 날짜(선택)를 얹는다.
+/// - 무료 버전 워터마크(`FeatureFlags.exportWatermark`): 내보내는 결과물에만 오른쪽 아래 DAYCUT 표시를 얹는다
+///   (사진 카드 · 영상 카드는 스탬프가 없어도, 월간 영상은 인트로를 뺀 컷마다). 원본 · 앱 보관 파일 · 편집 화면에는 없다.
 enum StoryExporter {
     /// 단일 컷 카드의 원본
     enum CardSource {
@@ -26,11 +28,15 @@ enum StoryExporter {
 
     // MARK: - 단일 컷 카드
 
-    static func exportCard(_ source: CardSource, stamps: [StampSelection], context: StampContext) async throws -> Output {
+    /// - Parameter watermark: 내보내는 결과물에 DAYCUT 워터마크를 얹을지 (무료 버전 기본 켬, `FeatureFlags.exportWatermark`)
+    static func exportCard(
+        _ source: CardSource, stamps: [StampSelection], context: StampContext,
+        watermark: Bool = FeatureFlags.exportWatermark
+    ) async throws -> Output {
         let baseName = "DAYCUT-\(context.day.key)"
         switch source {
         case .photo(let image):
-            let card = StoryRenderer.photoCard(image, stamps: stamps, context: context)
+            let card = StoryRenderer.photoCard(image, stamps: stamps, context: context, watermark: watermark)
             guard let data = card.jpegData(compressionQuality: 0.92) else {
                 throw StoryComposer.ComposeError(reason: "jpeg")
             }
@@ -39,9 +45,10 @@ enum StoryExporter {
             return Output(url: url, isVideo: false)
 
         case .video(let url, let start, let length):
-            let overlay = stamps.isEmpty
-                ? nil
-                : StampRenderer.overlayImage(stamps, context: context, canvasSize: StoryRenderer.canvasSize)
+            // 스탬프가 0개여도 워터마크가 켜져 있으면 워터마크만 그린 오버레이를 얹는다
+            let overlay = StampRenderer.exportOverlayImage(
+                stamps, context: context, watermark: watermark, canvasSize: StoryRenderer.canvasSize
+            )
             let range = CMTimeRange(
                 start: CMTime(seconds: max(0, start), preferredTimescale: 600),
                 duration: CMTime(seconds: max(0.1, length), preferredTimescale: 600)
@@ -106,7 +113,11 @@ enum StoryExporter {
         return durations.reduce(0, +) - overlap * Double(durations.count - 1)
     }
 
-    static func recapSegments(month: CutMonth, items: [RecapItem], settings: RecapSettings) -> [StoryComposer.Segment] {
+    /// - Parameter watermark: 사진 · 영상 컷마다 DAYCUT 워터마크를 얹을지. 인트로 카드에는 이미 "DAYCUT." 글자가 있어 얹지 않는다.
+    static func recapSegments(
+        month: CutMonth, items: [RecapItem], settings: RecapSettings,
+        watermark: Bool = FeatureFlags.exportWatermark
+    ) -> [StoryComposer.Segment] {
         var segments: [StoryComposer.Segment] = []
         if settings.includeIntro {
             segments.append(StoryComposer.Segment(
@@ -119,6 +130,7 @@ enum StoryExporter {
                 settings.showStamps ? item.stamps : [],
                 context: context,
                 showDate: settings.showDates,
+                watermark: watermark,
                 canvasSize: StoryRenderer.canvasSize
             )
             switch item.kind {
@@ -135,8 +147,11 @@ enum StoryExporter {
         return segments
     }
 
-    static func exportRecap(month: CutMonth, items: [RecapItem], settings: RecapSettings) async throws -> Output {
-        let segments = recapSegments(month: month, items: items, settings: settings)
+    static func exportRecap(
+        month: CutMonth, items: [RecapItem], settings: RecapSettings,
+        watermark: Bool = FeatureFlags.exportWatermark
+    ) async throws -> Output {
+        let segments = recapSegments(month: month, items: items, settings: settings, watermark: watermark)
         guard !segments.isEmpty else { throw StoryComposer.ComposeError(reason: "no cuts") }
         let output = namedTemporaryURL("DAYCUT-\(month.key)", extension: "mp4")
         try await StoryComposer.export(
