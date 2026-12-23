@@ -65,6 +65,8 @@ enum StickerArtwork {
         switch preset.content {
         case .graphic(let sticker):
             return .vector(StickerLibrary.graphic(sticker))
+        case .doodle(let sticker):
+            return .vector(StickerLibrary.doodle(sticker, ink: ink))
         case .sport(let doodle):
             return .vector(StickerLibrary.sport(doodle, ink: ink))
         case .dateKorean:
@@ -285,6 +287,20 @@ enum StickerLibrary {
             outline: 0,
             // 가는 펜선이라 조금 크게 시작한다 (선 두께 2/100 → 약 5.6px @1080)
             displayHeight: 280,
+            shadow: .glow(color.isLight ? UIColor.black.withAlphaComponent(0.3) : UIColor.white.withAlphaComponent(0.28))
+        )
+    }
+
+    // MARK: 두들 스티커 (기분 · 효과 · 데코)
+
+    /// 손그림 두들: 선 · 작은 채움은 고른 색(기본 화이트), 효과 스티커의 포인트 채움은 제 색 그대로.
+    /// 다이컷 테두리 없이 선 둘레에 옅은 그림자 (밝은 색 → 어두운 그림자). 그림은 `DoodleStickerShapes`.
+    static func doodle(_ sticker: DoodleSticker, ink color: StampInk) -> StickerArt {
+        StickerArt(
+            size: CGSize(width: 100, height: 100),
+            elements: DoodleStickerShapes.elements(sticker, color: color.uiColor),
+            outline: 0,
+            displayHeight: 240,
             shadow: .glow(color.isLight ? UIColor.black.withAlphaComponent(0.3) : UIColor.white.withAlphaComponent(0.28))
         )
     }

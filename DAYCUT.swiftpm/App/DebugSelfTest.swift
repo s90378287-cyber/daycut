@@ -50,6 +50,7 @@ enum DebugSelfTest {
             ("stampColors", stampColorChecks),
             ("stampCustomText", stampCustomTextChecks),
             ("stampPins", stampPinChecks),
+            ("doodleStickers", doodleStickerChecks),
             ("theme", themeChecks),
         ]
         for (name, check) in syncChecks {

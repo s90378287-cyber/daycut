@@ -202,18 +202,28 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.preset.ko.ounwan").label == "오운완", "오운완 끝에 마침표가 남아 있어요: \(element("stamp.preset.ko.ounwan").label)")
         shot("stamp-editor")
 
-        // 그래픽 스티커 탭: 방전 배터리 1% 를 세 번째로 붙인다
+        // 스티커 탭: 기분 · 효과 · 데코 묶음 칩. 처음은 기분 (기존 기분 스티커 7종 + 표정 · 손 두들)
         tapControl(element("stamp.group.sticker"))
+        XCTAssertTrue(element("stamp.preset.st.shock").waitForExistence(timeout: 10), "스티커 목록이 없어요")
+        XCTAssertTrue(waitFor { self.element("stamp.shelf.mood").isSelected }, "스티커 탭이 기분 묶음으로 시작하지 않았어요")
+        for mood in ["shock", "thumbsUp", "love", "sad", "laugh", "burning", "proud", "smile", "heartEyes"] {
+            XCTAssertTrue(element("stamp.preset.st.\(mood)").exists, "기분 스티커(\(mood))가 없어요")
+        }
+        // 효과 묶음: 방전 배터리 1% 를 세 번째로 붙인다 + 만화 효과 두들
+        tapControl(element("stamp.shelf.effect"))
         let battery = element("stamp.preset.st.battery")
-        XCTAssertTrue(battery.waitForExistence(timeout: 10), "그래픽 스티커 목록이 없어요")
+        XCTAssertTrue(battery.waitForExistence(timeout: 10), "효과 묶음에 배터리 스티커가 없어요")
+        XCTAssertTrue(element("stamp.preset.st.fxSweat").exists, "효과 두들(땀방울)이 없어요")
+        XCTAssertFalse(element("stamp.preset.st.shock").exists, "효과 묶음에 기분 스티커가 섞여 있어요")
         tapControl(battery)
         XCTAssertTrue(waitFor { battery.isSelected }, "배터리 스티커가 선택되지 않았어요")
         XCTAssertTrue(element("stamp.item.2").waitForExistence(timeout: 15), "세 번째 스탬프가 붙지 않았어요")
-        XCTAssertTrue(element("stamp.preset.st.pixelHeart").exists, "픽셀 하트 스티커가 없어요")
-        for mood in ["shock", "thumbsUp", "love", "sad", "laugh", "burning", "proud"] {
-            XCTAssertTrue(element("stamp.preset.st.\(mood)").exists, "기분 스티커(\(mood))가 없어요")
-        }
         shot("stamp-sticker")
+        // 데코 묶음: 기존 픽셀 하트 + 하트 · 별 두들
+        tapControl(element("stamp.shelf.deco"))
+        XCTAssertTrue(element("stamp.preset.st.pixelHeart").waitForExistence(timeout: 10), "픽셀 하트 스티커가 없어요")
+        XCTAssertTrue(element("stamp.preset.st.starsTrio").exists, "데코 두들(별 셋)이 없어요")
+        shot("stamp-sticker-deco")
 
         // 종목 탭: 이 기록의 종목(헬스)이 맨 앞, 테니스 · 복싱 등 12종 이상
         tapControl(element("stamp.group.sport"))

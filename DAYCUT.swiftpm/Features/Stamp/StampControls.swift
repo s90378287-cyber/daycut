@@ -14,6 +14,8 @@ struct StampControls: View {
 
     /// 상단 고정한 스탬프 id (`StampPins` 형식)
     @AppStorage(StampPins.storageKey) private var pinnedRaw = ""
+    /// 스티커 탭에서 보고 있는 묶음 (기분 · 효과 · 데코)
+    @State private var shelf: StickerShelf = .mood
 
     /// 한 컷에 붙일 수 있는 스탬프 수
     static let maxStamps = 20
@@ -35,11 +37,10 @@ struct StampControls: View {
                 }
 
                 if group == .sticker {
-                    // 상단 고정 → 기분(미니 이모티콘) → 그래픽 스티커
-                    let unpinned = presets.filter { !isPinned($0) }
+                    // 상단 고정(모든 묶음 공통) → 묶음 칩(기분 · 효과 · 데코) → 고른 묶음 (기존 그래픽 스티커가 앞)
                     stickerGrid(presets.filter { isPinned($0) }, title: "고정")
-                    stickerGrid(unpinned.filter(\.isMood), title: "기분")
-                    stickerGrid(unpinned.filter { !$0.isMood }, title: "그래픽")
+                    shelfPicker
+                    stickerGrid(presets.filter { !isPinned($0) && $0.shelf == shelf }, title: nil)
                 } else if group == .sport {
                     stickerGrid(presets, title: nil)
                 } else {
@@ -109,6 +110,10 @@ struct StampControls: View {
             }
             .disabled(selected == nil)
             .opacity(selected == nil ? 0.4 : 1)
+        }
+        .onChange(of: selectedID) { _, _ in
+            // 캔버스에서 다른 스티커를 고르면 그 스티커의 묶음을 보여 준다
+            if let shelf = selectedPreset?.shelf { self.shelf = shelf }
         }
     }
 
@@ -206,6 +211,7 @@ struct StampControls: View {
     private var colorDetail: String? {
         guard let preset = selectedPreset else { return nil }
         if case .graphic = preset.content { return "그래픽 스티커는 테두리 색만 바뀌어요" }
+        if preset.shelf == .effect { return "포인트 색은 그대로, 선 색이 바뀌어요" }
         return nil
     }
 
@@ -366,12 +372,29 @@ struct StampControls: View {
         .accessibilityIdentifier("stamp.preset.\(preset.id)")
     }
 
+    /// 스티커 탭 묶음 칩: 기분 · 효과 · 데코 (식별자 `stamp.shelf.<rawValue>`)
+    private var shelfPicker: some View {
+        HStack(spacing: DCSpacing.xs) {
+            ForEach(StickerShelf.allCases) { item in
+                Button {
+                    shelf = item
+                } label: {
+                    DCChip(title: item.title, isSelected: shelf == item)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(shelf == item ? .isSelected : [])
+                .accessibilityIdentifier("stamp.shelf.\(item.rawValue)")
+            }
+        }
+    }
+
     private func stickerGrid(_ items: [StampPreset], title: String?) -> some View {
         VStack(alignment: .leading, spacing: DCSpacing.xs) {
             if let title, !items.isEmpty {
                 Text(title)
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textSecondary)
+                    .accessibilityAddTraits(.isHeader)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: DCSpacing.s)], spacing: DCSpacing.s) {
                 ForEach(items) { preset in
