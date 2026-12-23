@@ -115,21 +115,12 @@ enum DebugSelfTest {
         else { return "new sport categories" }
         guard WorkoutCategory.golf.englishTitle == "GOLF", WorkoutCategory.homeWorkout.title == "홈트", WorkoutCategory.hyrox.englishTitle == "HYROX"
         else { return "new sport names" }
-        // 골프 · 농구: 대표 = 인물(`sp.golf` · `sp.basketball`), 이미 있던 두들(골프채 · 깃발, 농구공 · 골대)은 그 뒤 아이템
-        guard SportDoodle.representative(of: .golf) == .golfer, SportDoodle.golf.category == .golf, SportDoodle.golfFlag.category == .golf,
-              SportDoodle.representative(of: .basketball) == .basketballPlayer, SportDoodle.basketballHoop.category == .basketball,
-              StampPreset.listed(in: .sport, selectedID: nil, category: .golf).prefix(3).map(\.id) == ["sp.golf", "sp.golf.club", "sp.golf.flag"],
-              StampPreset.listed(in: .sport, selectedID: nil, category: .basketball).prefix(3).map(\.id)
-                == ["sp.basketball", "sp.basketball.ball", "sp.basketball.hoop"]
+        // 골프 · 농구는 이미 있던 두들(골프채 · 깃발, 농구공 · 골대)이 그 종목 아이템이 된다
+        guard SportDoodle.representative(of: .golf) == .golf, SportDoodle.golfFlag.category == .golf,
+              SportDoodle.representative(of: .basketball) == .basketball, SportDoodle.basketballHoop.category == .basketball,
+              StampPreset.listed(in: .sport, selectedID: nil, category: .golf).prefix(2).map(\.id) == ["sp.golf.club", "sp.golf.flag"],
+              StampPreset.listed(in: .sport, selectedID: nil, category: .basketball).prefix(2).map(\.id) == ["sp.basketball.ball", "sp.basketball.hoop"]
         else { return "golf / basketball doodles not linked" }
-        // 인물로 바뀌기 전 대표 그림(장비)은 새 id 로 남는다 · 예전 id 는 그대로 열린다
-        let keptGear = ["sp.tennis.gear", "sp.badminton.racket", "sp.tableTennis.paddle", "sp.running.shoe", "sp.gym.barbell",
-                        "sp.pilates.ring", "sp.yoga.lotus", "sp.swimming.goggles", "sp.hiking.mountain", "sp.cycling.bike",
-                        "sp.soccer.ball", "sp.boxing.gloves", "sp.fit.bolt", "sp.ballet.pointe", "sp.pickleball.paddle",
-                        "sp.walking.steps", "sp.homeWorkout.home", "sp.climbing.carabiner", "sp.crossfit.box", "sp.hyrox.sled"]
-        guard keptGear.allSatisfy({ StampPreset.preset(id: $0) != nil }),
-              ["sp.golf.club", "sp.basketball.ball", "sp.baseball.batBall", "sp.tennis"].allSatisfy({ StampPreset.preset(id: $0) != nil })
-        else { return "kept gear stickers" }
         // 종목 아이콘(SF Symbols)이 이 OS 에 모두 있다
         for category in WorkoutCategory.allCases where UIImage(systemName: category.symbolName) == nil {
             return "missing SF Symbol \(category.symbolName)"
@@ -146,11 +137,21 @@ enum DebugSelfTest {
         guard Set(StampPreset.all.map(\.id)).count == StampPreset.all.count else { return "duplicate preset id" }
         for category in WorkoutCategory.allCases {
             let doodle = SportDoodle.representative(of: category)
-            guard doodle.isRepresentative, doodle.category == category, doodle.rawValue == category.rawValue else {
+            guard doodle.isRepresentative, doodle.category == category,
+                  doodle.rawValue == category.rawValue || [.golf, .basketball].contains(category) else {
                 return "representative \(category.rawValue)"
             }
         }
         guard StampPreset.preset(id: "sp.tennis.ball") != nil, StampPreset.preset(id: "sp.gym.kettlebell") != nil else { return "doodle ids" }
+        // 소품 보강 24종 (헬스 · 피트니스 공통 · 구기 · 개별 종목 · 간식)
+        let addedGear = ["gym.hexDumbbell", "gym.protein", "gym.stringBag", "gym.gloves", "pilates.bosu", "cycling.indoor",
+                         "basketball.court", "volleyball.ball", "golf.tee", "fit.ribbon", "fit.megaphone", "fit.scoreboard",
+                         "fit.tank", "fit.shorts", "fit.watch", "fit.headphones", "fit.scale", "fit.tape", "fit.step",
+                         "fit.checklist", "fit.banana", "fit.apple", "climbing.chalk", "climbing.holds"]
+        guard SportDoodle.allCases.count >= 74, addedGear.allSatisfy({ StampPreset.preset(id: "sp.\($0)") != nil }) else { return "added gear doodles" }
+        guard SportDoodle.golfTee.category == .golf, SportDoodle.climbingHolds.category == .climbing, SportDoodle.volleyball.category == .other,
+              SportDoodle.fitApple.title == "사과"
+        else { return "added gear categories" }
         let multi = Dictionary(grouping: SportDoodle.allCases, by: \.category).values.filter { $0.count >= 2 }.count
         guard multi >= 10 else { return "only \(multi) sports with several items" }
         let tennisTab = StampPreset.listed(in: .sport, selectedID: nil, category: .tennis).prefix(4).map(\.id)

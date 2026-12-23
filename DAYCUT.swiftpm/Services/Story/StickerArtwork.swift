@@ -274,7 +274,7 @@ enum StickerLibrary {
             size: CGSize(width: 100, height: 100),
             elements: SportStickerShapes.elements(doodle, color: StampRenderer.textColor(tone)),
             outline: 0,
-            // 파인라인이라 조금 크게 시작한다 (선 두께 1.6/100 → 약 4.5px @1080)
+            // 가는 펜선이라 조금 크게 시작한다 (선 두께 2/100 → 약 5.6px @1080)
             displayHeight: 280,
             shadow: .glow(tone == .white ? UIColor.black.withAlphaComponent(0.3) : UIColor.white.withAlphaComponent(0.28))
         )
