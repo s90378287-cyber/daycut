@@ -72,6 +72,10 @@ final class DaycutUITests: XCTestCase {
 
         let running = element("addCut.category.running")
         XCTAssertTrue(running.exists, "러닝 종목 칩이 없어요")
+        // 새 종목 9개 (기타 앞)
+        for id in ["ballet", "golf", "pickleball", "walking", "homeWorkout", "climbing", "basketball", "crossfit", "hyrox"] {
+            XCTAssertTrue(element("addCut.category.\(id)").exists, "새 종목 칩(\(id))이 없어요")
+        }
         running.tap()
         XCTAssertTrue(waitFor { running.isSelected }, "러닝을 눌러도 선택되지 않았어요")
         shot("add-cut-empty")
@@ -179,6 +183,9 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(waitFor { battery.isSelected }, "배터리 스티커가 선택되지 않았어요")
         XCTAssertTrue(element("stamp.item.2").waitForExistence(timeout: 15), "세 번째 스탬프가 붙지 않았어요")
         XCTAssertTrue(element("stamp.preset.st.pixelHeart").exists, "픽셀 하트 스티커가 없어요")
+        for mood in ["shock", "thumbsUp", "love", "sad", "laugh", "burning", "proud"] {
+            XCTAssertTrue(element("stamp.preset.st.\(mood)").exists, "기분 스티커(\(mood))가 없어요")
+        }
         shot("stamp-sticker")
 
         // 종목 탭: 이 기록의 종목(헬스)이 맨 앞, 테니스 · 복싱 등 12종 이상

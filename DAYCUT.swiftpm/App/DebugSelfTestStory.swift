@@ -231,6 +231,10 @@ extension DebugSelfTest {
         let colorChecks: [(String, String, (SelfTestPixels.Pixel) -> Bool)] = [
             ("st.battery", "lime", { $0.a > 240 && $0.g > 220 && $0.r > 150 && $0.b < 120 }),
             ("st.pixelHeart", "pink", { $0.a > 240 && $0.r > 220 && $0.g < 120 && $0.b > 90 }),
+            // 기분 스티커: 노란 얼굴 · 분홍 하트 눈 · 하늘색 눈물
+            ("st.love", "yellow", { $0.a > 240 && $0.r > 230 && $0.g > 200 && $0.b < 120 }),
+            ("st.love", "pink heart", { $0.a > 240 && $0.r > 220 && $0.g < 120 && $0.b > 90 }),
+            ("st.sad", "sky tear", { $0.a > 240 && $0.b > 220 && $0.r < 120 }),
         ]
         for (id, name, test) in colorChecks {
             let image = StampRenderer.overlayImage(
@@ -274,7 +278,7 @@ extension DebugSelfTest {
         guard let dir = ProcessInfo.processInfo.environment["DAYCUT_EXPORT_DIR"], !dir.isEmpty else { return }
         let sheets: [(String, [StampPreset], Int, CGFloat)] = [
             ("sheet-1-graphic", StampPreset.stickers + StampPreset.dateSport.filter(\.isSticker), 3, 0.8),
-            // 종목 두들 43종을 한 장에 (6열)
+            // 종목 두들 50종을 한 장에 (6열)
             ("sheet-2-sport", StampPreset.sports, 6, 0.6),
             ("sheet-3-text", (StampPreset.korean + StampPreset.english + StampPreset.dateSport.filter { !$0.isSticker }).filter(\.listed), 2, 0.6),
         ]

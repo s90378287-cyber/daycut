@@ -105,16 +105,40 @@ enum DebugSelfTest {
         // 종목 12개 이상 (기타 제외) · 종목마다 스티커
         let sports = WorkoutCategory.allCases.filter { $0 != .other }
         guard sports.count >= 12 else { return "only \(sports.count) sports" }
-        for category in WorkoutCategory.allCases where StampPreset.preset(id: "sp.\(category.rawValue)") == nil {
+        for category in WorkoutCategory.allCases where StampPreset.preset(id: SportDoodle.representative(of: category).presetID) == nil {
             return "missing sport sticker \(category.rawValue)"
         }
-        guard GraphicSticker.allCases.count >= 9 else { return "graphic sticker count" }
+        // 새 종목 9개 (rawValue 는 저장 파일에 들어가므로 고정) · 기존 종목 rawValue 그대로
+        let added = ["ballet", "golf", "pickleball", "walking", "homeWorkout", "climbing", "basketball", "crossfit", "hyrox"]
+        guard added.allSatisfy({ WorkoutCategory(rawValue: $0) != nil }), WorkoutCategory.allCases.last == .other,
+              WorkoutCategory(rawValue: "tableTennis") == .tableTennis, WorkoutCategory(rawValue: "boxing") == .boxing
+        else { return "new sport categories" }
+        guard WorkoutCategory.golf.englishTitle == "GOLF", WorkoutCategory.homeWorkout.title == "홈트", WorkoutCategory.hyrox.englishTitle == "HYROX"
+        else { return "new sport names" }
+        // 골프 · 농구는 이미 있던 두들(골프채 · 깃발, 농구공 · 골대)이 그 종목 아이템이 된다
+        guard SportDoodle.representative(of: .golf) == .golf, SportDoodle.golfFlag.category == .golf,
+              SportDoodle.representative(of: .basketball) == .basketball, SportDoodle.basketballHoop.category == .basketball,
+              StampPreset.listed(in: .sport, selectedID: nil, category: .golf).prefix(2).map(\.id) == ["sp.golf.club", "sp.golf.flag"],
+              StampPreset.listed(in: .sport, selectedID: nil, category: .basketball).prefix(2).map(\.id) == ["sp.basketball.ball", "sp.basketball.hoop"]
+        else { return "golf / basketball doodles not linked" }
+        // 종목 아이콘(SF Symbols)이 이 OS 에 모두 있다
+        for category in WorkoutCategory.allCases where UIImage(systemName: category.symbolName) == nil {
+            return "missing SF Symbol \(category.symbolName)"
+        }
+        guard GraphicSticker.allCases.count >= 16 else { return "graphic sticker count" }
+        // 기분 스티커 7종 (스티커 탭 "기분" 묶음)
+        let moods = ["shock", "thumbsUp", "love", "sad", "laugh", "burning", "proud"]
+        guard moods.allSatisfy({ StampPreset.preset(id: "st.\($0)")?.isMood == true }),
+              StampPreset.stickers.filter(\.isMood).count == moods.count,
+              StampPreset.preset(id: "st.battery")?.isMood == false
+        else { return "mood stickers" }
         // 종목 두들: 30종 이상 · id 겹침 없음 · 종목마다 대표 아이템 + 아이템이 여러 개인 종목 다수
         guard SportDoodle.allCases.count >= 30, StampPreset.sports.count == SportDoodle.allCases.count else { return "sport doodle count" }
         guard Set(StampPreset.all.map(\.id)).count == StampPreset.all.count else { return "duplicate preset id" }
         for category in WorkoutCategory.allCases {
             let doodle = SportDoodle.representative(of: category)
-            guard doodle.rawValue == category.rawValue, doodle.isRepresentative, doodle.category == category else {
+            guard doodle.isRepresentative, doodle.category == category,
+                  doodle.rawValue == category.rawValue || [.golf, .basketball].contains(category) else {
                 return "representative \(category.rawValue)"
             }
         }

@@ -108,6 +108,7 @@ enum StickerLibrary {
         case .soundOn: return soundOn
         case .sweatBolt: return sweatBolt
         case .heartRate: return heartRate
+        case .shock, .thumbsUp, .love, .sad, .laugh, .burning, .proud: return moodArt(sticker)
         }
     }
 
@@ -452,5 +453,101 @@ enum StickerLibrary {
             outline: 6,
             displayHeight: displayHeight
         )
+    }
+}
+
+// MARK: - 기분 스티커
+
+extension StickerLibrary {
+    /// 미니 이모티콘 느낌의 기분 스티커: 노란 얼굴(또는 손) + 검은 선 + 흰 다이컷 테두리.
+    /// 120×120 단위(위가 y = 0)의 절대 좌표 SVG 경로로 그린다 (사진 위에서도 또렷하게).
+    fileprivate static func moodArt(_ sticker: GraphicSticker) -> StickerArt {
+        switch sticker {
+        case .shock:
+            return mood([
+                shape("M 110 62 C 110 89.62 87.62 112 60 112 C 32.38 112 10 89.62 10 62 C 10 34.38 32.38 12 60 12 C 87.62 12 110 34.38 110 62 Z", fill: yellow, stroke: ink, width: 5),
+                shape("M 55 54 C 55 61.18 49.18 67 42 67 C 34.82 67 29 61.18 29 54 C 29 46.82 34.82 41 42 41 C 49.18 41 55 46.82 55 54 Z", fill: .white, stroke: ink, width: 4),
+                shape("M 91 54 C 91 61.18 85.18 67 78 67 C 70.82 67 65 61.18 65 54 C 65 46.82 70.82 41 78 41 C 85.18 41 91 46.82 91 54 Z", fill: .white, stroke: ink, width: 4),
+                shape("M 47.5 56 C 47.5 59.04 45.04 61.5 42 61.5 C 38.96 61.5 36.5 59.04 36.5 56 C 36.5 52.96 38.96 50.5 42 50.5 C 45.04 50.5 47.5 52.96 47.5 56 Z", fill: ink, stroke: nil, width: 0),
+                shape("M 83.5 56 C 83.5 59.04 81.04 61.5 78 61.5 C 74.96 61.5 72.5 59.04 72.5 56 C 72.5 52.96 74.96 50.5 78 50.5 C 81.04 50.5 83.5 52.96 83.5 56 Z", fill: ink, stroke: nil, width: 0),
+                shape("M 28 34 Q 40 24 52 32", fill: nil, stroke: ink, width: 4.5),
+                shape("M 68 32 Q 80 24 92 34", fill: nil, stroke: ink, width: 4.5),
+                shape("M 70 90 C 70 97.18 65.52 103 60 103 C 54.48 103 50 97.18 50 90 C 50 82.82 54.48 77 60 77 C 65.52 77 70 82.82 70 90 Z", fill: ink, stroke: nil, width: 0),
+                shape("M 104 10 C 112 22 114 32 106 36 C 98 38 94 30 98 22 Z", fill: sky, stroke: ink, width: 3),
+            ])
+        case .thumbsUp:
+            return mood([
+                shape("M 15 62 L 25 62 C 27.76 62 30 64.24 30 67 L 30 103 C 30 105.76 27.76 108 25 108 L 15 108 C 12.24 108 10 105.76 10 103 L 10 67 C 10 64.24 12.24 62 15 62 Z", fill: sky, stroke: ink, width: 4.5),
+                shape("M 40 60 L 46 22 C 48 8 68 8 67 24 L 65 58 Z", fill: yellow, stroke: ink, width: 5),
+                shape("M 43 56 L 75 56 C 83.28 56 90 62.72 90 71 L 90 95 C 90 103.28 83.28 110 75 110 L 43 110 C 34.72 110 28 103.28 28 95 L 28 71 C 28 62.72 34.72 56 43 56 Z", fill: yellow, stroke: ink, width: 5),
+                shape("M 58 72 L 88 72", fill: nil, stroke: ink, width: 4),
+                shape("M 58 86 L 88 86", fill: nil, stroke: ink, width: 4),
+                shape("M 58 100 L 84 100", fill: nil, stroke: ink, width: 4),
+                shape("M 104 12 Q 106.4 21.6 116 24 Q 106.4 26.4 104 36 Q 101.6 26.4 92 24 Q 101.6 21.6 104 12 Z", fill: hotPink, stroke: ink, width: 2.5),
+                shape("M 110 44 Q 111.2 48.8 116 50 Q 111.2 51.2 110 56 Q 108.8 51.2 104 50 Q 108.8 48.8 110 44 Z", fill: lime, stroke: ink, width: 2),
+            ])
+        case .love:
+            return mood([
+                shape("M 110 62 C 110 89.62 87.62 112 60 112 C 32.38 112 10 89.62 10 62 C 10 34.38 32.38 12 60 12 C 87.62 12 110 34.38 110 62 Z", fill: yellow, stroke: ink, width: 5),
+                shape("M 41 64 C 30.36 58.24 27 53.44 27 48.64 C 27 43.84 30.36 40.48 34.56 40.48 C 38.2 40.48 40.44 42.4 41 44.8 C 41.56 42.4 43.8 40.48 47.44 40.48 C 51.64 40.48 55 43.84 55 48.64 C 55 53.44 51.64 58.24 41 64 Z", fill: hotPink, stroke: ink, width: 3),
+                shape("M 79 64 C 68.36 58.24 65 53.44 65 48.64 C 65 43.84 68.36 40.48 72.56 40.48 C 76.2 40.48 78.44 42.4 79 44.8 C 79.56 42.4 81.8 40.48 85.44 40.48 C 89.64 40.48 93 43.84 93 48.64 C 93 53.44 89.64 58.24 79 64 Z", fill: hotPink, stroke: ink, width: 3),
+                shape("M 38 78 Q 60 108 82 78 Z", fill: ink, stroke: nil, width: 0),
+                shape("M 105 22 C 96.64 17.2 94 13.2 94 9.2 C 94 5.2 96.64 2.4 99.94 2.4 C 102.8 2.4 104.56 4 105 6 C 105.44 4 107.2 2.4 110.06 2.4 C 113.36 2.4 116 5.2 116 9.2 C 116 13.2 113.36 17.2 105 22 Z", fill: hotPink, stroke: ink, width: 3),
+                shape("M 12 24 C 5.92 20.64 4 17.84 4 15.04 C 4 12.24 5.92 10.28 8.32 10.28 C 10.4 10.28 11.68 11.4 12 12.8 C 12.32 11.4 13.6 10.28 15.68 10.28 C 18.08 10.28 20 12.24 20 15.04 C 20 17.84 18.08 20.64 12 24 Z", fill: pink, stroke: ink, width: 2.5),
+            ])
+        case .sad:
+            return mood([
+                shape("M 110 62 C 110 89.62 87.62 112 60 112 C 32.38 112 10 89.62 10 62 C 10 34.38 32.38 12 60 12 C 87.62 12 110 34.38 110 62 Z", fill: yellow, stroke: ink, width: 5),
+                shape("M 30 46 L 50 38", fill: nil, stroke: ink, width: 4.5),
+                shape("M 70 38 L 90 46", fill: nil, stroke: ink, width: 4.5),
+                shape("M 47 60 C 47 63.87 44.76 67 42 67 C 39.24 67 37 63.87 37 60 C 37 56.13 39.24 53 42 53 C 44.76 53 47 56.13 47 60 Z", fill: ink, stroke: nil, width: 0),
+                shape("M 83 60 C 83 63.87 80.76 67 78 67 C 75.24 67 73 63.87 73 60 C 73 56.13 75.24 53 78 53 C 80.76 53 83 56.13 83 60 Z", fill: ink, stroke: nil, width: 0),
+                shape("M 44 96 Q 60 80 76 96", fill: nil, stroke: ink, width: 5),
+                shape("M 88 64 C 96 76 98 86 90 90 C 82 92 78 84 82 76 Z", fill: sky, stroke: ink, width: 3),
+            ])
+        case .laugh:
+            return mood([
+                shape("M 110 62 C 110 89.62 87.62 112 60 112 C 32.38 112 10 89.62 10 62 C 10 34.38 32.38 12 60 12 C 87.62 12 110 34.38 110 62 Z", fill: yellow, stroke: ink, width: 5),
+                shape("M 32 56 Q 42 40 52 56", fill: nil, stroke: ink, width: 5),
+                shape("M 68 56 Q 78 40 88 56", fill: nil, stroke: ink, width: 5),
+                shape("M 34 70 L 86 70 Q 84 104 60 104 Q 36 104 34 70 Z", fill: ink, stroke: ink, width: 3),
+                shape("M 46 95 Q 60 84 74 95 Q 67 102 60 102 Q 53 102 46 95 Z", fill: coral, stroke: nil, width: 0),
+                shape("M 33 72 C 33 74.21 29.87 76 26 76 C 22.13 76 19 74.21 19 72 C 19 69.79 22.13 68 26 68 C 29.87 68 33 69.79 33 72 Z", fill: pink, stroke: nil, width: 0),
+                shape("M 101 72 C 101 74.21 97.87 76 94 76 C 90.13 76 87 74.21 87 72 C 87 69.79 90.13 68 94 68 C 97.87 68 101 69.79 101 72 Z", fill: pink, stroke: nil, width: 0),
+            ])
+        case .burning:
+            return mood([
+                shape("M 20 74 C 10 50 24 34 30 18 C 36 30 40 32 44 28 C 46 16 54 8 62 2 C 66 16 74 22 78 30 C 84 26 90 20 92 12 C 102 30 112 48 100 74 Z", fill: flameRed, stroke: ink, width: 4.5),
+                shape("M 34 66 C 30 52 38 44 42 38 C 46 46 52 42 56 32 C 60 42 68 44 72 40 C 76 46 86 54 84 66 Z", fill: orange, stroke: nil, width: 0),
+                shape("M 102 76 C 102 99.2 83.2 118 60 118 C 36.8 118 18 99.2 18 76 C 18 52.8 36.8 34 60 34 C 83.2 34 102 52.8 102 76 Z", fill: yellow, stroke: ink, width: 5),
+                shape("M 34 62 L 52 69", fill: nil, stroke: ink, width: 5),
+                shape("M 86 62 L 68 69", fill: nil, stroke: ink, width: 5),
+                shape("M 49 78 C 49 81.31 46.76 84 44 84 C 41.24 84 39 81.31 39 78 C 39 74.69 41.24 72 44 72 C 46.76 72 49 74.69 49 78 Z", fill: ink, stroke: nil, width: 0),
+                shape("M 81 78 C 81 81.31 78.76 84 76 84 C 73.24 84 71 81.31 71 78 C 71 74.69 73.24 72 76 72 C 78.76 72 81 74.69 81 78 Z", fill: ink, stroke: nil, width: 0),
+                shape("M 44 96 Q 60 108 76 96", fill: nil, stroke: ink, width: 5),
+            ])
+        case .proud:
+            return mood([
+                shape("M 110 62 C 110 89.62 87.62 112 60 112 C 32.38 112 10 89.62 10 62 C 10 34.38 32.38 12 60 12 C 87.62 12 110 34.38 110 62 Z", fill: yellow, stroke: ink, width: 5),
+                shape("M 32 58 Q 42 66 52 58", fill: nil, stroke: ink, width: 5),
+                shape("M 68 58 Q 78 66 88 58", fill: nil, stroke: ink, width: 5),
+                shape("M 42 84 Q 60 98 78 84", fill: nil, stroke: ink, width: 5),
+                shape("M 35 72 C 35 74.21 31.87 76 28 76 C 24.13 76 21 74.21 21 72 C 21 69.79 24.13 68 28 68 C 31.87 68 35 69.79 35 72 Z", fill: pink, stroke: nil, width: 0),
+                shape("M 99 72 C 99 74.21 95.87 76 92 76 C 88.13 76 85 74.21 85 72 C 85 69.79 88.13 68 92 68 C 95.87 68 99 69.79 99 72 Z", fill: pink, stroke: nil, width: 0),
+                shape("M 106 6 Q 108.4 15.6 118 18 Q 108.4 20.4 106 30 Q 103.6 20.4 94 18 Q 103.6 15.6 106 6 Z", fill: yellow, stroke: ink, width: 2.5),
+                shape("M 12 18 Q 13.6 24.4 20 26 Q 13.6 27.6 12 34 Q 10.4 27.6 4 26 Q 10.4 24.4 12 18 Z", fill: lime, stroke: ink, width: 2),
+                shape("M 112 91 Q 113.4 96.6 119 98 Q 113.4 99.4 112 105 Q 110.6 99.4 105 98 Q 110.6 96.6 112 91 Z", fill: .white, stroke: ink, width: 2),
+            ])
+        default:
+            return mood([])
+        }
+    }
+
+    private static func mood(_ elements: [StickerArt.Element]) -> StickerArt {
+        StickerArt(size: CGSize(width: 120, height: 120), elements: elements, outline: 5, displayHeight: 200)
+    }
+
+    private static func shape(_ d: String, fill: UIColor?, stroke: UIColor?, width: CGFloat) -> StickerArt.Element {
+        .shape(SVGPathData.path(d), fill: fill, stroke: stroke, lineWidth: stroke == nil ? 0 : width, dash: nil)
     }
 }

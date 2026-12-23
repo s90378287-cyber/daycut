@@ -111,6 +111,12 @@ struct StampPreset: Identifiable, Hashable {
         }
     }
 
+    /// 기분 스티커인지 (충격 · 엄지척 · 사랑 · 슬픔 …)
+    var isMood: Bool {
+        if case .graphic(let sticker) = content { return sticker.isMood }
+        return false
+    }
+
     /// 종목 아이콘을 함께 그리는지 (날짜 + 종목)
     var showsSportIcon: Bool { content == .dateWithSport }
 
@@ -151,8 +157,31 @@ enum GraphicSticker: String, CaseIterable, Identifiable {
     case sweatBolt
     /// 심박수(BPM) · 에너지 웨이브
     case heartRate
+    // 기분 (미니 이모티콘) — 스티커 탭의 "기분" 묶음
+    /// 충격
+    case shock
+    /// 엄지척
+    case thumbsUp
+    /// 사랑 (하트 눈)
+    case love
+    /// 슬픔 (눈물)
+    case sad
+    /// 웃음
+    case laugh
+    /// 불타오름
+    case burning
+    /// 뿌듯
+    case proud
 
     var id: String { rawValue }
+
+    /// 기분 스티커인지 (편집기 스티커 탭에서 따로 묶어 맨 위에 보여 준다)
+    var isMood: Bool {
+        switch self {
+        case .shock, .thumbsUp, .love, .sad, .laugh, .burning, .proud: return true
+        default: return false
+        }
+    }
 
     var title: String {
         switch self {
@@ -165,6 +194,13 @@ enum GraphicSticker: String, CaseIterable, Identifiable {
         case .soundOn: return "SOUND ON"
         case .sweatBolt: return "땀 · 번개"
         case .heartRate: return "BPM 웨이브"
+        case .shock: return "충격"
+        case .thumbsUp: return "엄지척"
+        case .love: return "사랑"
+        case .sad: return "슬픔"
+        case .laugh: return "웃음"
+        case .burning: return "불타오름"
+        case .proud: return "뿌듯"
         }
     }
 }

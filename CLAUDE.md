@@ -52,7 +52,7 @@ DAYCUT.swiftpm/   Swift Playgrounds 앱 패키지 (iPad Playgrounds · Mac Xcode
   Resources/      Assets.xcassets — 앱 아이콘 AppIcon (1024px 한 장, 원본 docs/DAYCUT-AppIcon-1024.png)
   Services/       Story(StampRenderer · StoryRenderer · StillClipWriter · StoryComposer · StoryExporter), PhotoLibrarySaver
 ci/               XcodeGen 설정 + UI 테스트 (CI 전용)
-tools/sport-stickers/  종목 두들 스티커(선화 43종) 원본 design.py → SportStickerArt.swift 자동 생성 (생성 파일은 직접 고치지 않는다)
+tools/sport-stickers/  종목 두들 스티커(선화 50종) 원본 design.py → SportStickerArt.swift 자동 생성 (생성 파일은 직접 고치지 않는다)
 docs/             개발 지침 원본, 검증 기록
 ```
 

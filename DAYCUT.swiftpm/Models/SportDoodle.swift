@@ -55,6 +55,15 @@ enum SportDoodle: String, CaseIterable, Identifiable {
     case fitHeartbeat = "fit.heartbeat"
     case fitTrophy = "fit.trophy"
     case fitMedal = "fit.medal"
+    // 새 종목 대표 아이템 (발레 · 피클볼 · 걷기 · 홈트 · 클라이밍 · 크로스핏 · 하이록스).
+    // 골프 · 농구는 위의 `golf.club` · `basketball.ball` 이 대표 아이템이다.
+    case ballet
+    case pickleball
+    case walking
+    case homeWorkout
+    case climbing
+    case crossfit
+    case hyrox
     case other
 
     var id: String { rawValue }
@@ -62,15 +71,19 @@ enum SportDoodle: String, CaseIterable, Identifiable {
     /// 스탬프 프리셋 id
     var presetID: String { "sp.\(rawValue)" }
 
-    /// 종목의 대표 아이템 (기존 `sp.<종목>` 스티커)
+    /// 종목의 대표 아이템. 대부분 `sp.<종목>` 이고, 골프 · 농구는 먼저 있던 두들(`sp.golf.club` · `sp.basketball.ball`)을 쓴다.
     static func representative(of category: WorkoutCategory) -> SportDoodle {
-        SportDoodle(rawValue: category.rawValue) ?? .other
+        switch category {
+        case .golf: return .golf
+        case .basketball: return .basketball
+        default: return SportDoodle(rawValue: category.rawValue) ?? .other
+        }
     }
 
     /// 대표 아이템인지
-    var isRepresentative: Bool { WorkoutCategory(rawValue: rawValue) != nil }
+    var isRepresentative: Bool { Self.representative(of: category) == self }
 
-    /// 어느 종목 기록에서 앞에 보여 줄지. 농구 · 야구 · 골프 · 공통 소품은 '기타'
+    /// 어느 종목 기록에서 앞에 보여 줄지 (rawValue 앞부분 = 종목 rawValue). 야구 · 공통 소품은 '기타'
     var category: WorkoutCategory {
         let head = rawValue.split(separator: ".").first.map(String.init) ?? rawValue
         return WorkoutCategory(rawValue: head) ?? .other

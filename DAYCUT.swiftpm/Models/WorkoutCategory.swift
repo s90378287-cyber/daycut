@@ -15,6 +15,15 @@ enum WorkoutCategory: String, Codable, CaseIterable, Identifiable {
     case badminton
     case tableTennis
     case boxing
+    case ballet
+    case golf
+    case pickleball
+    case walking
+    case homeWorkout
+    case climbing
+    case basketball
+    case crossfit
+    case hyrox
     case other
 
     var id: String { rawValue }
@@ -34,6 +43,15 @@ enum WorkoutCategory: String, Codable, CaseIterable, Identifiable {
         case .badminton: return "배드민턴"
         case .tableTennis: return "탁구"
         case .boxing: return "복싱"
+        case .ballet: return "발레"
+        case .golf: return "골프"
+        case .pickleball: return "피클볼"
+        case .walking: return "걷기"
+        case .homeWorkout: return "홈트"
+        case .climbing: return "클라이밍"
+        case .basketball: return "농구"
+        case .crossfit: return "크로스핏"
+        case .hyrox: return "하이록스"
         case .other: return "기타"
         }
     }
@@ -53,6 +71,15 @@ enum WorkoutCategory: String, Codable, CaseIterable, Identifiable {
         case .badminton: return "BADMINTON"
         case .tableTennis: return "PING PONG"
         case .boxing: return "BOXING"
+        case .ballet: return "BALLET"
+        case .golf: return "GOLF"
+        case .pickleball: return "PICKLEBALL"
+        case .walking: return "WALK"
+        case .homeWorkout: return "HOME"
+        case .climbing: return "CLIMB"
+        case .basketball: return "BASKETBALL"
+        case .crossfit: return "CROSSFIT"
+        case .hyrox: return "HYROX"
         case .other: return "MOVE"
         }
     }
@@ -72,6 +99,15 @@ enum WorkoutCategory: String, Codable, CaseIterable, Identifiable {
         case .badminton: return "figure.badminton"
         case .tableTennis: return "figure.table.tennis"
         case .boxing: return "figure.boxing"
+        case .ballet: return "figure.barre"
+        case .golf: return "figure.golf"
+        case .pickleball: return "figure.pickleball"
+        case .walking: return "figure.walk"
+        case .homeWorkout: return "figure.core.training"
+        case .climbing: return "figure.climbing"
+        case .basketball: return "figure.basketball"
+        case .crossfit: return "figure.cross.training"
+        case .hyrox: return "figure.highintensity.intervaltraining"
         case .other: return "figure.mixed.cardio"
         }
     }
