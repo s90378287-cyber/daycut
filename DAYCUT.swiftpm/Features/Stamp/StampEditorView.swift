@@ -8,6 +8,9 @@ import SwiftUI
 /// 캔버스는 위에 고정하고 아래 고르기 칸만 스크롤한다 (끌기가 스크롤에 뺏기지 않게).
 /// [저장] 은 달력에 기록하고, [9:16 바로 저장/공유] 는 스탬프를 얹은 1080×1920 사진/영상을 만들어 공유 시트를 연다
 /// (공유 시트에서 사진 앱 저장 · 인스타 스토리 공유).
+///
+/// 스와이프 뒤로가기는 끄고(`InteractivePopDisabler`, 캔버스 왼쪽 끝 스탬프를 옮기다 화면을 떠나지 않게),
+/// 위 [뒤로] 는 바뀐 내용이 있을 때만 "저장하지 않고 나갈까요?" 를 물어본다.
 struct StampEditorView: View {
     let source: StoryExporter.CardSource
     let context: StampContext
@@ -21,6 +24,10 @@ struct StampEditorView: View {
     @State private var busyMessage: String?
     @State private var errorMessage: String?
     @State private var shareOutput: StoryExporter.Output?
+    /// 편집을 시작할 때의 스탬프 (이것과 다르면 바뀐 내용이 있다)
+    @State private var baseline: [StampSelection]
+    @State private var isConfirmingLeave = false
+    @Environment(\.dismiss) private var dismiss
 
     init(
         source: StoryExporter.CardSource,
@@ -42,6 +49,7 @@ struct StampEditorView: View {
             return free
         }
         _stamps = State(initialValue: resolved)
+        _baseline = State(initialValue: resolved)
         _selectedID = State(initialValue: resolved.last?.id)
         _group = State(initialValue: resolved.last.flatMap { StampPreset.preset(id: $0.presetID)?.group } ?? .english)
     }
@@ -77,6 +85,23 @@ struct StampEditorView: View {
         .navigationTitle("스탬프")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(DCColor.background, for: .navigationBar)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                backButton
+            }
+        }
+        .background(InteractivePopDisabler().frame(width: 0, height: 0))
+        // 상세(시트)에서 연 편집기는 아래로 밀어 닫기도 바뀐 내용이 있으면 막는다
+        .interactiveDismissDisabled(hasChanges)
+        .alert("저장하지 않고 나갈까요?", isPresented: $isConfirmingLeave) {
+            Button("계속 편집", role: .cancel) {}
+            Button("나가기", role: .destructive) {
+                dismiss()
+            }
+        } message: {
+            Text("붙이거나 바꾼 스탬프는 저장되지 않아요")
+        }
         .overlay {
             if let busyMessage {
                 DCBusyOverlay(message: busyMessage)
@@ -106,6 +131,31 @@ struct StampEditorView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+    }
+
+    /// 바뀐 내용이 있는지 (스탬프 추가 · 삭제 · 색 · 자리 · 크기 · 회전 · 순서)
+    private var hasChanges: Bool {
+        stamps != baseline
+    }
+
+    private var backButton: some View {
+        Button {
+            if hasChanges {
+                isConfirmingLeave = true
+            } else {
+                dismiss()
+            }
+        } label: {
+            HStack(spacing: DCSpacing.xxs) {
+                Image(systemName: "chevron.left")
+                    .font(DCFont.bodyStrong)
+                Text("뒤로")
+                    .font(DCFont.body)
+            }
+        }
+        .disabled(busyMessage != nil)
+        .accessibilityLabel("뒤로")
+        .accessibilityIdentifier("stamp.back")
     }
 
     /// 캔버스 높이: 화면이 작으면 아래 고르기 칸이 보이도록 줄인다

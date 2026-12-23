@@ -135,10 +135,22 @@ extension DebugSelfTest {
         )
         guard let p3b = SelfTestPixels(dateOnly), p3b.maxAlpha(in: leftHalf(topBand)) > 200 else { return "date.only not drawn" }
         guard p3b.maxAlpha(in: bottomBand) == 0 else { return "date.only: drawn in bottom band" }
-        guard let sportRight = p3.rightmostOpaqueX(in: topBand), let onlyRight = p3b.rightmostOpaqueX(in: topBand),
-              onlyRight + 20 < sportRight else {
-            return "date.only should be narrower than date.sport (no icon)"
+        // 날짜 + 종목은 두 줄 배지(큰 아이콘 · 종목 이름 · 날짜)라 한 줄짜리 날짜만보다 뚜렷하게 높다
+        guard let sportBox = opaqueBounds(p3), let onlyBox = opaqueBounds(p3b),
+              sportBox.height > onlyBox.height * 1.6, sportBox.width > 300 else {
+            return "date.sport should be a two-line badge, clearly taller than date.only"
         }
+        // 종목을 고르지 않은 기록도 배지(기타 아이콘)로 그린다
+        guard let noSport = SelfTestPixels(StampRenderer.overlayImage(
+            StampSelection(presetID: "date.sport", tone: .white, position: .topLeading),
+            context: StampContext(day: probeDay, countInMonth: 3, category: nil), canvasSize: canvas
+        )).flatMap(opaqueBounds), noSport.height > onlyBox.height * 1.6 else { return "date.sport without a sport should still be a badge" }
+        // 칩 그림도 실제 양식과 같아 서로 다르게 보인다 (날짜 + 종목이 더 넓다: 높이를 맞추면 아이콘 배지만큼)
+        guard let sportPreset = StampPreset.preset(id: "date.sport"), let onlyPreset = StampPreset.preset(id: "date.only"),
+              let sportThumb = StampRenderer.blockThumbnail(for: sportPreset, context: context, tone: .white, height: 40),
+              let onlyThumb = StampRenderer.blockThumbnail(for: onlyPreset, context: context, tone: .white, height: 40),
+              abs(sportThumb.size.height - onlyThumb.size.height) < 2, abs(sportThumb.size.width - onlyThumb.size.width) > 10
+        else { return "date.only / date.sport chip thumbnails look the same" }
 
         // 4) 미리보기 크기(540×960)에서도 같은 자리에 그린다
         let small = StampRenderer.overlayImage(

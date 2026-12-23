@@ -231,6 +231,21 @@ enum StampRenderer {
         }
     }
 
+    /// 편집기 칩에 쓰는 글자 스탬프 작은 그림 (실제 캔버스와 같은 양식을 height 포인트 높이로)
+    static func blockThumbnail(for preset: StampPreset, context: StampContext, tone: StampSelection.Tone, height: CGFloat) -> UIImage? {
+        let selection = StampSelection(presetID: preset.id, tone: tone, position: .topLeading)
+        guard height > 0, let base = block(for: selection, context: context, scale: 1), base.size.height > 0,
+              let fitted = block(for: selection, context: context, scale: height / base.size.height),
+              fitted.size.width > 0, fitted.size.height > 0 else { return nil }
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.opaque = false
+        format.preferredRange = .standard
+        let size = CGSize(width: ceil(fitted.size.width), height: ceil(fitted.size.height))
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            fitted.draw(.zero)
+        }
+    }
+
     /// 스티커를 rect 에 맞춰 그린다. 벡터는 다이컷 테두리 → 그림 순서로 한 겹(투명 레이어)에 그리고 그림자를 준다.
     /// shadowScale 이 0 이면 그림자를 주지 않는다 (칩 썸네일).
     static func drawArtwork(_ artwork: StickerArtwork, in rect: CGRect, tone: StampSelection.Tone, shadowScale: CGFloat) {
@@ -347,9 +362,14 @@ enum StampRenderer {
         let mainText = preset.text(for: context)
         switch preset.group {
         case .dateSport:
+            // 날짜 + 종목은 큰 종목 아이콘 배지 + 두 줄(종목 이름 · 날짜)로, 날짜만은 한 줄로 그려
+            // 같은 날짜 글자라도 한눈에 다른 양식으로 보이게 한다
+            if preset.showsSportIcon {
+                return [sportDateBadgeLine(dateText: mainText, category: context.category, color: color, scale: scale)]
+            }
             return [iconTextLine(
                 text: mainText,
-                symbolName: preset.showsSportIcon ? context.category?.symbolName : nil,
+                symbolName: nil,
                 font: UIFont.monospacedDigitSystemFont(ofSize: 46 * scale, weight: .semibold),
                 kern: 2 * scale,
                 color: color,
@@ -443,6 +463,58 @@ enum StampRenderer {
                 ))
             }
             attributed.draw(at: CGPoint(x: rect.minX + iconSize.width + spacing, y: rect.minY))
+        }
+    }
+
+    /// 날짜 + 종목 스탬프: [둥근 사각 테두리 안 큰 종목 아이콘] + 오른쪽 두 줄 (`TENNIS` / `2026.12.17 THU`).
+    /// 종목을 고르지 않은 기록은 기타(`MOVE`) 아이콘 · 이름으로 그린다.
+    private static func sportDateBadgeLine(dateText: String, category: WorkoutCategory?, color: UIColor, scale: CGFloat) -> Line {
+        let sport = category ?? .other
+        let nameKern = 5 * scale
+        let dateKern = 2 * scale
+        let name = NSAttributedString(string: sport.englishTitle, attributes: [
+            .font: UIFont.systemFont(ofSize: 44 * scale, weight: .heavy),
+            .foregroundColor: color,
+            .kern: nameKern,
+        ])
+        let date = NSAttributedString(string: dateText, attributes: [
+            .font: UIFont.monospacedDigitSystemFont(ofSize: 30 * scale, weight: .medium),
+            .foregroundColor: color.withAlphaComponent(0.9),
+            .kern: dateKern,
+        ])
+        let nameSize = name.size()
+        let dateSize = date.size()
+        let lineGap = 4 * scale
+        let box = ceil(nameSize.height + lineGap + dateSize.height)
+        let stroke = 3 * scale
+        let gap = 20 * scale
+        let icon = UIImage(
+            systemName: sport.symbolName,
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: box * 0.46, weight: .semibold)
+        )?.withTintColor(color, renderingMode: .alwaysOriginal)
+        // 마지막 글자 뒤 자간은 폭에서 뺀다
+        let textWidth = max(nameSize.width - nameKern, dateSize.width - dateKern)
+        let size = CGSize(width: ceil(box + gap + textWidth), height: box)
+        return Line(size: size, gapAfter: 0) { rect in
+            let badge = CGRect(x: rect.minX, y: rect.minY, width: box, height: box)
+            color.setStroke()
+            let outline = UIBezierPath(roundedRect: badge.insetBy(dx: stroke / 2, dy: stroke / 2), cornerRadius: box * 0.24)
+            outline.lineWidth = stroke
+            outline.stroke()
+            if let icon, icon.size.width > 0, icon.size.height > 0 {
+                let limit = box * 0.62
+                let fit = min(limit / icon.size.width, limit / icon.size.height)
+                let iconSize = CGSize(width: icon.size.width * fit, height: icon.size.height * fit)
+                icon.draw(in: CGRect(
+                    x: badge.midX - iconSize.width / 2,
+                    y: badge.midY - iconSize.height / 2,
+                    width: iconSize.width,
+                    height: iconSize.height
+                ))
+            }
+            let textX = badge.maxX + gap
+            name.draw(at: CGPoint(x: textX, y: rect.minY))
+            date.draw(at: CGPoint(x: textX, y: rect.minY + nameSize.height + lineGap))
         }
     }
 

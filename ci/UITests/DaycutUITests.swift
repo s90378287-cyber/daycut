@@ -139,6 +139,23 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(waitFor { (self.element("stamp.item.0").value as? String ?? "").hasPrefix("가로 50% · 세로 42%") },
                       "첫 스탬프가 가운데(50% · 42%)에 붙지 않았어요: \(element("stamp.item.0").value as? String ?? "")")
         XCTAssertFalse(element("stamp.emptyHint").exists, "스탬프를 붙였는데 빈 안내가 남아 있어요")
+
+        // 스와이프 뒤로가기는 꺼져 있다: 왼쪽 끝에서 오른쪽으로 밀어도 편집 화면 · 붙인 스탬프 그대로
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.25))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.25)))
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15), "스와이프 뒤로가기로 편집 화면을 떠났어요")
+        XCTAssertTrue(element("stamp.item.0").exists, "스와이프 뒤 붙인 스탬프가 사라졌어요")
+        // [뒤로]: 바뀐 내용이 있으면 확인 알림 → 계속 편집
+        let back = element("stamp.back")
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "스탬프 화면에 뒤로 버튼이 없어요")
+        back.tap()
+        let leaveAlert = app.alerts["저장하지 않고 나갈까요?"]
+        XCTAssertTrue(leaveAlert.waitForExistence(timeout: 15), "바뀐 내용이 있는데 나가기 확인이 뜨지 않았어요")
+        XCTAssertTrue(leaveAlert.buttons["나가기"].exists && leaveAlert.buttons["계속 편집"].exists, "확인 알림 버튼이 달라요")
+        shot("stamp-leave-confirm")
+        leaveAlert.buttons["계속 편집"].tap()
+        XCTAssertTrue(waitFor { !leaveAlert.exists }, "계속 편집을 눌러도 알림이 닫히지 않았어요")
+        XCTAssertTrue(canvas.exists && element("stamp.item.0").exists, "계속 편집인데 편집 화면 · 스탬프가 사라졌어요")
         let noZero = element("stamp.preset.en.noZeroDay")
         XCTAssertTrue(noZero.waitForExistence(timeout: 10), "no zero day 스탬프가 없어요")
         tapControl(noZero)
@@ -188,6 +205,8 @@ final class DaycutUITests: XCTestCase {
         dateLine.dateFormat = "yyyy.MM.dd EEE"
         let todayLine = dateLine.string(from: Date()).uppercased()
         XCTAssertTrue(waitForLabelContaining(dateOnly, todayLine, timeout: 15), "날짜만 스탬프에 오늘 날짜가 없어요: \(dateOnly.label)")
+        // 날짜 + 종목 (두 줄 배지 양식)
+        XCTAssertTrue(element("stamp.preset.date.sport").exists, "날짜 + 종목 스탬프가 없어요")
         let shortDate = DateFormatter()
         shortDate.locale = Locale(identifier: "en_US_POSIX")
         shortDate.dateFormat = "MMM d"
@@ -294,8 +313,10 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.preset.en.noZeroDay").waitForExistence(timeout: 15), "스탬프 바꾸기 화면이 열리지 않았어요")
         XCTAssertTrue(waitFor { self.element("stamp.preset.en.noZeroDay").isSelected }, "저장한 스탬프(no zero day)가 남아 있지 않아요")
         XCTAssertTrue(element("stamp.tone.black").isSelected, "저장한 색(블랙)이 남아 있지 않아요")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // 고르기만 하고 바꾼 것이 없으면 확인 없이 바로 돌아간다
+        element("stamp.back").tap()
         XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "스탬프 화면에서 상세로 돌아오지 않았어요")
+        XCTAssertFalse(app.alerts["저장하지 않고 나갈까요?"].exists, "바꾼 것이 없는데 나가기 확인이 떴어요")
         shot("detail")
         deleteFromDetail()
         XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 없음", timeout: 15), "삭제해도 오늘 칸에 기록이 남아 있어요")
