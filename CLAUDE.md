@@ -22,7 +22,7 @@
 
 ## 개발 · 검증 환경
 - **Mac 없음.** 클라우드/Windows 에서 Claude Code 로 코드 작성 → GitHub → GitHub Actions(macOS) 로 컴파일 · 시뮬레이터 검사.
-- `.github/workflows/ios-build.yml` (`macos-15`, 작업 150분 · 2026-12-23 `macos-26-intel` 러너가 배정되지 않아 바꿈, TestFlight 는 `macos-26-intel` 그대로): `main` push · PR · 수동 실행 때
+- `.github/workflows/ios-build.yml` (`macos-15`, 작업 150분 · 2026-12-23 `macos-26-intel` 러너가 배정되지 않아 바꿈, `testflight.yml` 도 `macos-15`): `main` push · PR · 수동 실행 때
   1) `DAYCUT.swiftpm` 시뮬레이터 빌드 2) 자체 점검(`-runSelfTest YES`) 3) 화면 캡처 4) UI 테스트 5) `screenshots` 브랜치에 결과 게시.
 - 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
 - UI 테스트: `ci/project.yml`(XcodeGen, CI 전용)이 같은 앱 소스 + `ci/UITests` 로 Xcode 프로젝트를 만든다.
