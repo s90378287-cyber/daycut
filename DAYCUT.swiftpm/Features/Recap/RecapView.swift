@@ -14,7 +14,6 @@ struct RecapView: View {
 
     @AppStorage("recap.includeIntro") private var includeIntro = true
     @AppStorage("recap.showStamps") private var showStamps = true
-    @AppStorage("recap.showDates") private var showDates = true
     @AppStorage("recap.transition") private var transitionRaw = StoryComposer.Transition.crossfade.rawValue
     @AppStorage("recap.audio") private var audioRaw = RecapAudioMode.original.rawValue
 
@@ -28,7 +27,6 @@ struct RecapView: View {
     private var settings: StoryExporter.RecapSettings {
         StoryExporter.RecapSettings(
             includeIntro: includeIntro,
-            showDates: showDates,
             showStamps: showStamps,
             transition: StoryComposer.Transition(rawValue: transitionRaw) ?? .crossfade,
             audio: RecapAudioMode(rawValue: audioRaw) ?? .original
@@ -49,7 +47,6 @@ struct RecapView: View {
                     RecapOptionsCard(
                         includeIntro: $includeIntro,
                         showStamps: $showStamps,
-                        showDates: $showDates,
                         transitionRaw: $transitionRaw,
                         audioRaw: $audioRaw
                     )
@@ -79,7 +76,6 @@ struct RecapView: View {
         // 옵션을 바꾸면 만든 영상은 지우고 다시 만들게 한다
         .onChange(of: includeIntro) { _, _ in discardResult() }
         .onChange(of: showStamps) { _, _ in discardResult() }
-        .onChange(of: showDates) { _, _ in discardResult() }
         .onChange(of: transitionRaw) { _, _ in discardResult() }
         .onChange(of: audioRaw) { _, _ in discardResult() }
         .sheet(item: $shareOutput) { output in

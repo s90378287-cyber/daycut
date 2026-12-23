@@ -5,7 +5,8 @@ import XCTest
 /// - testA: 빈 홈 (이번 달 제목 · 0 CUTS · 빈 안내 · 컷이 없으면 결산 배너 비활성) + 달 이동
 /// - testB: 기록 추가 화면 열기 · 종목 선택 · 닫기 (아직 고른 사진이 없으면 [다음] 비활성)
 /// - testC: 사진첩에서 고르기 → [다음] → 스탬프 편집(여러 개 붙이기 · 색 · 모서리 · 끌어 옮기기 · 핀치 · 회전 · × 삭제)
-///          (새 컷은 스탬프 0개 · 빈 안내 · 색/위치 비활성으로 시작) → 저장 → 캘린더 오늘 칸에 기록
+///          (새 컷은 왼쪽 아래 date.only 1개 + 워터마크로 시작 → 한글 날짜로 바꾸기 → 지우기 → 빈 안내 · 색/위치 비활성)
+///          → 저장 → 캘린더 오늘 칸에 기록
 ///          → 앱 재시작 후 유지 → 월간 결산 영상 만들기 → 상세(스탬프 4개 · 옮긴 자리 · 크기 · 회전 유지) → 삭제
 ///   (CI 가 시뮬레이터 사진첩에 캡처 이미지를 넣어 둔다. 테스트가 만든 기록은 마지막에 지운다)
 ///   스탬프 편집에서는 스티커 · 종목 · 날짜 · 한글 · ENGLISH 탭을 모두 둘러보고 캡처한다.
@@ -126,16 +127,42 @@ final class DaycutUITests: XCTestCase {
         shot("add-cut-picked")
         next.tap()
 
-        // 스탬프 편집 (멀티 스탬프): 새 컷은 스탬프 0개로 시작 → 누를 때마다 하나씩 더 붙는다
+        // 스탬프 편집 (멀티 스탬프): 새 컷은 왼쪽 아래 작은 날짜 스탬프(date.only) 1개가 올라온 채 시작한다
         let canvas = element("stamp.canvas")
         XCTAssertTrue(canvas.waitForExistence(timeout: 15), "스탬프 편집 화면이 열리지 않았어요")
-        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "빈 안내 문구가 없어요 (새 컷에 스탬프가 붙어 시작함)")
+        let dateStamp = element("stamp.item.0")
+        XCTAssertTrue(dateStamp.waitForExistence(timeout: 15), "새 컷에 기본 날짜 스탬프가 없어요")
+        XCTAssertFalse(element("stamp.item.1").exists, "새 컷의 기본 스탬프가 1개보다 많아요")
+        XCTAssertTrue(dateStamp.label.range(of: #"\d{4}\.\d{2}\.\d{2} [A-Z]{3}"#, options: .regularExpression) != nil,
+                      "기본 스탬프가 작은 날짜(date.only, 2026.12.17 THU)가 아니에요: \(dateStamp.label)")
+        let defaultValue = dateStamp.value as? String ?? ""
+        if let spot = Self.percents(defaultValue) {
+            XCTAssertTrue(spot.x < 40 && spot.y > 70, "기본 날짜 스탬프가 왼쪽 아래가 아니에요: \(defaultValue)")
+        } else {
+            XCTFail("기본 날짜 스탬프 자리를 읽지 못했어요: \(defaultValue)")
+        }
+        XCTAssertFalse(element("stamp.emptyHint").exists, "기본 날짜 스탬프가 있는데 빈 안내가 보여요")
+        XCTAssertTrue(element("stamp.watermark").exists, "편집 화면에 DAYCUT 워터마크가 없어요")
+        shot("stamp-default-date")
+        // 날짜 탭에서 다른 날짜 양식을 누르면 그 날짜 스탬프가 바뀐다 (하나 더 붙지 않고 자리 · 크기 그대로)
+        tapControl(element("stamp.group.dateSport"))
+        let koreanDate = element("stamp.preset.date.korean")
+        XCTAssertTrue(koreanDate.waitForExistence(timeout: 10), "한글 날짜 스티커가 없어요")
+        tapControl(koreanDate)
+        XCTAssertTrue(waitFor { koreanDate.isSelected }, "한글 날짜로 바뀌지 않았어요")
+        XCTAssertTrue(waitFor { self.element("stamp.item.0").label.contains("월") }, "날짜 스탬프 양식이 바뀌지 않았어요: \(element("stamp.item.0").label)")
+        XCTAssertFalse(element("stamp.item.1").exists, "날짜 양식을 바꿨는데 스탬프가 하나 더 붙었어요")
+        XCTAssertEqual(element("stamp.item.0").value as? String, defaultValue, "날짜 양식을 바꾸니 자리 · 크기 · 회전이 바뀌었어요")
+        // 지울 수도 있다 → 빈 상태
+        tapControl(element("stamp.deleteSelected"))
+        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "기본 날짜 스탬프를 지워도 빈 안내가 없어요")
         XCTAssertFalse(element("stamp.item.0").exists, "새 컷인데 캔버스에 스탬프가 있어요")
         XCTAssertFalse(element("stamp.tone.black").isEnabled, "스탬프가 없는데 색 버튼이 켜져 있어요")
         XCTAssertFalse(element("stamp.position.topTrailing").isEnabled, "스탬프가 없는데 빠른 위치 버튼이 켜져 있어요")
         XCTAssertTrue(element("stamp.save").isEnabled, "스탬프가 없어도 저장 버튼은 켜져 있어야 해요")
         shot("stamp-empty")
         // 첫 스탬프 done → 캔버스 가운데 근처에 붙는다
+        tapControl(element("stamp.group.english"))
         let done = element("stamp.preset.en.done")
         XCTAssertTrue(done.waitForExistence(timeout: 10), "done 스탬프가 없어요")
         tapControl(done)
@@ -294,7 +321,9 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("recap.audio.original").exists && element("recap.audio.muted").exists, "오디오 선택(현장 소리/무음)이 없어요")
         // 붙였던 스티커 그대로 표시: 기본 켬, 날짜 표시와 나란히
         let showStamps = element("recap.showStamps")
-        XCTAssertTrue(showStamps.exists && element("recap.showDates").exists, "스티커 표시 · 날짜 표시 옵션이 없어요")
+        XCTAssertTrue(showStamps.exists, "붙였던 스티커 그대로 표시 옵션이 없어요")
+        // 컷마다 날짜 스탬프 옵션은 없앴다 (날짜는 편집 화면에서 붙인 스탬프로만)
+        XCTAssertFalse(element("recap.showDates").exists, "컷마다 날짜 스탬프 옵션이 남아 있어요")
         XCTAssertEqual(showStamps.value as? String, "1", "붙였던 스티커 그대로 표시가 기본으로 켜져 있지 않아요")
         shot("recap-options")
         make.tap()
@@ -483,6 +512,13 @@ final class DaycutUITests: XCTestCase {
     /// 느린 러너에서는 화면을 한 번 읽는 데도 몇 초 걸려서, 최소 15초는 기다린다
     private func waitForLabelContaining(_ element: XCUIElement, _ text: String, timeout: TimeInterval) -> Bool {
         waitFor(timeout: timeout) { element.exists && element.label.contains(text) }
+    }
+
+    /// 캔버스 스탬프 값("가로 21% · 세로 82% · …")에서 가로 · 세로 % 를 읽는다
+    private static func percents(_ value: String) -> (x: Int, y: Int)? {
+        let numbers = value.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        guard numbers.count >= 2 else { return nil }
+        return (numbers[0], numbers[1])
     }
 
     private func waitFor(timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {

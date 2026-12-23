@@ -62,8 +62,8 @@ struct AddCutView: View {
                     StampEditorView(
                         source: editorSource,
                         context: StampContext(day: day, countInMonth: store.countInMonth(upTo: day), category: category),
-                        // 새 컷은 스탬프 없이 시작한다 (사용자가 골라 붙인다)
-                        initialStamps: [],
+                        // 새 컷은 왼쪽 아래 작은 날짜 스탬프(date.only) 1개를 올려 둔 채 시작한다
+                        initialStamps: StampSelection.newCutDefaults,
                         saveTitle: "저장",
                         onSave: { stamps in try await save(stamps: stamps) }
                     )

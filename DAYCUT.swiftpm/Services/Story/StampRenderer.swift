@@ -46,29 +46,12 @@ enum StampRenderer {
         }
     }
 
-    /// 월간 영상 컷 오버레이: (켜져 있으면) 구석 날짜 + 그 컷에 붙였던 스탬프들 + (켜져 있으면) 워터마크. 그릴 것이 없으면 nil.
-    /// 사용자가 붙인 스탬프는 9:16 카드와 같은 함수 · 같은 비율 좌표 · 크기 · 회전 · 색 · 레이어 순서로 그리고,
-    /// 날짜는 그 아래 겹에 깔아 스탬프를 가리지 않게 한다. 워터마크는 맨 위 겹.
+    /// 월간 영상 컷 오버레이: 그 컷에 붙였던 스탬프들 + (켜져 있으면) 워터마크. 9:16 영상 카드와 같은 그림이다.
+    /// 날짜는 따로 얹지 않는다 — 편집 화면에서 붙인 날짜 스탬프(새 컷은 `date.only` 로 시작)가 그대로 나온다.
     static func recapOverlayImage(
-        _ stamps: [StampSelection], context: StampContext, showDate: Bool, watermark: Bool = false, canvasSize: CGSize
+        _ stamps: [StampSelection], context: StampContext, watermark: Bool = false, canvasSize: CGSize
     ) -> UIImage? {
-        guard !stamps.isEmpty || showDate || watermark else { return nil }
-        return renderTransparent(canvasSize) { _ in
-            if showDate {
-                drawDateBadge(context.day, canvasSize: canvasSize)
-            }
-            drawStamps(stamps, context: context, canvasSize: canvasSize)
-            if watermark {
-                drawWatermark(canvasSize: canvasSize)
-            }
-        }
-    }
-
-    /// 월간 영상 컷 구석의 작은 날짜 스탬프 ("2026.12.17 THU")
-    static func dateBadgeImage(_ day: CutDay, canvasSize: CGSize) -> UIImage {
-        renderTransparent(canvasSize) { _ in
-            drawDateBadge(day, canvasSize: canvasSize)
-        }
+        exportOverlayImage(stamps, context: context, watermark: watermark, canvasSize: canvasSize)
     }
 
     private static func renderTransparent(_ size: CGSize, _ draw: (UIGraphicsImageRendererContext) -> Void) -> UIImage {
@@ -329,24 +312,6 @@ enum StampRenderer {
             // 마지막 글자 뒤 자간은 빼고 가운데를 맞춘다
             text.draw(at: CGPoint(x: center.x - (textSize.width - kern) / 2, y: center.y - textSize.height / 2))
         }
-    }
-
-    static func drawDateBadge(_ day: CutDay, canvasSize: CGSize) {
-        let scale = canvasSize.width / referenceSize.width
-        let text = NSAttributedString(string: StampFormat.dateLine(day), attributes: [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: 34 * scale, weight: .semibold),
-            .foregroundColor: UIColor.white,
-            .kern: 1.5 * scale,
-        ])
-        let size = text.size()
-        guard let cg = UIGraphicsGetCurrentContext() else { return }
-        cg.saveGState()
-        applyShadow(cg, tone: .white, scale: scale)
-        text.draw(at: CGPoint(
-            x: Insets.side * scale,
-            y: canvasSize.height - Insets.bottom * scale - size.height
-        ))
-        cg.restoreGState()
     }
 
     // MARK: - 줄 구성

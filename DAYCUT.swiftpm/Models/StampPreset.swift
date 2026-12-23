@@ -364,6 +364,13 @@ struct StampSelection: Codable, Hashable, Identifiable {
 
     static let `default` = StampSelection(presetID: "en.done", tone: .white, position: .bottomLeading)
 
+    /// 새 컷 편집을 시작할 때 미리 올려 두는 스탬프: 왼쪽 아래 작은 날짜(`date.only`) 1개 (부를 때마다 새 id).
+    /// 일반 스탬프와 똑같이 옮기고 · 키우고 · 돌리고 · 다른 날짜 스티커로 바꾸고 · 지울 수 있다.
+    /// 저장한 컷을 다시 편집할 때는 쓰지 않는다 (저장된 스탬프 목록 그대로).
+    static var newCutDefaults: [StampSelection] {
+        [StampSelection(presetID: "date.only", tone: .white, position: .bottomLeading)]
+    }
+
     /// 편집기에서 스탬프를 새로 붙일 때의 선택 (새 id). 색 · 모서리는 지금 고른 스탬프를 따른다.
     /// 색: 종목 두들 스티커는 어두운 사진 위에서 바로 보이게 화이트 선으로 시작한다
     /// (다른 스탬프 · 없음에서 종목 스티커로 넘어올 때). 종목 스티커끼리 바꿀 때와 그 밖의 스탬프는 지금 색을 유지한다.
