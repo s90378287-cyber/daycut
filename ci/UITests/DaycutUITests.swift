@@ -406,25 +406,33 @@ final class DaycutUITests: XCTestCase {
     }
 
     /// 스탬프 편집 아래 고르기 칸(스크롤)의 버튼을 누른다.
-    /// 버튼이 그 칸 안에 다 보일 때까지 고르기 칸만 위아래로 끈다 (캔버스를 건드리면 스탬프가 움직인다).
+    /// 버튼이 그 칸 안에서 누를 수 있을 때까지 고르기 칸만 위아래로 끈다 (캔버스를 건드리면 스탬프가 움직인다).
+    /// 가로 스크롤(날짜 타일 · 붙인 스탬프 층 칩) 위에서 끌면 세로 스크롤로 전달되지 않으므로
+    /// 손가락을 내용 왼쪽 여백(패딩 16pt 바깥, x ≈ 8pt)에 대고 천천히 끈다.
+    /// 버튼이 칸 경계에 몇 pt 걸쳐 있어도 가운데가 칸 안에 들어오고 누를 수 있으면 통과로 본다.
     private func tapControl(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(target.waitForExistence(timeout: 15), "버튼이 없어요: \(target.identifier)", file: file, line: line)
         let controls = app.scrollViews["stamp.controls"].firstMatch
         if controls.exists {
-            for _ in 0..<10 {
+            // 누를 수 있고 가운데가 고르기 칸 안에 있으면 보이는 것으로 본다
+            func isReachable() -> Bool {
                 let box = controls.frame
                 let frame = target.frame
-                if frame.minY >= box.minY - 1 && frame.maxY <= box.maxY + 1 { break }
-                let below = frame.midY > box.midY
-                let start = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: below ? 0.8 : 0.2))
-                let end = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: below ? 0.35 : 0.65))
-                start.press(forDuration: 0.05, thenDragTo: end)
+                let center = CGPoint(x: frame.midX, y: frame.midY)
+                return target.isHittable && center.x >= box.minX && center.x <= box.maxX
+                    && center.y >= box.minY && center.y <= box.maxY
+            }
+            for _ in 0..<10 {
+                if isReachable() { break }
+                let below = target.frame.midY > controls.frame.midY
+                let start = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.8 : 0.2))
+                let end = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.3 : 0.7))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 usleep(600_000)
             }
-            let box = controls.frame
-            let frame = target.frame
-            XCTAssertTrue(frame.minY >= box.minY - 1 && frame.maxY <= box.maxY + 1,
-                          "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(frame) / \(box)", file: file, line: line)
+            XCTAssertTrue(isReachable(),
+                          "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(target.frame) / \(controls.frame) hittable=\(target.isHittable)",
+                          file: file, line: line)
         }
         target.tap()
     }
