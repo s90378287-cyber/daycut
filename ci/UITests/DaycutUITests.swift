@@ -408,7 +408,8 @@ final class DaycutUITests: XCTestCase {
     /// 스탬프 편집 아래 고르기 칸(스크롤)의 버튼을 누른다.
     /// 버튼이 그 칸 안에서 누를 수 있을 때까지 고르기 칸만 위아래로 끈다 (캔버스를 건드리면 스탬프가 움직인다).
     /// 가로 스크롤(날짜 타일 · 붙인 스탬프 층 칩) 위에서 끌면 세로 스크롤로 전달되지 않으므로
-    /// 손가락을 내용 왼쪽 여백(패딩 16pt 바깥, x ≈ 8pt)에 대고 천천히 끈다.
+    /// 손가락을 내용 왼쪽 여백(패딩 16pt 바깥, x ≈ 8pt)에서 천천히 끈다.
+    /// 관성(빠른 끌기)이 지나치지 않게 방향과 거리를 매번 다시 재고, 멀면 길게 · 가까우면 짧게 끈다.
     /// 버튼이 칸 경계에 몇 pt 걸쳐 있어도 가운데가 칸 안에 들어오고 누를 수 있으면 통과로 본다.
     private func tapControl(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(target.waitForExistence(timeout: 15), "버튼이 없어요: \(target.identifier)", file: file, line: line)
@@ -422,11 +423,16 @@ final class DaycutUITests: XCTestCase {
                 return target.isHittable && center.x >= box.minX && center.x <= box.maxX
                     && center.y >= box.minY && center.y <= box.maxY
             }
-            for _ in 0..<10 {
+            for _ in 0..<25 {
                 if isReachable() { break }
-                let below = target.frame.midY > controls.frame.midY
-                let start = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.8 : 0.2))
-                let end = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.3 : 0.7))
+                let box = controls.frame
+                let frame = target.frame
+                let below = frame.midY > box.midY
+                let distance = below ? frame.maxY - box.maxY : box.minY - frame.minY
+                // 크게 한 번에 끌거나, 가까우면 짧게 끌어 칸 안에 맞춘다
+                let span: CGFloat = distance > box.height * 0.5 ? 0.6 : 0.1
+                let start = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.85 : 0.15))
+                let end = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.85 - span : 0.15 + span))
                 start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 usleep(600_000)
             }
