@@ -1,5 +1,6 @@
-"""DAYCUT 종목 두들 스티커: 한 가지 색 선화 (색은 앱이 화이트/블랙으로 고른다).
-좌표: 140 x 140 단위, 위가 y = 0. 요소 = ("line", d, width, dash) 또는 ("fill", d)."""
+"""DAYCUT 종목 스티커: 한 가지 색 파인라인 (색은 앱이 고른다).
+장비 · 소품 그림은 140 x 140 단위로 그리고(위가 y = 0), 맨 아래 `normalized` 가 100 x 100 · 같은 여백 · 같은 선 두께로 맞춘다.
+종목 대표 인물은 figures.py (figure.py 엔진). 요소 = ("line", d, width, dash) 또는 ("fill", d)."""
 import math
 
 K = 0.5523
@@ -619,23 +620,86 @@ def hyrox():
         L(seg(108, 24, 124, 28)),
     ] + motion(28, [80, 96, 108], [16, 22, 12])
 
+# ---------------------------------------------------------------- 100 단위 정리
+
+import re
+import figure
+import figures
+
+LINE = figure.S   # 모든 종목 스티커의 선 두께 (100 단위) — 인물 · 장비 하나로 통일
+PAD = 6.0         # 100 x 100 안 여백 (모든 스티커 같게)
+
+_NUM = re.compile(r"-?\d+(?:\.\d+)?")
+
+def _points(d):
+    nums = [float(v) for v in _NUM.findall(d)]
+    return list(zip(nums[0::2], nums[1::2]))
+
+def _map_d(d, tf):
+    out, nums = [], []
+    for tok in re.findall(r"[MLQCZ]|-?\d+(?:\.\d+)?", d):
+        if tok.isalpha():
+            out.append(tok)
+        else:
+            nums.append(float(tok))
+            if len(nums) == 2:
+                x, y = tf(*nums); nums = []
+                out.append(f"{f1(x)} {f1(y)}")
+    return " ".join(out)
+
+def f1(v):
+    s = f"{v:.1f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+def normalized(elements, unit=140.0):
+    """예전 140 단위 장비 그림 → 100 단위, 가운데 맞춤 · 같은 여백, 선 두께는 LINE 하나로"""
+    pts = [p for e in elements for p in _points(e[1])]
+    x0 = min(p[0] for p in pts); x1 = max(p[0] for p in pts)
+    y0 = min(p[1] for p in pts); y1 = max(p[1] for p in pts)
+    k = (100 - 2 * PAD) / max(x1 - x0 + LINE * unit / 100, y1 - y0 + LINE * unit / 100)
+    ox = 50 - (x0 + x1) / 2 * k; oy = 50 - (y0 + y1) / 2 * k
+    tf = lambda x, y: (x * k + ox, y * k + oy)
+    out = []
+    for e in elements:
+        if e[0] == "fill":
+            out.append(("fill", _map_d(e[1], tf)))
+        else:
+            _, d, w, dash = e
+            out.append(("line", _map_d(d, tf), LINE, [v * k for v in dash] if dash else None))
+    return out
+
+def gear(fn):
+    return lambda: normalized(fn())
+
+# 이름 = Models/SportDoodle.swift 의 case 이름. 종목 대표는 동작이 보이는 파인라인 인물(figures.py),
+# 나머지는 장비 · 소품 선화. 예전 대표 그림(장비)은 새 id 의 서브 스티커로 남긴다.
 DESIGNS = [
-    ("tennis", tennis), ("tennisRacket", tennis_racket), ("tennisBall", tennis_ball_only), ("tennisCourt", tennis_court),
-    ("badminton", badminton), ("badmintonShuttlecock", badminton_shuttle),
-    ("tableTennis", table_tennis), ("tableTennisCrossed", table_tennis_crossed),
-    ("running", running), ("runningStopwatch", stopwatch), ("runningCap", run_cap), ("runningFinish", finish_flag),
-    ("gym", barbell), ("gymDumbbells", dumbbells), ("gymKettlebell", kettlebell), ("gymShaker", shaker),
-    ("gymBag", duffel), ("gymJumpRope", jump_rope),
-    ("pilates", pilates_ring), ("pilatesMat", yoga_mat), ("pilatesBall", gym_ball),
-    ("yoga", lotus), ("yogaBreath", breath),
-    ("swimming", goggles), ("swimmingSnorkel", snorkel), ("swimmingWaves", waves),
-    ("hiking", hiking), ("cycling", road_bike), ("cyclingHelmet", helmet),
-    ("soccer", soccer), ("soccerWhistle", whistle),
-    ("boxing", boxing), ("boxingBag", heavy_bag),
-    ("basketball", basketball), ("basketballHoop", hoop), ("baseball", baseball),
-    ("golf", golf_club), ("golfFlag", golf_flag),
-    ("fitBottle", bottle), ("fitHeartbeat", heartbeat), ("fitTrophy", trophy), ("fitMedal", medal),
-    ("ballet", ballet), ("pickleball", pickleball), ("walking", walking), ("homeWorkout", home_workout),
-    ("climbing", climbing), ("crossfit", crossfit), ("hyrox", hyrox),
-    ("other", move),
+    ("tennis", figures.tennis), ("tennisRacket", gear(tennis_racket)), ("tennisBall", gear(tennis_ball_only)),
+    ("tennisCourt", gear(tennis_court)), ("tennisGear", gear(tennis)),
+    ("badminton", figures.badminton), ("badmintonShuttlecock", gear(badminton_shuttle)), ("badmintonRacket", gear(badminton)),
+    ("tableTennis", figures.table_tennis), ("tableTennisCrossed", gear(table_tennis_crossed)), ("tableTennisPaddle", gear(table_tennis)),
+    ("running", figures.running), ("runningStopwatch", gear(stopwatch)), ("runningCap", gear(run_cap)),
+    ("runningFinish", gear(finish_flag)), ("runningShoe", gear(running)),
+    ("gym", figures.gym), ("gymDumbbells", gear(dumbbells)), ("gymKettlebell", gear(kettlebell)), ("gymShaker", gear(shaker)),
+    ("gymBag", gear(duffel)), ("gymJumpRope", gear(jump_rope)), ("gymBarbell", gear(barbell)),
+    ("pilates", figures.pilates), ("pilatesMat", gear(yoga_mat)), ("pilatesBall", gear(gym_ball)), ("pilatesRing", gear(pilates_ring)),
+    ("yoga", figures.yoga), ("yogaBreath", gear(breath)), ("yogaLotus", gear(lotus)),
+    ("swimming", figures.swimming), ("swimmingSnorkel", gear(snorkel)), ("swimmingWaves", gear(waves)), ("swimmingGoggles", gear(goggles)),
+    ("hiking", figures.hiking), ("hikingMountain", gear(hiking)),
+    ("cycling", figures.cycling), ("cyclingHelmet", gear(helmet)), ("cyclingBike", gear(road_bike)),
+    ("soccer", figures.soccer), ("soccerWhistle", gear(whistle)), ("soccerBall", gear(soccer)),
+    ("boxing", figures.boxing), ("boxingBag", gear(heavy_bag)), ("boxingGloves", gear(boxing)),
+    ("basketballPlayer", figures.basketball_player), ("basketball", gear(basketball)), ("basketballHoop", gear(hoop)),
+    ("baseball", gear(baseball)),
+    ("golfer", figures.golfer), ("golf", gear(golf_club)), ("golfFlag", gear(golf_flag)),
+    ("fitBottle", gear(bottle)), ("fitHeartbeat", gear(heartbeat)), ("fitTrophy", gear(trophy)), ("fitMedal", gear(medal)),
+    ("fitBolt", gear(move)),
+    ("ballet", figures.ballet), ("balletPointe", gear(ballet)),
+    ("pickleball", figures.pickleball), ("pickleballPaddle", gear(pickleball)),
+    ("walking", figures.walking), ("walkingSteps", gear(walking)),
+    ("homeWorkout", figures.home_workout), ("homeWorkoutHome", gear(home_workout)),
+    ("climbing", figures.climbing), ("climbingCarabiner", gear(climbing)),
+    ("crossfit", figures.crossfit), ("crossfitBox", gear(crossfit)),
+    ("hyrox", figures.hyrox), ("hyroxSled", gear(hyrox)),
+    ("other", figures.move),
 ]

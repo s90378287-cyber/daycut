@@ -300,8 +300,8 @@ extension DebugSelfTest {
         guard let dir = ProcessInfo.processInfo.environment["DAYCUT_EXPORT_DIR"], !dir.isEmpty else { return }
         let sheets: [(String, [StampPreset], Int, CGFloat)] = [
             ("sheet-1-graphic", StampPreset.stickers + StampPreset.dateSport.filter(\.isSticker), 3, 0.8),
-            // 종목 두들 50종을 한 장에 (6열)
-            ("sheet-2-sport", StampPreset.sports, 6, 0.6),
+            // 종목 스티커 72종(대표 인물 + 장비)을 한 장에 (8열)
+            ("sheet-2-sport", StampPreset.sports, 8, 0.45),
             ("sheet-3-text", (StampPreset.korean + StampPreset.english + StampPreset.dateSport.filter { !$0.isSticker }).filter(\.listed), 2, 0.6),
         ]
         for (name, presets, columns, scale) in sheets {
