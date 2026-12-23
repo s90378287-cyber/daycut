@@ -300,7 +300,7 @@ extension DebugSelfTest {
         guard let dir = ProcessInfo.processInfo.environment["DAYCUT_EXPORT_DIR"], !dir.isEmpty else { return }
         let sheets: [(String, [StampPreset], Int, CGFloat)] = [
             ("sheet-1-graphic", StampPreset.stickers + StampPreset.dateSport.filter(\.isSticker), 3, 0.8),
-            // 종목 스티커 72종(대표 인물 + 장비)을 한 장에 (8열)
+            // 종목 스티커 74종(운동 소품 · 장비 두들)을 한 장에 (8열)
             ("sheet-2-sport", StampPreset.sports, 8, 0.45),
             ("sheet-3-text", (StampPreset.korean + StampPreset.english + StampPreset.dateSport.filter { !$0.isSticker }).filter(\.listed), 2, 0.6),
         ]
@@ -342,6 +342,166 @@ extension DebugSelfTest {
                 print("[selftest] export \(name) failed: \(error)")
             }
         }
+        exportColorSheet(context: context, dir: dir)
+    }
+
+    /// sheet-4-colors: 색 8개(줄) × 대표 스탬프(칸). 직접 쓴 문구 스탬프 · 직접 고른 색 한 줄 포함.
+    private static func exportColorSheet(context: StampContext, dir: String) {
+        let samples: [(String, String?)] = [
+            ("en.done", nil), ("ko.ounwan", "하체 끝"), ("date.korean", nil), ("date.enShort", nil),
+            ("date.enLong", nil), ("sp.tennis", nil), ("st.battery", nil),
+        ]
+        let inks = StampColorPreset.allCases.map(\.ink) + [StampInk(red: 51, green: 102, blue: 255)]
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: canvas, format: format).image { ctx in
+            let colors = [UIColor(red: 0.28, green: 0.33, blue: 0.4, alpha: 1).cgColor, UIColor(red: 0.62, green: 0.6, blue: 0.56, alpha: 1).cgColor]
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1]) {
+                ctx.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: canvas.height), options: [])
+            }
+            let cellWidth = (canvas.width - 40) / CGFloat(samples.count)
+            let rowHeight = (canvas.height - 80) / CGFloat(inks.count)
+            for (row, ink) in inks.enumerated() {
+                for (column, sample) in samples.enumerated() {
+                    var selection = StampSelection(presetID: sample.0, tone: .white, position: .topLeading, customText: sample.1)
+                    selection.ink = ink
+                    guard let base = StampRenderer.block(for: selection, context: context, scale: 1), base.size.width > 0 else { continue }
+                    let fit = min((cellWidth - 16) / base.size.width, (rowHeight - 24) / base.size.height, 0.6)
+                    guard let block = StampRenderer.block(for: selection, context: context, scale: fit) else { continue }
+                    block.draw(CGPoint(
+                        x: 20 + CGFloat(column) * cellWidth + (cellWidth - block.size.width) / 2,
+                        y: 40 + CGFloat(row) * rowHeight + (rowHeight - block.size.height) / 2
+                    ))
+                }
+            }
+        }
+        let url = URL(fileURLWithPath: dir).appendingPathComponent("sheet-4-colors.png")
+        do {
+            try image.pngData()?.write(to: url)
+            print("[selftest] exported \(url.lastPathComponent)")
+        } catch {
+            print("[selftest] export sheet-4-colors failed: \(error)")
+        }
+    }
+
+    // MARK: - 스탬프 색 (8색 + 직접 고른 색) · 직접 쓴 문구 · 상단 고정
+
+    static func stampColorChecks() -> String? {
+        let context = StampContext(day: probeDay, countInMonth: 3, category: .tennis)
+        let presets = StampColorPreset.allCases
+        guard presets.count == 8, Set(presets.map(\.ink)).count == 8,
+              StampColorPreset.white.ink == StampInk(.white), StampColorPreset.black.ink == StampInk(.black),
+              presets.map(\.title) == ["화이트", "블랙", "네온 라임", "코랄 핑크", "스카이 블루", "웜 옐로", "오렌지", "라벤더"],
+              StampColorPreset.white.accessibilityID == "stamp.tone.white", StampColorPreset.lime.accessibilityID == "stamp.color.lime"
+        else { return "color presets" }
+
+        // 저장 형식: 화이트 · 블랙은 tone 만 (예전과 같다), 그 밖의 색은 color + 가까운 밝기의 tone
+        var stamp = StampSelection(presetID: "en.done", tone: .black, position: .bottomLeading, x: 0.5, y: 0.5)
+        stamp.ink = StampColorPreset.white.ink
+        guard stamp.tone == .white, stamp.color == nil else { return "white keeps legacy form" }
+        stamp.ink = StampColorPreset.lime.ink
+        guard stamp.color == "#C8FF3D", stamp.tone == .white else { return "lime stored: \(stamp.color ?? "nil") \(stamp.tone)" }
+        let navy = StampInk(red: 20, green: 30, blue: 90)
+        var dark = stamp
+        dark.ink = navy
+        guard dark.tone == .black, dark.ink == navy else { return "dark custom color tone" }
+        let decoder = JSONDecoder()
+        guard let data = try? JSONEncoder().encode(stamp), let back = try? decoder.decode(StampSelection.self, from: data),
+              back == stamp, back.ink == StampColorPreset.lime.ink else { return "color round trip" }
+        guard let legacy = try? decoder.decode(StampSelection.self, from: Data(#"{"presetID":"en.done","tone":"black","position":"topTrailing"}"#.utf8)),
+              legacy.color == nil, legacy.customText == nil, legacy.ink == StampInk(.black) else { return "legacy tone decode" }
+        guard let broken = try? decoder.decode(StampSelection.self, from: Data(#"{"presetID":"en.done","tone":"neon","color":"pink","customText":7}"#.utf8)),
+              broken.tone == .white, broken.color == nil, broken.customText == nil else { return "broken color decode" }
+        guard let lower = try? decoder.decode(StampSelection.self, from: Data(##"{"presetID":"en.done","color":"#c8ff3d"}"##.utf8)),
+              lower.ink == StampColorPreset.lime.ink else { return "lowercase hex" }
+
+        // 새로 붙이는 스탬프는 지금 색(직접 고른 색 포함)을 따른다. 종목 스티커는 다른 스탬프에서 넘어오면 화이트.
+        guard StampSelection.selecting(StampPreset.preset(id: "ko.ounwan")!, from: stamp).ink == StampColorPreset.lime.ink,
+              StampSelection.selecting(StampPreset.preset(id: "sp.gym")!, from: stamp).ink == StampInk(.white)
+        else { return "selecting keeps color" }
+
+        // 그림: 고른 색 그대로 칠해진다 (글자 · 종목 선 · 한글 날짜 알약)
+        let full = CGRect(origin: .zero, size: canvas)
+        guard let text = SelfTestPixels(StampRenderer.overlayImage(stamp, context: context, canvasSize: canvas)),
+              text.contains(in: full, where: { $0.a > 240 && (185...215).contains($0.r) && $0.g > 240 && (40...85).contains($0.b) })
+        else { return "lime text not lime" }
+        var coralSport = StampSelection(presetID: "sp.tennis", tone: .white, position: .bottomLeading, x: 0.5, y: 0.5)
+        coralSport.ink = StampColorPreset.coral.ink
+        guard let sport = SelfTestPixels(StampRenderer.overlayImage(coralSport, context: context, canvasSize: canvas)),
+              sport.contains(in: full, where: { $0.a > 240 && $0.r > 240 && (90...132).contains($0.g) && (125...165).contains($0.b) })
+        else { return "coral sport line not coral" }
+        guard !sport.containsNearWhite(in: full) else { return "coral sport still has white lines" }
+        var bluePill = StampSelection(presetID: "date.korean", tone: .white, position: .bottomLeading, x: 0.5, y: 0.5)
+        bluePill.ink = StampInk(red: 51, green: 102, blue: 255)
+        guard let pill = SelfTestPixels(StampRenderer.overlayImage(bluePill, context: context, canvasSize: canvas)),
+              pill.contains(in: full, where: { $0.a > 240 && (40...62).contains($0.r) && (92...112).contains($0.g) && $0.b > 240 }),
+              pill.containsNearWhite(in: full)
+        else { return "custom blue pill (blue paper, white letters)" }
+        // 화이트 · 블랙은 예전과 같은 그림 (tone 만 있는 스탬프 = ink 로 바꾼 스탬프)
+        var viaInk = StampSelection(presetID: "date.enShort", tone: .white, position: .bottomLeading, x: 0.5, y: 0.5)
+        viaInk.ink = StampColorPreset.black.ink
+        let viaTone = StampSelection(id: viaInk.id, presetID: "date.enShort", tone: .black, position: .bottomLeading, x: 0.5, y: 0.5)
+        guard viaInk == viaTone,
+              StampRenderer.overlayImage(viaInk, context: context, canvasSize: canvas).pngData()
+                == StampRenderer.overlayImage(viaTone, context: context, canvasSize: canvas).pngData()
+        else { return "black via ink differs from tone" }
+        return nil
+    }
+
+    static func stampCustomTextChecks() -> String? {
+        let context = StampContext(day: probeDay, countInMonth: 3, category: .tennis)
+        let base = StampSelection(presetID: "en.done", tone: .white, position: .bottomLeading, x: 0.5, y: 0.5)
+        var custom = base
+        custom.customText = "LEG DAY"
+        guard let preset = StampPreset.preset(id: "en.done"), preset.allowsCustomText,
+              StampPreset.preset(id: "ko.monthCount")?.allowsCustomText == true,
+              StampPreset.preset(id: "date.only")?.allowsCustomText == false,
+              StampPreset.preset(id: "sp.gym")?.allowsCustomText == false,
+              preset.text(for: context, custom: "LEG DAY") == "LEG DAY",
+              preset.text(for: context, custom: "   ") == "done",
+              preset.text(for: context, custom: "a\nb") == "a b",
+              StampSelection.cleanedCustomText(String(repeating: "가", count: 40))?.count == StampSelection.customTextLimit
+        else { return "custom text rules" }
+        guard let plain = StampRenderer.block(for: base, context: context, scale: 1),
+              let written = StampRenderer.block(for: custom, context: context, scale: 1),
+              written.size.width > plain.size.width + 40
+        else { return "custom text not drawn (width)" }
+        // 날짜 스탬프에는 문구가 들어가지 않는다
+        var date = StampSelection(presetID: "date.only", tone: .white, position: .bottomLeading, x: 0.5, y: 0.5)
+        let dateSize = StampRenderer.block(for: date, context: context, scale: 1)?.size
+        date.customText = "LEG DAY"
+        guard dateSize != nil, StampRenderer.block(for: date, context: context, scale: 1)?.size == dateSize else { return "date ignores custom text" }
+        // 저장 · 다시 읽기, 문구는 쓴 그대로 남는다
+        guard let data = try? JSONEncoder().encode(custom), let back = try? JSONDecoder().decode(StampSelection.self, from: data),
+              back.customText == "LEG DAY"
+        else { return "custom text round trip" }
+        // 편집 캔버스 조각 = 내보내기 조각 (같은 함수) · 문구가 바뀌면 조각도 바뀐다
+        guard let piece = StampRenderer.piece(for: custom, context: context, canvasScale: 1, pixelScale: 1),
+              let plainPiece = StampRenderer.piece(for: base, context: context, canvasScale: 1, pixelScale: 1),
+              piece.blockSize == written.size, piece.blockSize != plainPiece.blockSize
+        else { return "piece uses custom text" }
+        return nil
+    }
+
+    static func stampPinChecks() -> String? {
+        var raw = ""
+        raw = StampPins.toggling("en.keepGoing", in: raw)
+        raw = StampPins.toggling("sp.boxing", in: raw)
+        guard StampPins.ids(from: raw) == ["sp.boxing", "en.keepGoing"] else { return "pin order" }
+        let english = StampPreset.listed(in: .english, selectedID: nil, category: nil, pinned: StampPins.ids(from: raw))
+        guard english.first?.id == "en.keepGoing", Set(english.map(\.id)).count == english.count,
+              english.count == StampPreset.listed(in: .english, selectedID: nil, category: nil).count
+        else { return "pinned first in english" }
+        // 종목 탭: 고정한 스티커가 이 기록 종목(테니스)보다도 앞
+        let sport = StampPreset.listed(in: .sport, selectedID: nil, category: .tennis, pinned: StampPins.ids(from: raw))
+        guard sport.first?.id == "sp.boxing", sport.dropFirst().first?.id == "sp.tennis" else { return "pinned first in sport" }
+        // 없는 id · 다른 탭 id 는 무시
+        let korean = StampPreset.listed(in: .korean, selectedID: nil, category: nil, pinned: ["nope", "sp.boxing"])
+        guard korean.map(\.id) == StampPreset.listed(in: .korean, selectedID: nil, category: nil).map(\.id) else { return "foreign pins ignored" }
+        raw = StampPins.toggling("sp.boxing", in: raw)
+        guard StampPins.ids(from: raw) == ["en.keepGoing"], StampPins.ids(from: "a\n\na\nb") == ["a", "b"] else { return "unpin" }
+        return nil
     }
 
     // MARK: - 멀티 스탬프 그림 (자유 위치 · 크기 · 회전 · 레이어 순서)

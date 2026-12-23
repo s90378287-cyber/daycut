@@ -226,6 +226,14 @@ final class DaycutUITests: XCTestCase {
         // 종목 두들은 블랙을 고른 뒤라도 화이트 선으로 시작한다
         XCTAssertTrue(waitFor { self.element("stamp.tone.white").isSelected }, "종목 스티커가 화이트 선으로 시작하지 않았어요")
         shot("stamp-sport")
+        // 포인트 색: 네온 라임을 고르면 라임 칩만 선택 (8색 + 직접 고르기)
+        tapControl(element("stamp.color.lime"))
+        XCTAssertTrue(waitFor { self.element("stamp.color.lime").isSelected }, "네온 라임이 선택되지 않았어요")
+        XCTAssertFalse(element("stamp.tone.white").isSelected, "라임을 골랐는데 화이트도 선택돼 있어요")
+        for color in ["coral", "sky", "yellow", "orange", "lavender", "custom"] {
+            XCTAssertTrue(element("stamp.color.\(color)").exists, "색 칩(\(color))이 없어요")
+        }
+        shot("stamp-color-lime")
         // 선택한 스탬프만 블랙으로 바꾼다
         tapControl(element("stamp.tone.black"))
         XCTAssertTrue(waitFor { self.element("stamp.tone.black").isSelected }, "블랙으로 다시 바뀌지 않았어요")
@@ -263,6 +271,21 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(waitFor { noZero.isSelected }, "고른 스탬프가 no zero day 가 아니에요")
         XCTAssertTrue(element("stamp.tone.black").isSelected && element("stamp.position.topTrailing").isSelected, "색 · 위치가 바뀌었어요")
         XCTAssertTrue(element("stamp.preset.en.done").label == "done", "done 끝에 마침표가 남아 있어요: \(element("stamp.preset.en.done").label)")
+
+        // 문구 직접 쓰기: no zero day → LEG DAY (캔버스 · 붙인 스탬프 칩에 바로 보인다)
+        let customField = element("stamp.customText")
+        tapControl(customField)
+        customField.typeText("LEG DAY\n")
+        XCTAssertTrue(waitForLabelContaining(element("stamp.item.1"), "LEG DAY", timeout: 15), "직접 쓴 문구가 캔버스에 보이지 않아요: \(element("stamp.item.1").label)")
+        XCTAssertTrue(waitForLabelContaining(element("stamp.layer.1"), "LEG DAY", timeout: 15), "붙인 스탬프 칩에 직접 쓴 문구가 없어요")
+        XCTAssertTrue(noZero.label == "no zero day", "목록 칩 이름까지 바뀌었어요: \(noZero.label)")
+        // 상단 고정: no zero day 를 ENGLISH 탭 맨 앞으로 (다시 돌린 테스트에서도 고정된 상태로 맞춘다)
+        if (noZero.value as? String) != "상단 고정" {
+            tapControl(element("stamp.pinSelected"))
+        }
+        XCTAssertTrue(waitFor { (noZero.value as? String) == "상단 고정" }, "no zero day 가 상단 고정되지 않았어요")
+        XCTAssertTrue(waitFor { noZero.frame.minX < self.element("stamp.preset.en.done").frame.minX }, "고정한 스탬프가 탭 맨 앞에 오지 않았어요")
+        shot("stamp-custom-pin")
 
         // 자유 이동: no zero day 를 캔버스 아래쪽 가운데로 끌어 옮긴다
         let moving = element("stamp.item.1")
@@ -344,11 +367,14 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.item.3").waitForExistence(timeout: 15), "저장한 스탬프 4개가 남아 있지 않아요")
         XCTAssertFalse(element("stamp.item.4").exists, "지운 스탬프가 다시 나타났어요")
         XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "옮기고 키우고 돌린 no zero day 가 그대로 저장되지 않았어요")
+        XCTAssertTrue(element("stamp.item.1").label.contains("LEG DAY"), "직접 쓴 문구가 저장되지 않았어요: \(element("stamp.item.1").label)")
         tapControl(element("stamp.layer.1"))
         tapControl(element("stamp.group.english"))
         XCTAssertTrue(element("stamp.preset.en.noZeroDay").waitForExistence(timeout: 15), "스탬프 바꾸기 화면이 열리지 않았어요")
         XCTAssertTrue(waitFor { self.element("stamp.preset.en.noZeroDay").isSelected }, "저장한 스탬프(no zero day)가 남아 있지 않아요")
         XCTAssertTrue(element("stamp.tone.black").isSelected, "저장한 색(블랙)이 남아 있지 않아요")
+        XCTAssertEqual(element("stamp.customText").value as? String, "LEG DAY", "문구 칸에 저장한 문구가 없어요")
+        XCTAssertEqual(element("stamp.preset.en.noZeroDay").value as? String, "상단 고정", "상단 고정이 남아 있지 않아요")
         // 고르기만 하고 바꾼 것이 없으면 확인 없이 바로 돌아간다
         element("stamp.back").tap()
         XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "스탬프 화면에서 상세로 돌아오지 않았어요")

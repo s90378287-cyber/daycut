@@ -92,7 +92,7 @@ struct StampEditCanvas: View {
             ?? CGSize(width: 44, height: 44)
         let center = centerPoint(of: stamp, canvasSize: canvasSize)
         let isSelected = stamp.id == selectedID
-        let title = StampPreset.preset(id: stamp.presetID)?.text(for: context) ?? stamp.presetID
+        let title = StampPreset.preset(id: stamp.presetID)?.text(for: context, custom: stamp.customText) ?? stamp.presetID
 
         return ZStack {
             Group {
@@ -271,9 +271,9 @@ enum StampPieceCache {
     }()
 
     static func piece(for stamp: StampSelection, context: StampContext, canvasScale: CGFloat, pixelScale: CGFloat) -> StampRenderer.Piece? {
-        let text = StampPreset.preset(id: stamp.presetID)?.text(for: context) ?? ""
+        let text = StampPreset.preset(id: stamp.presetID)?.text(for: context, custom: stamp.customText) ?? ""
         let key = [
-            stamp.presetID, stamp.tone.rawValue, stamp.position.isLeading ? "L" : "R", text,
+            stamp.presetID, stamp.ink.hex, stamp.position.isLeading ? "L" : "R", text,
             context.category?.rawValue ?? "-", context.day.key, "\(context.countInMonth)",
             String(format: "%.4f", canvasScale), String(format: "%.1f", pixelScale),
         ].joined(separator: "|") as NSString

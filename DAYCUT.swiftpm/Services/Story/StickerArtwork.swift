@@ -59,22 +59,27 @@ enum StickerArtwork {
         }
     }
 
-    /// 스탬프 종류 · 색(테두리) 에 맞는 그림. 글자 스탬프면 nil
-    static func artwork(for preset: StampPreset, context: StampContext, tone: StampSelection.Tone) -> StickerArtwork? {
+    /// 스탬프 종류 · 색에 맞는 그림. 글자 스탬프면 nil.
+    /// 색은 종목 선 · 날짜 스티커 바탕/글자 · 다이컷 테두리에 쓰인다 (그래픽 스티커 그림은 제 색 그대로).
+    static func artwork(for preset: StampPreset, context: StampContext, ink: StampInk) -> StickerArtwork? {
         switch preset.content {
         case .graphic(let sticker):
             return .vector(StickerLibrary.graphic(sticker))
         case .sport(let doodle):
-            return .vector(StickerLibrary.sport(doodle, tone: tone))
+            return .vector(StickerLibrary.sport(doodle, ink: ink))
         case .dateKorean:
-            return .vector(StickerLibrary.koreanDate(preset.text(for: context), tone: tone))
+            return .vector(StickerLibrary.koreanDate(preset.text(for: context), ink: ink))
         case .dateEnglishShort:
-            return .vector(StickerLibrary.calendarTile(month: StampFormat.englishShortDate(context.day), day: context.day.day, tone: tone))
+            return .vector(StickerLibrary.calendarTile(month: StampFormat.englishShortDate(context.day), day: context.day.day, ink: ink))
         case .dateEnglishLong:
-            return .vector(StickerLibrary.englishLongDate(preset.text(for: context), tone: tone))
+            return .vector(StickerLibrary.englishLongDate(preset.text(for: context), ink: ink))
         default:
             return nil
         }
+    }
+
+    static func artwork(for preset: StampPreset, context: StampContext, tone: StampSelection.Tone) -> StickerArtwork? {
+        artwork(for: preset, context: context, ink: StampInk(tone))
     }
 }
 
@@ -267,31 +272,36 @@ enum StickerLibrary {
     // MARK: 종목 스티커
 
     /// 손으로 그린 듯한 한 가지 색 선화 (글자 · 배경판 · 다이컷 테두리 없음).
-    /// 화이트 선(기본) · 블랙 선 중 고른 색으로 그리고 선 둘레에 아주 옅은 그림자를 준다.
+    /// 고른 색(기본 화이트) 한 가지로 선을 그리고 선 둘레에 아주 옅은 그림자를 준다 (밝은 색 → 어두운 그림자).
     /// 그림은 `SportStickerShapes` (tools/sport-stickers 에서 자동 생성).
     static func sport(_ doodle: SportDoodle, tone: StampSelection.Tone) -> StickerArt {
+        sport(doodle, ink: StampInk(tone))
+    }
+
+    static func sport(_ doodle: SportDoodle, ink color: StampInk) -> StickerArt {
         StickerArt(
             size: CGSize(width: 100, height: 100),
-            elements: SportStickerShapes.elements(doodle, color: StampRenderer.textColor(tone)),
+            elements: SportStickerShapes.elements(doodle, color: color.uiColor),
             outline: 0,
             // 가는 펜선이라 조금 크게 시작한다 (선 두께 2/100 → 약 5.6px @1080)
             displayHeight: 280,
-            shadow: .glow(tone == .white ? UIColor.black.withAlphaComponent(0.3) : UIColor.white.withAlphaComponent(0.28))
+            shadow: .glow(color.isLight ? UIColor.black.withAlphaComponent(0.3) : UIColor.white.withAlphaComponent(0.28))
         )
     }
 
     // MARK: 한글 날짜 스티커
 
-    /// "12월 17일" 둥근 알약 (화이트: 흰 바탕 검은 글자 · 블랙: 검은 바탕 흰 글자)
-    static func koreanDate(_ text: String, tone: StampSelection.Tone) -> StickerArt {
+    /// "12월 17일" 둥근 알약: 바탕 = 고른 색, 글자 = 밝은 색이면 검정 · 어두운 색이면 흰색
+    /// (화이트: 흰 바탕 검은 글자 · 블랙: 검은 바탕 흰 글자)
+    static func koreanDate(_ text: String, ink color: StampInk) -> StickerArt {
         let fontSize: CGFloat = 34
         let width = ceil(NSAttributedString(string: text, attributes: [
             .font: font(size: fontSize, weight: .heavy, style: .rounded),
             .kern: 0.5,
         ]).size().width) + 52
         let height: CGFloat = 64
-        let pill = tone == .white ? UIColor.white : ink
-        let letters = tone == .white ? ink : UIColor.white
+        let pill = color.uiColor
+        let letters = color.isLight ? ink : UIColor.white
         return StickerArt(
             size: CGSize(width: width + 14, height: height + 10),
             elements: [
@@ -307,10 +317,11 @@ enum StickerLibrary {
     // MARK: 영문 날짜 스티커
 
     /// "DEC 17" 달력 한 장 (위 코랄 띠에 월, 아래 큰 날짜)
-    static func calendarTile(month text: String, day: Int, tone: StampSelection.Tone) -> StickerArt {
+    /// 종이 = 고른 색, 큰 날짜 = 밝은 색이면 검정 · 어두운 색이면 흰색
+    static func calendarTile(month text: String, day: Int, ink color: StampInk) -> StickerArt {
         let monthName = text.split(separator: " ").first.map(String.init) ?? text
-        let paper = tone == .white ? UIColor.white : ink
-        let number = tone == .white ? ink : UIColor.white
+        let paper = color.uiColor
+        let number = color.isLight ? ink : UIColor.white
         return StickerArt(
             size: CGSize(width: 120, height: 132),
             elements: [
@@ -328,7 +339,7 @@ enum StickerLibrary {
     }
 
     /// "THU, DEC 17" 얇은 테두리 알약 + 모노 글자 (바탕은 비워 두어 사진이 비친다)
-    static func englishLongDate(_ text: String, tone: StampSelection.Tone) -> StickerArt {
+    static func englishLongDate(_ text: String, ink color: StampInk) -> StickerArt {
         let fontSize: CGFloat = 28
         let kern: CGFloat = 4
         let width = ceil(NSAttributedString(string: text, attributes: [
@@ -336,7 +347,7 @@ enum StickerLibrary {
             .kern: kern,
         ]).size().width) + 56
         let height: CGFloat = 60
-        let line = tone == .white ? UIColor.white : ink
+        let line = color.uiColor
         return StickerArt(
             size: CGSize(width: width + 4, height: height + 4),
             elements: [

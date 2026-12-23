@@ -12,6 +12,9 @@
   - 사진첩 원본을 지워도 기록이 깨지지 않도록 앱 폴더에 복사본을 둔다.
   - `WorkoutCut` · `CutMedia` · `StampSelection` 의 속성 이름 · 타입, `WorkoutCategory` rawValue, `StampPreset.id` 는 저장 파일에 들어간다. 바꾸기 전에 기존 파일을 읽는 방법(`formatVersion`)을 먼저 정한다.
   - 컷의 스탬프는 `stamps` 배열(순서 = 레이어, 뒤가 위)이다. 예전 파일의 단일 `stamp` 키는 읽을 때 1개짜리 배열로 바꾸고(`WorkoutCut.init(from:)`), 쓸 때는 `stamps` 만 쓴다. `StampSelection` 의 `x` · `y`(0~1 비율 중심) · `scale` · `rotation`(라디안) 이 없으면 예전 모서리(`position`) 자리 · 배율 1 · 회전 0 으로 그린다.
+  - 스탬프 색: `tone`(white · black rawValue 그대로)은 남기고, 그 밖의 색(8색 칩 · 직접 고른 색)은 `StampSelection.color`("#RRGGBB")에 넣는다. 이때 `tone` 은 가까운 밝기로 맞춘다(예전 앱 대비). 화이트 · 블랙을 고르면 `color` 를 비운다. 그리는 쪽은 `selection.ink`(`StampInk`) 하나만 쓴다.
+  - `StampSelection.customText`(한글 · ENGLISH 스탬프 직접 쓴 문구, 없으면 nil = 기본 문구). 그리기는 `StampPreset.text(for:custom:)` 로만 해서 캔버스 · 카드 · 영상이 같은 글자를 쓴다.
+  - 탭 상단 고정(즐겨찾기)은 컷 파일이 아니라 기기 UserDefaults(`StampPins.storageKey`)에 둔다.
   - `index.json` 을 읽지 못하면 덮어쓰지 않고 저장을 막는다 (`CutStore.storageProblem`). 이 보호를 없애지 않는다.
 - 하루에 한 컷. 같은 날 다시 남기면 확인 후 바꾸고 이전 파일은 지운다.
 - 오디오: 내장 BGM 은 넣지 않는다. 월간 영상은 `원본 현장 소리` / `무음` 두 가지만 (`RecapAudioMode`).

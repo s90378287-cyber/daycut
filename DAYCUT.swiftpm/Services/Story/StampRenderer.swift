@@ -174,21 +174,24 @@ enum StampRenderer {
 
     static func block(for selection: StampSelection, context: StampContext, scale: CGFloat) -> Block? {
         guard let preset = StampPreset.preset(id: selection.presetID) else { return nil }
-        if let artwork = StickerArtwork.artwork(for: preset, context: context, tone: selection.tone) {
+        let ink = selection.ink
+        if let artwork = StickerArtwork.artwork(for: preset, context: context, ink: ink) {
             guard let size = artwork.displaySize(scale: scale) else { return nil }
             return Block(size: size) { origin in
-                drawArtwork(artwork, in: CGRect(origin: origin, size: size), tone: selection.tone, shadowScale: scale)
+                drawArtwork(artwork, in: CGRect(origin: origin, size: size), ink: ink, shadowScale: scale)
             }
         }
 
         let isLeading = selection.position.isLeading
-        let lines = layoutLines(preset: preset, context: context, color: textColor(selection.tone), scale: scale)
+        // 한글 · ENGLISH 스탬프는 직접 쓴 문구가 있으면 그 문구로 (캔버스 · 내보내기 모두 이 함수)
+        let mainText = preset.text(for: context, custom: selection.customText)
+        let lines = layoutLines(preset: preset, mainText: mainText, context: context, color: ink.uiColor, scale: scale)
         let blockWidth = lines.map(\.size.width).max() ?? 0
         let blockHeight = lines.reduce(0) { $0 + $1.size.height + $1.gapAfter }
         return Block(size: CGSize(width: blockWidth, height: blockHeight)) { origin in
             guard let cg = UIGraphicsGetCurrentContext() else { return }
             cg.saveGState()
-            applyShadow(cg, tone: selection.tone, scale: scale)
+            applyShadow(cg, ink: ink, scale: scale)
             var y = origin.y
             for line in lines {
                 let lineX = isLeading ? origin.x : origin.x + blockWidth - line.size.width
@@ -203,20 +206,29 @@ enum StampRenderer {
 
     /// 편집기 칩에 쓰는 스티커 작은 그림 (글자 스탬프면 nil). height 는 포인트.
     static func thumbnail(for preset: StampPreset, context: StampContext, tone: StampSelection.Tone, height: CGFloat) -> UIImage? {
-        guard let artwork = StickerArtwork.artwork(for: preset, context: context, tone: tone),
+        thumbnail(for: preset, context: context, ink: StampInk(tone), height: height)
+    }
+
+    static func thumbnail(for preset: StampPreset, context: StampContext, ink: StampInk, height: CGFloat) -> UIImage? {
+        guard let artwork = StickerArtwork.artwork(for: preset, context: context, ink: ink),
               let full = artwork.displaySize(scale: 1), full.height > 0 else { return nil }
         let size = CGSize(width: ceil(full.width * height / full.height), height: height)
         let format = UIGraphicsImageRendererFormat.preferred()
         format.opaque = false
         format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            drawArtwork(artwork, in: CGRect(origin: .zero, size: size), tone: tone, shadowScale: 0)
+            drawArtwork(artwork, in: CGRect(origin: .zero, size: size), ink: ink, shadowScale: 0)
         }
     }
 
     /// 편집기 칩에 쓰는 글자 스탬프 작은 그림 (실제 캔버스와 같은 양식을 height 포인트 높이로)
     static func blockThumbnail(for preset: StampPreset, context: StampContext, tone: StampSelection.Tone, height: CGFloat) -> UIImage? {
-        let selection = StampSelection(presetID: preset.id, tone: tone, position: .topLeading)
+        blockThumbnail(for: preset, context: context, ink: StampInk(tone), height: height)
+    }
+
+    static func blockThumbnail(for preset: StampPreset, context: StampContext, ink: StampInk, height: CGFloat) -> UIImage? {
+        var selection = StampSelection(presetID: preset.id, tone: .white, position: .topLeading)
+        selection.ink = ink
         guard height > 0, let base = block(for: selection, context: context, scale: 1), base.size.height > 0,
               let fitted = block(for: selection, context: context, scale: height / base.size.height),
               fitted.size.width > 0, fitted.size.height > 0 else { return nil }
@@ -231,7 +243,7 @@ enum StampRenderer {
 
     /// 스티커를 rect 에 맞춰 그린다. 벡터는 다이컷 테두리 → 그림 순서로 한 겹(투명 레이어)에 그리고 그림자를 준다.
     /// shadowScale 이 0 이면 그림자를 주지 않는다 (칩 썸네일).
-    static func drawArtwork(_ artwork: StickerArtwork, in rect: CGRect, tone: StampSelection.Tone, shadowScale: CGFloat) {
+    static func drawArtwork(_ artwork: StickerArtwork, in rect: CGRect, ink: StampInk, shadowScale: CGFloat) {
         guard let cg = UIGraphicsGetCurrentContext() else { return }
         cg.saveGState()
         if shadowScale > 0 {
@@ -257,7 +269,8 @@ enum StampRenderer {
             cg.setLineCap(.round)
             cg.setLineJoin(.round)
             if art.outline > 0 {
-                drawDieCut(art, color: tone == .white ? .white : UIColor(white: 0.07, alpha: 1), in: cg)
+                // 다이컷 테두리 = 고른 색 (화이트 → 흰 테두리, 블랙 → 거의 검은 테두리)
+                drawDieCut(art, color: ink == StampInk(.black) ? UIColor(white: 0.07, alpha: 1) : ink.uiColor, in: cg)
             }
             for element in art.elements {
                 draw(element, in: cg)
@@ -323,8 +336,7 @@ enum StampRenderer {
         var draw: (CGRect) -> Void
     }
 
-    private static func layoutLines(preset: StampPreset, context: StampContext, color: UIColor, scale: CGFloat) -> [Line] {
-        let mainText = preset.text(for: context)
+    private static func layoutLines(preset: StampPreset, mainText: String, context: StampContext, color: UIColor, scale: CGFloat) -> [Line] {
         switch preset.group {
         case .dateSport:
             // 날짜 + 종목은 큰 종목 아이콘 배지 + 두 줄(종목 이름 · 날짜)로, 날짜만은 한 줄로 그려
@@ -341,14 +353,13 @@ enum StampRenderer {
                 scale: scale
             )]
         case .korean, .english, .sticker, .sport:
-            return typographyLines(preset: preset, context: context, color: color, scale: scale)
+            return typographyLines(preset: preset, mainText: mainText, context: context, color: color, scale: scale)
         }
     }
 
     /// 글자 스탬프: 작은 캡션(`// 012` · `today's cut`) → 얇은 본문(넓은 자간 · 이탤릭 · 모노) → 작은 날짜.
     /// 잡지 캡션 · 미니멀 룩북처럼 절제된 느낌.
-    private static func typographyLines(preset: StampPreset, context: StampContext, color: UIColor, scale: CGFloat) -> [Line] {
-        let mainText = preset.text(for: context)
+    private static func typographyLines(preset: StampPreset, mainText: String, context: StampContext, color: UIColor, scale: CGFloat) -> [Line] {
         let isKorean = preset.group == .korean
         let mainSize: CGFloat = isKorean ? 66 : 70
         let mainFont: UIFont
@@ -486,19 +497,22 @@ enum StampRenderer {
     // MARK: - 색 · 그림자
 
     static func textColor(_ tone: StampSelection.Tone) -> UIColor {
-        switch tone {
-        case .white: return .white
-        case .black: return UIColor(white: 0.04, alpha: 1)
-        }
+        StampInk(tone).uiColor
     }
 
-    /// 밝은 사진 위 흰 글자 · 어두운 사진 위 검은 글자도 읽히도록 옅은 그림자를 준다
-    private static func applyShadow(_ cg: CGContext, tone: StampSelection.Tone, scale: CGFloat) {
-        switch tone {
-        case .white:
+    /// 밝은 사진 위 밝은 글자 · 어두운 사진 위 어두운 글자도 읽히도록 옅은 그림자를 준다
+    /// (밝은 색 → 어두운 그림자, 어두운 색 → 밝은 그림자)
+    private static func applyShadow(_ cg: CGContext, ink: StampInk, scale: CGFloat) {
+        if ink.isLight {
             cg.setShadow(offset: .zero, blur: 14 * scale, color: UIColor.black.withAlphaComponent(0.35).cgColor)
-        case .black:
+        } else {
             cg.setShadow(offset: .zero, blur: 12 * scale, color: UIColor.white.withAlphaComponent(0.3).cgColor)
         }
+    }
+}
+
+extension StampInk {
+    var uiColor: UIColor {
+        UIColor(red: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
     }
 }
