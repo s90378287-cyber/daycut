@@ -567,13 +567,13 @@ extension DebugSelfTest {
                         if stroke == ink.uiColor { inkStrokes += 1 }
                     }
                 }
-                // 블롭: 외곽선 없음 → 스탬프 색이 전혀 안 쓰인다 (색 · 표정 고정). 나머지는 스탬프 색 테두리가 꼭 있다
+                // 블롭: 외곽선 없음 → 스탬프 색을 따르는 조각이 하나도 없다 (색 · 표정 고정; 모든 조각이 고정 색).
+                // 흰 하이라이트처럼 고정 색이 우연히 잉크 색과 같을 수 있어 그린 결과가 아니라 원본 조각으로 확인한다.
+                // 나머지는 스탬프 색 테두리가 꼭 있다
                 if doodle.shelf == .blob {
-                    let usesInk = art.elements.contains { element in
-                        guard case .shape(_, let fill, let stroke, _, _) = element else { return true }
-                        return fill == ink.uiColor || stroke == ink.uiColor
+                    guard DoodleStickerShapes.marks(doodle).allSatisfy({ $0.accent != nil }) else {
+                        return "st.\(doodle.rawValue): blob uses the stamp color"
                     }
-                    guard !usesInk, inkStrokes == 0 else { return "st.\(doodle.rawValue): blob uses the stamp color" }
                 } else {
                     guard inkStrokes >= 1 else { return "st.\(doodle.rawValue): no stamp-color lines" }
                 }

@@ -227,7 +227,8 @@ final class DaycutUITests: XCTestCase {
         // 블롭 묶음: 말랑한 표정 블롭 (기분 · 데코 스티커는 안 섞인다)
         tapControl(element("stamp.shelf.blob"))
         XCTAssertTrue(element("stamp.preset.st.blobSmile").waitForExistence(timeout: 10), "블롭 묶음에 활짝 블롭이 없어요")
-        XCTAssertTrue(element("stamp.preset.st.blobDevil").exists, "블롭 묶음에 악마 블롭이 없어요")
+        // 목록은 화면에 보이는 칸만 만든다 → 맨 윗줄 블롭으로 확인 (뒤쪽 악마 · 선글라스는 스크롤해야 생긴다)
+        XCTAssertTrue(element("stamp.preset.st.blobDazed").exists, "블롭 묶음에 멍한 블롭이 없어요")
         XCTAssertFalse(element("stamp.preset.st.starsTrio").exists, "블롭 묶음에 데코 스티커가 섞여 있어요")
         shot("stamp-sticker-blob")
 
