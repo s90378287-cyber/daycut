@@ -1,6 +1,6 @@
 import Foundation
 
-/// 종목 두들 스티커 (한 가지 색 선화). 프리셋 id 는 `sp.<rawValue>`.
+/// 종목 스티커: 운동 소품 · 장비 손그림 두들 (한 가지 색 펜선, 사람 · 인물 그림 없음). 프리셋 id 는 `sp.<rawValue>`.
 ///
 /// 종목마다 대표 아이템(rawValue = `WorkoutCategory` rawValue, 예: `sp.tennis`)이 하나 있고,
 /// 장비 · 소품 아이템(`sp.tennis.ball` …)이 그 뒤에 붙는다.
@@ -23,14 +23,19 @@ enum SportDoodle: String, CaseIterable, Identifiable {
     case runningFinish = "running.finish"
     case gym
     case gymDumbbells = "gym.dumbbells"
+    case gymHexDumbbell = "gym.hexDumbbell"
     case gymKettlebell = "gym.kettlebell"
+    case gymProtein = "gym.protein"
     case gymShaker = "gym.shaker"
     case gymBag = "gym.bag"
+    case gymStringBag = "gym.stringBag"
     case gymJumpRope = "gym.jumpRope"
+    case gymGloves = "gym.gloves"
     // 필라테스 · 요가
     case pilates
     case pilatesMat = "pilates.mat"
     case pilatesBall = "pilates.ball"
+    case pilatesBosu = "pilates.bosu"
     case yoga
     case yogaBreath = "yoga.breath"
     // 수영 · 아웃도어
@@ -40,6 +45,7 @@ enum SportDoodle: String, CaseIterable, Identifiable {
     case hiking
     case cycling
     case cyclingHelmet = "cycling.helmet"
+    case cyclingIndoor = "cycling.indoor"
     // 구기 · 기타
     case soccer
     case soccerWhistle = "soccer.whistle"
@@ -47,14 +53,30 @@ enum SportDoodle: String, CaseIterable, Identifiable {
     case boxingBag = "boxing.bag"
     case basketball = "basketball.ball"
     case basketballHoop = "basketball.hoop"
+    case basketballCourt = "basketball.court"
     case baseball = "baseball.batBall"
+    case volleyball = "volleyball.ball"
     case golf = "golf.club"
     case golfFlag = "golf.flag"
+    case golfTee = "golf.tee"
     // 공통 운동 소품
     case fitBottle = "fit.bottle"
     case fitHeartbeat = "fit.heartbeat"
     case fitTrophy = "fit.trophy"
     case fitMedal = "fit.medal"
+    case fitRibbon = "fit.ribbon"
+    case fitMegaphone = "fit.megaphone"
+    case fitScoreboard = "fit.scoreboard"
+    case fitTank = "fit.tank"
+    case fitShorts = "fit.shorts"
+    case fitWatch = "fit.watch"
+    case fitHeadphones = "fit.headphones"
+    case fitScale = "fit.scale"
+    case fitTape = "fit.tape"
+    case fitStep = "fit.step"
+    case fitChecklist = "fit.checklist"
+    case fitBanana = "fit.banana"
+    case fitApple = "fit.apple"
     // 새 종목 대표 아이템 (발레 · 피클볼 · 걷기 · 홈트 · 클라이밍 · 크로스핏 · 하이록스).
     // 골프 · 농구는 위의 `golf.club` · `basketball.ball` 이 대표 아이템이다.
     case ballet
@@ -62,6 +84,8 @@ enum SportDoodle: String, CaseIterable, Identifiable {
     case walking
     case homeWorkout
     case climbing
+    case climbingChalk = "climbing.chalk"
+    case climbingHolds = "climbing.holds"
     case crossfit
     case hyrox
     case other
@@ -123,6 +147,30 @@ enum SportDoodle: String, CaseIterable, Identifiable {
         case .fitHeartbeat: return "심박"
         case .fitTrophy: return "트로피"
         case .fitMedal: return "메달"
+        case .gymHexDumbbell: return "육각 덤벨"
+        case .gymProtein: return "프로틴"
+        case .gymStringBag: return "스트링백"
+        case .gymGloves: return "트레이닝 장갑"
+        case .pilatesBosu: return "보수볼"
+        case .cyclingIndoor: return "실내 사이클"
+        case .basketballCourt: return "농구 코트"
+        case .volleyball: return "배구공"
+        case .golfTee: return "골프 티"
+        case .fitRibbon: return "1등 리본"
+        case .fitMegaphone: return "확성기"
+        case .fitScoreboard: return "점수판"
+        case .fitTank: return "민소매"
+        case .fitShorts: return "쇼츠"
+        case .fitWatch: return "스마트워치"
+        case .fitHeadphones: return "헤드폰"
+        case .fitScale: return "체중계"
+        case .fitTape: return "줄자"
+        case .fitStep: return "스텝박스"
+        case .fitChecklist: return "체크리스트"
+        case .fitBanana: return "바나나"
+        case .fitApple: return "사과"
+        case .climbingChalk: return "초크백"
+        case .climbingHolds: return "암벽 홀드"
         default: return rawValue
         }
     }

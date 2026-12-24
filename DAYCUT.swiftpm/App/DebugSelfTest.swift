@@ -143,6 +143,15 @@ enum DebugSelfTest {
             }
         }
         guard StampPreset.preset(id: "sp.tennis.ball") != nil, StampPreset.preset(id: "sp.gym.kettlebell") != nil else { return "doodle ids" }
+        // 소품 보강 24종 (헬스 · 피트니스 공통 · 구기 · 개별 종목 · 간식)
+        let addedGear = ["gym.hexDumbbell", "gym.protein", "gym.stringBag", "gym.gloves", "pilates.bosu", "cycling.indoor",
+                         "basketball.court", "volleyball.ball", "golf.tee", "fit.ribbon", "fit.megaphone", "fit.scoreboard",
+                         "fit.tank", "fit.shorts", "fit.watch", "fit.headphones", "fit.scale", "fit.tape", "fit.step",
+                         "fit.checklist", "fit.banana", "fit.apple", "climbing.chalk", "climbing.holds"]
+        guard SportDoodle.allCases.count >= 74, addedGear.allSatisfy({ StampPreset.preset(id: "sp.\($0)") != nil }) else { return "added gear doodles" }
+        guard SportDoodle.golfTee.category == .golf, SportDoodle.climbingHolds.category == .climbing, SportDoodle.volleyball.category == .other,
+              SportDoodle.fitApple.title == "사과"
+        else { return "added gear categories" }
         let multi = Dictionary(grouping: SportDoodle.allCases, by: \.category).values.filter { $0.count >= 2 }.count
         guard multi >= 10 else { return "only \(multi) sports with several items" }
         let tennisTab = StampPreset.listed(in: .sport, selectedID: nil, category: .tennis).prefix(4).map(\.id)

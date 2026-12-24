@@ -271,10 +271,11 @@ enum StickerLibrary {
     /// 그림은 `SportStickerShapes` (tools/sport-stickers 에서 자동 생성).
     static func sport(_ doodle: SportDoodle, tone: StampSelection.Tone) -> StickerArt {
         StickerArt(
-            size: CGSize(width: 140, height: 140),
+            size: CGSize(width: 100, height: 100),
             elements: SportStickerShapes.elements(doodle, color: StampRenderer.textColor(tone)),
             outline: 0,
-            displayHeight: 240,
+            // 가는 펜선이라 조금 크게 시작한다 (선 두께 2/100 → 약 5.6px @1080)
+            displayHeight: 280,
             shadow: .glow(tone == .white ? UIColor.black.withAlphaComponent(0.3) : UIColor.white.withAlphaComponent(0.28))
         )
     }

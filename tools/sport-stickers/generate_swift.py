@@ -2,7 +2,7 @@
 Run: python3 -I tools/sport-stickers/generate_swift.py <output.swift>"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from design import DESIGNS, W
+from design import DESIGNS, LINE as W
 
 def num(v):
     s = f"{v:.2f}".rstrip("0").rstrip(".")
@@ -22,8 +22,8 @@ w("// 자동 생성 파일 — 직접 고치지 말고 tools/sport-stickers/desi
 w("// `python3 -I tools/sport-stickers/generate_swift.py DAYCUT.swiftpm/Services/Story/SportStickerArt.swift` 로 다시 만든다.")
 w("import UIKit")
 w("")
-w("/// 종목 두들 스티커 그림: 글자 · 배경판 · 색 채움 없이 한 가지 색 선화.")
-w("/// 좌표는 140×140 단위(위가 y = 0)의 SVG 경로 문자열. 색은 그릴 때 화이트/블랙으로 정한다.")
+w("/// 종목 스티커 그림: 운동 소품 · 장비 손그림 두들. 글자 · 배경판 · 사람 그림 없이 한 가지 색 펜선.")
+w("/// 좌표는 100×100 단위(위가 y = 0, 여백 균일)의 SVG 경로 문자열. 선 두께는 하나. 색은 그릴 때 정한다.")
 w("enum SportStickerShapes {")
 w("    /// 선 하나 (width 0 이면 채움)")
 w("    struct Mark {")
