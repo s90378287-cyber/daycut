@@ -4,12 +4,16 @@ import SwiftUI
 ///
 /// - 탭(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 스탬프를 누를 때마다 캔버스에 하나씩 더 붙는다 (최대 `maxStamps`)
 /// - 붙인 스탬프: 레이어 순서대로 번호 칩 (누르면 선택) · 맨 앞으로 · 삭제 · 모두 지우기
-/// - 선택한 스탬프: 색(화이트/블랙) · 빠른 위치(네 모서리) · 크기 · 회전 되돌리기
+/// - 선택한 스탬프: 문구 직접 쓰기(한글 · ENGLISH) · 색(8색 + 직접 고르기) · 빠른 위치(네 모서리) · 크기 · 회전 되돌리기
+/// - 상단 고정: 스탬프를 길게 누르거나 [상단 고정] → 그 탭 맨 앞에 (기기에 저장, 모든 컷 공통)
 struct StampControls: View {
     @Binding var stamps: [StampSelection]
     @Binding var selectedID: UUID?
     @Binding var group: StampPreset.Group
     let context: StampContext
+
+    /// 상단 고정한 스탬프 id (`StampPins` 형식)
+    @AppStorage(StampPins.storageKey) private var pinnedRaw = ""
 
     /// 한 컷에 붙일 수 있는 스탬프 수
     static let maxStamps = 20
@@ -31,9 +35,11 @@ struct StampControls: View {
                 }
 
                 if group == .sticker {
-                    // 기분(미니 이모티콘)을 맨 위에 따로 묶고, 그 아래 그래픽 스티커
-                    stickerGrid(presets.filter(\.isMood), title: "기분")
-                    stickerGrid(presets.filter { !$0.isMood }, title: "그래픽")
+                    // 상단 고정 → 기분(미니 이모티콘) → 그래픽 스티커
+                    let unpinned = presets.filter { !isPinned($0) }
+                    stickerGrid(presets.filter { isPinned($0) }, title: "고정")
+                    stickerGrid(unpinned.filter(\.isMood), title: "기분")
+                    stickerGrid(unpinned.filter { !$0.isMood }, title: "그래픽")
                 } else if group == .sport {
                     stickerGrid(presets, title: nil)
                 } else {
@@ -53,19 +59,15 @@ struct StampControls: View {
                 layersRow
             }
 
-            section("색", detail: nil) {
-                HStack(spacing: DCSpacing.s) {
-                    ForEach(StampSelection.Tone.allCases) { tone in
-                        let isSelected = selected?.tone == tone
-                        Button {
-                            updateSelected { $0.tone = tone }
-                        } label: {
-                            DCChip(title: tone == .white ? "화이트" : "블랙", isSelected: isSelected)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                        .accessibilityIdentifier("stamp.tone.\(tone.rawValue)")
-                    }
+            if let preset = selectedPreset, preset.allowsCustomText {
+                section("문구", detail: "최대 \(StampSelection.customTextLimit)자 · 비우면 기본 문구예요") {
+                    StampCustomTextField(placeholder: preset.text(for: context), text: customTextBinding)
+                }
+            }
+
+            section("색", detail: colorDetail) {
+                StampColorRow(ink: selected?.ink) { ink in
+                    updateSelected { $0.ink = ink }
                 }
             }
             .disabled(selected == nil)
@@ -172,6 +174,19 @@ struct StampControls: View {
                 .accessibilityIdentifier("stamp.none")
             }
             .tint(DCColor.textPrimary)
+
+            // 고른 스탬프 종류를 그 탭 맨 앞에 고정 (목록에서 길게 눌러도 된다)
+            Button {
+                if let preset = selectedPreset { togglePin(preset) }
+            } label: {
+                let pinned = selectedPreset.map { isPinned($0) } ?? false
+                Label(pinned ? "탭 상단 고정 해제" : "탭 상단에 고정", systemImage: pinned ? "pin.slash" : "pin")
+                    .font(DCFont.caption)
+            }
+            .buttonStyle(.bordered)
+            .tint(DCColor.textPrimary)
+            .disabled(selectedPreset == nil)
+            .accessibilityIdentifier("stamp.pinSelected")
         }
     }
 
@@ -181,7 +196,38 @@ struct StampControls: View {
         stamps.first { $0.id == selectedID }
     }
 
+    private var selectedPreset: StampPreset? {
+        selected.flatMap { StampPreset.preset(id: $0.presetID) }
+    }
+
     private var isFull: Bool { stamps.count >= Self.maxStamps }
+
+    /// 색 칩 옆 안내: 그래픽 스티커는 그림 색은 그대로, 테두리만 바뀐다
+    private var colorDetail: String? {
+        guard let preset = selectedPreset else { return nil }
+        if case .graphic = preset.content { return "그래픽 스티커는 테두리 색만 바뀌어요" }
+        return nil
+    }
+
+    private var customTextBinding: Binding<String> {
+        Binding {
+            selected?.customText ?? ""
+        } set: { text in
+            updateSelected { $0.customText = text.isEmpty ? nil : text }
+        }
+    }
+
+    // MARK: - 상단 고정
+
+    private var pinnedIDs: [String] { StampPins.ids(from: pinnedRaw) }
+
+    private func isPinned(_ preset: StampPreset) -> Bool {
+        pinnedIDs.contains(preset.id)
+    }
+
+    private func togglePin(_ preset: StampPreset) {
+        pinnedRaw = StampPins.toggling(preset.id, in: pinnedRaw)
+    }
 
     private func updateSelected(_ change: (inout StampSelection) -> Void) {
         guard let index = stamps.firstIndex(where: { $0.id == selectedID }) else { return }
@@ -189,7 +235,7 @@ struct StampControls: View {
     }
 
     private func title(of stamp: StampSelection) -> String {
-        StampPreset.preset(id: stamp.presetID)?.text(for: context) ?? stamp.presetID
+        StampPreset.preset(id: stamp.presetID)?.text(for: context, custom: stamp.customText) ?? stamp.presetID
     }
 
     /// 새 스탬프 자리의 가로 비킴 (첫 자리는 정가운데, 그다음은 좌우로 번갈아)
@@ -258,7 +304,7 @@ struct StampControls: View {
     // MARK: - 목록
 
     private var presets: [StampPreset] {
-        StampPreset.listed(in: group, selectedID: selected?.presetID, category: context.category)
+        StampPreset.listed(in: group, selectedID: selected?.presetID, category: context.category, pinned: pinnedIDs)
     }
 
     /// 칩 그림은 칩 바탕에서 잘 보이는 색으로 그린다 (다크 → 화이트, 라이트 → 블랙).
@@ -270,6 +316,7 @@ struct StampControls: View {
     /// 글자 스탬프는 글자 칩, 스티커는 작은 그림 타일. 선택 표시 = 지금 고른 스탬프의 종류.
     private func presetButton(_ preset: StampPreset, thumbnailHeight: CGFloat) -> some View {
         let isSelected = selected?.presetID == preset.id
+        let pinned = isPinned(preset)
         let title = preset.text(for: context)
         return Button {
             add(preset)
@@ -290,12 +337,30 @@ struct StampControls: View {
                     isSelected: isSelected
                 )
             } else {
-                DCChip(title: title, isSelected: isSelected)
+                DCChip(title: title, symbolName: pinned ? "pin.fill" : nil, isSelected: isSelected)
             }
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            // 스티커 타일의 상단 고정 표시 (글자 칩은 칩 안에 핀 아이콘)
+            if pinned, preset.isSticker || preset.group == .dateSport {
+                Image(systemName: "pin.fill")
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.accent)
+                    .padding(DCSpacing.xs)
+                    .accessibilityHidden(true)
+            }
+        }
+        .contextMenu {
+            Button {
+                togglePin(preset)
+            } label: {
+                Label(pinned ? "고정 해제" : "상단 고정", systemImage: pinned ? "pin.slash" : "pin")
+            }
+        }
         .disabled(isFull && !(replacesSelectedDate && preset.group == .dateSport))
         .accessibilityLabel(title)
+        .accessibilityValue(pinned ? "상단 고정" : "")
         .accessibilityHint("눌러서 붙이기")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("stamp.preset.\(preset.id)")

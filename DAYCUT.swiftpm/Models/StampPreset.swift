@@ -85,6 +85,15 @@ struct StampPreset: Identifiable, Hashable {
     var typeface: Typeface = .spaced
     var caption: Caption = .number
 
+    /// 직접 쓴 문구로 본문을 바꿀 수 있는 스탬프인지 (한글 · ENGLISH 탭 글자 스탬프)
+    var allowsCustomText: Bool { group == .korean || group == .english }
+
+    /// 스탬프 본문 글자. 한글 · ENGLISH 스탬프에 직접 쓴 문구가 있으면 그 문구 (캔버스 · 내보내기 모두 같은 글자).
+    func text(for context: StampContext, custom: String?) -> String {
+        if allowsCustomText, let custom = StampSelection.cleanedCustomText(custom) { return custom }
+        return text(for: context)
+    }
+
     /// 스탬프에 들어가는 글자 (그래픽 · 종목 스티커는 이름)
     func text(for context: StampContext) -> String {
         switch content {
@@ -267,24 +276,32 @@ extension StampPreset {
     }
 
     /// 편집기 탭에 보이는 스탬프. 숨긴 스탬프라도 지금 고른 것이면 보여 준다.
-    /// 종목 탭은 이 기록의 종목 스티커(대표 아이템 먼저, 그다음 장비 · 소품)를 맨 앞에 둔다.
-    static func listed(in group: StampPreset.Group, selectedID: String?, category: WorkoutCategory?) -> [StampPreset] {
-        let presets = all.filter { $0.group == group && ($0.listed || $0.id == selectedID) }
-        guard group == .sport, let category else { return presets }
-        func doodle(_ preset: StampPreset) -> SportDoodle? {
-            if case .sport(let doodle) = preset.content { return doodle }
-            return nil
+    /// 상단 고정(`pinned`, 고정한 순서)한 스탬프를 맨 앞에 두고,
+    /// 종목 탭은 그다음 이 기록의 종목 스티커(대표 아이템 먼저, 그다음 장비 · 소품)를 둔다.
+    static func listed(
+        in group: StampPreset.Group, selectedID: String?, category: WorkoutCategory?, pinned: [String] = []
+    ) -> [StampPreset] {
+        var presets = all.filter { $0.group == group && ($0.listed || $0.id == selectedID) }
+        if group == .sport, let category {
+            func doodle(_ preset: StampPreset) -> SportDoodle? {
+                if case .sport(let doodle) = preset.content { return doodle }
+                return nil
+            }
+            let mine = presets.filter { doodle($0)?.category == category }
+            let lead = mine.filter { doodle($0)?.isRepresentative == true } + mine.filter { doodle($0)?.isRepresentative != true }
+            presets = lead + presets.filter { doodle($0)?.category != category }
         }
-        let mine = presets.filter { doodle($0)?.category == category }
-        let lead = mine.filter { doodle($0)?.isRepresentative == true } + mine.filter { doodle($0)?.isRepresentative != true }
-        return lead + presets.filter { doodle($0)?.category != category }
+        let top = pinned.compactMap { id in presets.first { $0.id == id } }
+        return top + presets.filter { !pinned.contains($0.id) }
     }
 }
 
-/// 컷에 붙인 스탬프 하나 (종류 · 색 · 위치 · 크기 · 회전). 한 컷에 여러 개를 붙일 수 있다.
+/// 컷에 붙인 스탬프 하나 (종류 · 색 · 위치 · 크기 · 회전 · 직접 쓴 문구). 한 컷에 여러 개를 붙일 수 있다.
 ///
 /// 저장 파일(JSON)에 들어간다. 예전 파일에는 `presetID` · `tone` · `position` 만 있다 →
 /// 나머지는 기본값으로 읽는다 (`x` · `y` 가 없으면 `position` 모서리에 그린다).
+/// 색: `tone`(white · black) 은 그대로 두고, 그 밖의 색은 `color`("#RRGGBB")에 넣는다.
+/// 이때 `tone` 은 그 색과 가까운 밝기(밝으면 white)로 맞춰 두어, `color` 를 모르는 예전 앱도 비슷하게 그린다.
 struct StampSelection: Codable, Hashable, Identifiable {
     enum Tone: String, Codable, CaseIterable, Identifiable {
         case white
@@ -320,6 +337,13 @@ struct StampSelection: Codable, Hashable, Identifiable {
     var scale: Double
     /// 회전 (라디안, 화면에서 시계 방향이 +)
     var rotation: Double
+    /// 화이트 · 블랙 밖의 색 ("#RRGGBB"). nil 이면 `tone` 색.
+    var color: String?
+    /// 한글 · ENGLISH 스탬프에 직접 쓴 문구. nil(또는 빈 글자)이면 스탬프 기본 문구.
+    var customText: String?
+
+    /// 직접 쓴 문구 최대 글자 수
+    static let customTextLimit = 20
 
     init(
         id: UUID = UUID(),
@@ -329,7 +353,9 @@ struct StampSelection: Codable, Hashable, Identifiable {
         x: Double? = nil,
         y: Double? = nil,
         scale: Double = 1,
-        rotation: Double = 0
+        rotation: Double = 0,
+        color: String? = nil,
+        customText: String? = nil
     ) {
         self.id = id
         self.presetID = presetID
@@ -339,10 +365,12 @@ struct StampSelection: Codable, Hashable, Identifiable {
         self.y = y
         self.scale = scale
         self.rotation = rotation
+        self.color = color.flatMap { StampInk(hex: $0)?.hex }
+        self.customText = customText
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, presetID, tone, position, x, y, scale, rotation
+        case id, presetID, tone, position, x, y, scale, rotation, color, customText
     }
 
     init(from decoder: Decoder) throws {
@@ -357,6 +385,36 @@ struct StampSelection: Codable, Hashable, Identifiable {
         scale = rawScale.isFinite ? min(max(rawScale, Self.scaleRange.lowerBound), Self.scaleRange.upperBound) : 1
         let rawRotation = try container.decodeIfPresent(Double.self, forKey: .rotation) ?? 0
         rotation = rawRotation.isFinite ? rawRotation : 0
+        // 모르는 형식의 색 · 문구는 버리고 기본(tone 색 · 기본 문구)으로 읽는다
+        color = (try? container.decodeIfPresent(String.self, forKey: .color)).flatMap { $0 }.flatMap { StampInk(hex: $0)?.hex }
+        customText = (try? container.decodeIfPresent(String.self, forKey: .customText)).flatMap { $0 }
+    }
+
+    /// 스탬프 색. `color` 가 있으면 그 색, 없으면 `tone`(화이트 · 블랙).
+    /// 화이트 · 블랙으로 바꾸면 `color` 를 비우고 `tone` 만 남긴다 (예전 파일과 같은 모양).
+    var ink: StampInk {
+        get { color.flatMap { StampInk(hex: $0) } ?? StampInk(tone) }
+        set {
+            if newValue == StampInk(.white) {
+                tone = .white
+                color = nil
+            } else if newValue == StampInk(.black) {
+                tone = .black
+                color = nil
+            } else {
+                tone = newValue.nearestTone
+                color = newValue.hex
+            }
+        }
+    }
+
+    /// 직접 쓴 문구를 한 줄 · 앞뒤 공백 없이 · 최대 글자 수까지로 다듬는다. 남는 글자가 없으면 nil.
+    static func cleanedCustomText(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let oneLine = raw.components(separatedBy: .newlines).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !oneLine.isEmpty else { return nil }
+        return String(oneLine.prefix(customTextLimit))
     }
 
     /// 자유 위치(x · y)가 정해져 있는지
@@ -371,13 +429,19 @@ struct StampSelection: Codable, Hashable, Identifiable {
         [StampSelection(presetID: "date.only", tone: .white, position: .bottomLeading)]
     }
 
-    /// 편집기에서 스탬프를 새로 붙일 때의 선택 (새 id). 색 · 모서리는 지금 고른 스탬프를 따른다.
+    /// 편집기에서 스탬프를 새로 붙일 때의 선택 (새 id). 색(직접 고른 색 포함) · 모서리는 지금 고른 스탬프를 따른다.
+    /// 직접 쓴 문구는 따라가지 않는다 (새 스탬프는 기본 문구로 시작).
     /// 색: 종목 두들 스티커는 어두운 사진 위에서 바로 보이게 화이트 선으로 시작한다
     /// (다른 스탬프 · 없음에서 종목 스티커로 넘어올 때). 종목 스티커끼리 바꿀 때와 그 밖의 스탬프는 지금 색을 유지한다.
     static func selecting(_ preset: StampPreset, from current: StampSelection?) -> StampSelection {
         let wasSport = current.flatMap { StampPreset.preset(id: $0.presetID) }?.group == .sport
-        let tone: Tone = preset.group == .sport && !wasSport ? .white : (current?.tone ?? StampSelection.default.tone)
-        return StampSelection(presetID: preset.id, tone: tone, position: current?.position ?? StampSelection.default.position)
+        var stamp = StampSelection(presetID: preset.id, tone: StampSelection.default.tone, position: current?.position ?? StampSelection.default.position)
+        if preset.group == .sport && !wasSport {
+            stamp.ink = StampInk(.white)
+        } else if let current {
+            stamp.ink = current.ink
+        }
+        return stamp
     }
 }
 
@@ -417,5 +481,140 @@ enum StampFormat {
     /// "2026.12.17 THU"
     static func dateLine(_ day: CutDay, calendar: Calendar = .daycut) -> String {
         dotDate(day) + " " + weekday(day, calendar: calendar)
+    }
+}
+
+/// 스탬프 색 (8비트 RGB). 화이트 · 블랙은 예전 `Tone` 색과 같다.
+struct StampInk: Hashable {
+    var red: UInt8
+    var green: UInt8
+    var blue: UInt8
+
+    init(red: UInt8, green: UInt8, blue: UInt8) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    /// 0~1 실수 RGB (색 고르기 화면에서 받은 색)
+    init(unitRed red: Double, green: Double, blue: Double) {
+        func byte(_ value: Double) -> UInt8 {
+            guard value.isFinite else { return 0 }
+            return UInt8((min(max(value, 0), 1) * 255).rounded())
+        }
+        self.init(red: byte(red), green: byte(green), blue: byte(blue))
+    }
+
+    init(_ tone: StampSelection.Tone) {
+        switch tone {
+        case .white: self.init(red: 255, green: 255, blue: 255)
+        case .black: self.init(red: 10, green: 10, blue: 10)
+        }
+    }
+
+    /// "#RRGGBB" · "RRGGBB" (대소문자 무관). 그 밖의 형식이면 nil.
+    init?(hex: String) {
+        var digits = hex.trimmingCharacters(in: .whitespaces)
+        if digits.hasPrefix("#") { digits.removeFirst() }
+        guard digits.count == 6, digits.allSatisfy(\.isHexDigit), let value = UInt32(digits, radix: 16) else { return nil }
+        self.init(red: UInt8((value >> 16) & 0xFF), green: UInt8((value >> 8) & 0xFF), blue: UInt8(value & 0xFF))
+    }
+
+    /// "#RRGGBB" (대문자)
+    var hex: String { String(format: "#%02X%02X%02X", red, green, blue) }
+
+    /// 상대 휘도 (sRGB, 0~1)
+    var luminance: Double {
+        func linear(_ byte: UInt8) -> Double {
+            let c = Double(byte) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    /// 밝은 색인지 (밝으면 둘레 그림자를 어둡게, 알약 · 달력 위 글자를 검게)
+    var isLight: Bool { luminance >= 0.3 }
+
+    /// 예전 앱이 읽는 `tone` (밝으면 white)
+    var nearestTone: StampSelection.Tone { isLight ? .white : .black }
+}
+
+/// 스탬프 색 고르기 칩 (화이트 · 블랙 + 포인트 색 6개). rawValue 는 화면 식별자에 쓰인다.
+/// 화이트 · 블랙 칩의 식별자는 예전 그대로 `stamp.tone.white` · `stamp.tone.black`.
+enum StampColorPreset: String, CaseIterable, Identifiable {
+    case white
+    case black
+    case lime
+    case coral
+    case sky
+    case yellow
+    case orange
+    case lavender
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .white: return "화이트"
+        case .black: return "블랙"
+        case .lime: return "네온 라임"
+        case .coral: return "코랄 핑크"
+        case .sky: return "스카이 블루"
+        case .yellow: return "웜 옐로"
+        case .orange: return "오렌지"
+        case .lavender: return "라벤더"
+        }
+    }
+
+    var ink: StampInk {
+        switch self {
+        case .white: return StampInk(.white)
+        case .black: return StampInk(.black)
+        case .lime: return StampInk(red: 200, green: 255, blue: 61)
+        case .coral: return StampInk(red: 255, green: 111, blue: 145)
+        case .sky: return StampInk(red: 91, green: 200, blue: 255)
+        case .yellow: return StampInk(red: 255, green: 210, blue: 63)
+        case .orange: return StampInk(red: 255, green: 138, blue: 31)
+        case .lavender: return StampInk(red: 183, green: 156, blue: 255)
+        }
+    }
+
+    /// 화면 식별자
+    var accessibilityID: String {
+        switch self {
+        case .white, .black: return "stamp.tone.\(rawValue)"
+        default: return "stamp.color.\(rawValue)"
+        }
+    }
+
+    /// 이 색과 같은 칩 (직접 고른 색이면 nil)
+    static func matching(_ ink: StampInk) -> StampColorPreset? {
+        allCases.first { $0.ink == ink }
+    }
+}
+
+/// 편집기 탭 상단 고정(즐겨찾기) 스탬프 id 목록. 기기에 저장한다 (UserDefaults 문자열 하나, 컷 파일과 무관).
+/// 저장 형식: 고정한 순서대로 id 를 줄바꿈으로 잇는다 (최근에 고정한 것이 앞).
+enum StampPins {
+    static let storageKey = "stamp.pinnedPresetIDs"
+
+    static func ids(from raw: String) -> [String] {
+        var seen = Set<String>()
+        return raw.split(separator: "\n").map(String.init).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
+    static func raw(from ids: [String]) -> String {
+        ids.joined(separator: "\n")
+    }
+
+    /// 고정 ↔ 해제. 새로 고정하면 맨 앞에 넣는다.
+    static func toggling(_ id: String, in raw: String) -> String {
+        var list = ids(from: raw)
+        if let index = list.firstIndex(of: id) {
+            list.remove(at: index)
+        } else {
+            list.insert(id, at: 0)
+        }
+        return self.raw(from: list)
     }
 }
