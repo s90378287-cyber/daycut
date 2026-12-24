@@ -402,8 +402,10 @@ final class DaycutUITests: XCTestCase {
         XCTAssertEqual(showStamps.value as? String, "1", "붙였던 스티커 그대로 표시가 기본으로 켜져 있지 않아요")
         shot("recap-options")
         make.tap()
-        // 영상을 만드는 동안은 앱이 바빠 화면 읽기 한 번이 오래 걸린다 → 버튼만, 드문드문 확인한다
-        XCTAssertTrue(waitForButton("recap.saveToPhotos", timeout: 300), "월간 영상을 만들지 못했어요")
+        // 영상을 만드는 동안은 앱이 바빠 화면 읽기 한 번이 오래 걸린다 → 버튼만, 드문드문 확인한다.
+        // 오류 알림이 뜨면 기다리지 않고 그 문구로 실패한다
+        XCTAssertTrue(waitForButton("recap.saveToPhotos", timeout: 300),
+                      "월간 영상을 만들지 못했어요: \(app.alerts.firstMatch.exists ? app.alerts.firstMatch.debugDescription : "알림 없음 · 시간 초과")")
         XCTAssertTrue(element("recap.share").exists, "SNS 공유 버튼이 없어요")
         XCTAssertFalse(app.alerts.firstMatch.exists, "영상 만들기에서 오류 알림이 떴어요: \(app.alerts.firstMatch.label)")
         shot("recap-made")
@@ -634,12 +636,14 @@ final class DaycutUITests: XCTestCase {
     }
 
     /// 앱이 오래 바쁠 때(월간 영상 만들기) 쓰는 기다리기: 모든 요소(`descendants(.any)`)가 아니라 그 버튼만,
-    /// 5초 간격으로 확인해 화면 읽기(스냅숏) 횟수를 줄인다
+    /// 5초 간격으로 확인해 화면 읽기(스냅숏) 횟수를 줄인다. 오류 알림이 뜨면 더 기다리지 않고 false.
     private func waitForButton(_ identifier: String, timeout: TimeInterval) -> Bool {
         let button = app.buttons[identifier].firstMatch
+        let alert = app.alerts.firstMatch
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
             if button.exists { return true }
+            if alert.exists { return false }
             sleep(5)
         } while Date() < deadline
         return button.exists

@@ -58,6 +58,8 @@ enum StoryComposer {
 
     struct ComposeError: LocalizedError, CustomStringConvertible {
         let reason: String
+        /// 내보내기 세션 실패처럼 같은 입력으로 다시 해 볼 만한 오류인지
+        var retryable = false
         var errorDescription: String? { "영상을 만들지 못했어요. (\(reason))" }
         var description: String { "ComposeError(\(reason))" }
     }
@@ -106,7 +108,19 @@ enum StoryComposer {
     // MARK: - 내보내기
 
     /// 합성해서 MP4 로 내보낸다.
+    /// 내보내기 세션이 실패하면(시뮬레이터 · 기기의 영상 디코더가 잠깐 -11821 등으로 실패할 때가 있다)
+    /// 처음부터 다시 합성해 한 번 더 내보낸다. 두 번째도 실패하면 그 오류를 던진다.
     static func export(_ segments: [Segment], options: Options, to outputURL: URL) async throws {
+        do {
+            try await exportOnce(segments, options: options, to: outputURL)
+        } catch let error as ComposeError where error.retryable {
+            print("[composer] \(error.reason) — retrying the export once")
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            try await exportOnce(segments, options: options, to: outputURL)
+        }
+    }
+
+    private static func exportOnce(_ segments: [Segment], options: Options, to outputURL: URL) async throws {
         let built = try await build(segments, options: options, withOverlays: true)
         defer { built.temporaryFiles.forEach { try? FileManager.default.removeItem(at: $0) } }
 
@@ -122,7 +136,8 @@ enum StoryComposer {
         await session.export()
         guard session.status == .completed else {
             try? FileManager.default.removeItem(at: outputURL)
-            throw ComposeError(reason: "export: " + (session.error.map(describe) ?? "status \(session.status.rawValue)"))
+            throw ComposeError(reason: "export: " + (session.error.map(describe) ?? "status \(session.status.rawValue)"),
+                               retryable: session.status == .failed)
         }
     }
 
