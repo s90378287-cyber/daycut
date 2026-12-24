@@ -271,7 +271,8 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.preset.ko.monthCount").exists, "이번 달 N번째 스탬프가 없어요")
         XCTAssertTrue(element("stamp.preset.ko.ounwan").label == "오운완", "오운완 끝에 마침표가 남아 있어요: \(element("stamp.preset.ko.ounwan").label)")
         shot("stamp-editor")
-        // 스티커 탭: 기분 · 효과 · 데코 묶음 칩. 처음은 기분 (기존 기분 스티커 7종 + 표정 · 손 두들)
+
+        // 스티커 탭: 기분 · 블롭 · 효과 · 데코 묶음 칩. 처음은 기분 (기존 기분 스티커 7종 + 표정 · 손 두들)
         tapControl(element("stamp.group.sticker"))
         XCTAssertTrue(element("stamp.preset.st.shock").waitForExistence(timeout: 10), "스티커 목록이 없어요")
         XCTAssertTrue(waitFor { self.element("stamp.shelf.mood").isSelected }, "스티커 탭이 기분 묶음으로 시작하지 않았어요")
@@ -293,6 +294,13 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.preset.st.pixelHeart").waitForExistence(timeout: 10), "픽셀 하트 스티커가 없어요")
         XCTAssertTrue(element("stamp.preset.st.starsTrio").exists, "데코 두들(별 셋)이 없어요")
         shot("stamp-sticker-deco")
+        // 블롭 묶음: 말랑한 표정 블롭 (기분 · 데코 스티커는 안 섞인다)
+        tapControl(element("stamp.shelf.blob"))
+        XCTAssertTrue(element("stamp.preset.st.blobSmile").waitForExistence(timeout: 10), "블롭 묶음에 활짝 블롭이 없어요")
+        // 목록은 화면에 보이는 칸만 만든다 → 맨 윗줄 블롭으로 확인 (뒤쪽 악마 · 선글라스는 스크롤해야 생긴다)
+        XCTAssertTrue(element("stamp.preset.st.blobDazed").exists, "블롭 묶음에 멍한 블롭이 없어요")
+        XCTAssertFalse(element("stamp.preset.st.starsTrio").exists, "블롭 묶음에 데코 스티커가 섞여 있어요")
+        shot("stamp-sticker-blob")
 
         // 종목 탭: 이 기록의 종목(헬스)이 맨 앞, 테니스 · 복싱 등 12종 이상
         tapControl(element("stamp.group.sport"))

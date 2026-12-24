@@ -243,10 +243,11 @@ struct StampContext: Hashable {
 
 extension StampPreset {
     /// 스티커 탭: 기존 그래픽 스티커(`st.battery` …) + 두들 라이브러리(`st.smile` …). 편집기는 묶음(기분 · 효과 · 데코)별로 보여 준다.
+    /// 숨긴 두들(`st.bangs` · `st.questions`)은 `listed = false` — 예전 컷은 그대로 그린다.
     static let stickers: [StampPreset] = GraphicSticker.allCases.map {
         StampPreset(id: "st.\($0.rawValue)", group: .sticker, content: .graphic($0))
     } + DoodleSticker.allCases.map {
-        StampPreset(id: "st.\($0.rawValue)", group: .sticker, content: .doodle($0))
+        StampPreset(id: "st.\($0.rawValue)", group: .sticker, content: .doodle($0), listed: $0.isListed)
     }
 
     /// 종목 두들 스티커: 종목 대표 아이템(`sp.<종목>`) + 장비 · 소품 아이템(`sp.tennis.ball` …)
