@@ -1,4 +1,4 @@
-"""DAYCUT 스티커 탭 두들 라이브러리 (기분 · 효과 · 데코 60종). 오리지널 좌표 벡터 (외부 이미지 복제 · 트레이싱 없음).
+"""DAYCUT 스티커 탭 두들 라이브러리 (기분 · 효과 · 데코 60종 + 블롭 표정 23종). 오리지널 좌표 벡터 (외부 이미지 복제 · 트레이싱 없음).
 그림은 140 x 140 단위로 그리고(위가 y = 0), 맨 아래 `normalized` 가 100 x 100 · 같은 여백 · 같은 선 두께로 맞춘다.
 요소
   ("line", d, dash)      스탬프 색(잉크) 선
@@ -22,6 +22,7 @@ P, ellipse, circle, rrect, poly, seg, arc, star, rot, scale, chain = (
 
 LINE = 2.4      # 기분 · 데코 두들 선 두께 (100 단위)
 LINE_FX = 2.9   # 효과(만화 마크) 테두리 선 두께
+LINE_BLOB = 3.0 # 블롭 표정 손그림 선 두께 (굵게)
 PAD = 6.0
 
 BLUE, YELLOW, RED, PINK, GREEN, PURPLE = "#6EC6FF", "#FFD43B", "#FF5A5F", "#FF8FB3", "#5BD27A", "#B58CFF"
@@ -30,7 +31,7 @@ GRAY, WHITE, LIGHTPINK, ORANGE = "#E4E4EA", "#FFFFFF", "#FFC6DA", "#FFA94D"
 CREAM, PEACH, SKY, LAVENDER, LEAF = "#FFF1D2", "#FFCFA8", "#BFE4FF", "#CDB8FF", "#8BD48A"
 PALE, BULB, COFFEE, CAKE, MOUTH, LID = "#EAF4FF", "#FFF0A8", "#C98B5A", "#FFE3A8", "#FF7A7A", "#E6DED3"
 # 채움 위 안쪽 디테일 선 · 점 (스탬프 색과 상관없이 고정)
-DETAIL = "#3A2E2A"
+DETAIL = "#3B2926"
 
 def L(d, dash=None): return ("line", d, dash)
 def F(d): return ("fill", d)
@@ -605,6 +606,219 @@ def _map_d(d, tf):
                 out.append(f"{f1(x)} {f1(y)}")
     return " ".join(out)
 
+# ================================================================== 4. 블롭 표정 (말랑한 덩어리 + 손그림 표정)
+# 외곽선 없는 플랫 단색 덩어리 + 진한 차콜(DETAIL) 굵은 손그림 표정. 스탬프 색과 상관없이 색 · 표정 고정.
+
+B_LPINK, B_HPINK, B_YELLOW, B_LAVENDER, B_ORANGE = "#F2A7C7", "#EA5B93", "#F7E93F", "#B69ED4", "#EE8C2F"
+B_SKY, B_LIME, B_APRICOT, B_RED = "#4EC3DC", "#C2DC83", "#F3A896", "#E04E22"
+B_WHITE, B_TEAR, B_GOLD = "#FFFFFF", "#7FD3F0", "#FFD84D"
+
+def _smooth_closed(pts):
+    """점들을 지나는 부드러운 닫힌 곡선 (Catmull-Rom → 3차 베지어)"""
+    n = len(pts)
+    p = P().M(*pts[0])
+    for i in range(n):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[(i + 1) % n], pts[(i + 2) % n]
+        p.C(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+            p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1])
+    return p.Z().d()
+
+# 블롭 실루엣 6종: (가로 반지름, 세로 반지름, 기울기, 8방향 반지름 배율(오른쪽부터 시계 방향))
+_SHAPES = [
+    (54, 50, 0, [1.00, 1.03, 0.97, 1.02, 1.01, 0.96, 1.02, 0.99]),    # 0 몽글한 동그라미
+    (58, 45, -6, [1.00, 0.97, 1.04, 0.96, 1.03, 1.00, 0.94, 1.03]),   # 1 납작한 조약돌
+    (48, 54, 4, [1.00, 1.05, 1.06, 1.04, 0.98, 0.93, 0.95, 0.96]),    # 2 아래가 통통한 달걀
+    (56, 48, 3, [1.05, 0.95, 1.00, 1.07, 0.95, 1.03, 0.97, 1.00]),    # 3 울퉁불퉁 덩어리
+    (55, 47, -3, [0.96, 1.06, 1.00, 0.93, 1.04, 1.06, 0.96, 1.00]),   # 4 콩 모양
+    (52, 52, 8, [1.03, 0.97, 1.05, 0.98, 0.99, 1.04, 0.95, 1.02]),    # 5 살짝 기운 둥근 덩어리
+]
+
+def body(shape, color, cx=70, cy=74):
+    rx, ry, tilt, ms = _SHAPES[shape]
+    t = math.radians(tilt)
+    pts = []
+    for i, m in enumerate(ms):
+        a = math.radians(i * 45)
+        x, y = rx * m * math.cos(a), ry * m * math.sin(a)
+        pts.append((cx + x * math.cos(t) - y * math.sin(t), cy + x * math.sin(t) + y * math.cos(t)))
+    return [A(_smooth_closed(pts), color)]
+
+# 표정 조각 (모두 DETAIL 색 손그림 선 · 점)
+def bd(x, y, r=4.6): return DF(ellipse(x, y, r * 0.92, r * 1.08))
+def bline(*pts):
+    """살짝 휜 손그림 선 (점 사이를 2차 곡선으로, 가운데가 조금 처진다)"""
+    p = P().M(*pts[0])
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        p.Q((x0 + x1) / 2 + 0.8, (y0 + y1) / 2 + 1.2, x1, y1)
+    return D(p.d())
+def bcurve(x0, y0, cx, cy, x1, y1): return D(P().M(x0, y0).Q(cx, cy, x1, y1).d())
+def blush(x, y, color=B_HPINK): return A(ellipse(x, y, 7, 4.2), color)
+def hl(x, y, r=1.6): return A(circle(x, y, r), B_WHITE)
+
+# ---- 기쁨 · 해피
+def blob_smile():
+    """활짝 스마일"""
+    mouth = P().M(50, 82).Q(70, 80, 91, 81).Q(89, 104, 70, 105).Q(51, 104, 50, 82).Z().d()
+    return body(0, B_LPINK) + [bd(54, 64), bd(87, 63), DF(mouth), A(ellipse(70, 97, 9, 5), B_HPINK),
+                               blush(42, 80, B_HPINK), blush(99, 79, B_HPINK)]
+
+def blob_smirk():
+    """씩 웃는 곁눈"""
+    return body(1, B_APRICOT) + [
+        D(ellipse(54, 66, 8, 6)), D(ellipse(84, 65, 8, 6)), bd(59, 66, 3.6), bd(89, 65, 3.6),
+        bcurve(60, 88, 76, 94, 90, 82), bcurve(88, 79, 92, 82, 94, 86)]
+
+def blob_dazed():
+    """멍한 윙크 · 미소"""
+    return body(5, B_SKY) + [bd(55, 66, 4.2), bline((80, 66), (93, 65)), bcurve(62, 90, 70, 95, 78, 89)]
+
+def blob_calm():
+    """순한 반달눈 미소"""
+    return body(0, B_YELLOW) + [bcurve(45, 68, 54, 58, 63, 68), bcurve(77, 67, 86, 57, 95, 67),
+                                bcurve(60, 85, 70, 95, 81, 84), blush(43, 80, B_APRICOT), blush(98, 79, B_APRICOT)]
+
+def blob_beam():
+    """동그란 눈 방긋"""
+    mouth = P().M(60, 84).Q(70, 83, 81, 84).Q(79, 97, 70, 97).Q(61, 97, 60, 84).Z().d()
+    return body(2, B_ORANGE) + [bd(55, 66, 6.4), bd(86, 66, 6.4), hl(57.5, 63), hl(88.5, 63), DF(mouth)]
+
+def blob_flower():
+    """꽃화관 스마일"""
+    els = body(4, B_RED)
+    for i, (x, y, petal) in enumerate(((34, 38, B_WHITE), (52, 27, B_YELLOW), (71, 23, B_WHITE), (90, 26, B_LPINK), (107, 36, B_WHITE))):
+        for k in range(5):
+            a = math.radians(k * 72 - 90 + i * 12)
+            els.append(A(circle(x + 6.4 * math.cos(a), y + 6.4 * math.sin(a), 5.2), petal))
+        els.append(A(circle(x, y, 3.8), B_ORANGE if petal != B_YELLOW else B_WHITE))
+    els += [A(P().M(44, 33).Q(50, 25, 58, 29).Q(52, 33, 44, 33).Z().d(), B_LIME),
+            A(P().M(81, 24).Q(88, 17, 95, 22).Q(88, 27, 81, 24).Z().d(), B_LIME)]
+    return els + [bd(55, 70), bd(86, 70), bcurve(58, 88, 71, 100, 84, 87)]
+
+# ---- 시크 · 무표정
+def blob_blank():
+    """일자입 무표정"""
+    return body(3, B_YELLOW) + [bd(54, 67), bd(87, 66), bline((59, 89), (83, 88))]
+
+def blob_chic():
+    """시크한 코 + 눈썹"""
+    return body(1, B_LAVENDER) + [
+        bline((42, 56), (60, 54)), bline((80, 53), (98, 55)),
+        bline((45, 66), (59, 66)), bline((82, 65), (96, 65)),
+        D(P().M(71, 66).Q(68, 78, 66, 82).Q(71, 84, 75, 82).d()), bline((64, 93), (78, 92))]
+
+def blob_sly():
+    """음흉하게 반쯤 감긴 눈"""
+    lid_l = P().M(44, 66).Q(54, 64, 64, 66).Q(62, 73, 54, 73).Q(46, 73, 44, 66).Z().d()
+    lid_r = P().M(78, 65).Q(88, 63, 98, 65).Q(96, 72, 88, 72).Q(80, 72, 78, 65).Z().d()
+    return body(0, B_SKY) + [DF(lid_l), DF(lid_r), bline((43, 63), (65, 64)), bline((77, 62), (99, 63)),
+                             bcurve(56, 86, 76, 96, 92, 84)]
+
+def blob_peace():
+    """평온한 감은 눈"""
+    return body(2, B_APRICOT) + [bcurve(45, 66, 54, 74, 63, 66), bcurve(78, 66, 87, 74, 96, 66),
+                                 bcurve(64, 88, 70, 92, 77, 88), blush(44, 80, B_LPINK), blush(97, 80, B_LPINK)]
+
+# ---- 당황 · 긴장 · 놀람
+def blob_sweat():
+    """물결 입 식은땀"""
+    wave = P().M(54, 90).Q(58, 85, 62, 90).Q(66, 95, 70, 90).Q(74, 85, 78, 90).Q(82, 95, 86, 90).d()
+    return body(4, B_SKY) + [bd(55, 68), bd(86, 68), D(wave), bline((44, 57), (58, 60)), bline((83, 60), (97, 57)),
+                             A(drop(106, 52, 9), B_WHITE)]
+
+def blob_gasp():
+    """크게 벌린 입 O"""
+    return body(5, B_LPINK) + [bd(54, 62), bd(87, 62), DF(ellipse(70, 89, 11, 14)), A(ellipse(70, 94, 6.5, 6), B_HPINK)]
+
+def blob_shock():
+    """깜짝 놀란 입"""
+    return body(0, B_ORANGE) + [
+        A(circle(54, 66, 9), B_WHITE), A(circle(87, 66, 9), B_WHITE), D(circle(54, 66, 9)), D(circle(87, 66, 9)),
+        bd(54, 67, 3.2), bd(87, 67, 3.2), bcurve(44, 51, 52, 45, 62, 49), bcurve(79, 49, 88, 45, 96, 51),
+        DF(ellipse(71, 92, 5.5, 7))]
+
+def blob_starry():
+    """별눈 **"""
+    def asterisk(x, y, r=7.5):
+        return [bline((x - r, y), (x + r, y)), bline((x - r * 0.55, y - r * 0.85), (x + r * 0.55, y + r * 0.85)),
+                bline((x + r * 0.55, y - r * 0.85), (x - r * 0.55, y + r * 0.85))]
+    mouth = P().M(56, 84).Q(70, 82, 85, 84).Q(82, 100, 70, 100).Q(58, 100, 56, 84).Z().d()
+    return body(3, B_RED) + asterisk(54, 66) + asterisk(87, 65) + [DF(mouth), A(ellipse(70, 95, 7, 3.6), B_LPINK)]
+
+# ---- 화남 · 삐짐 · 슬픔
+def blob_angry():
+    """삐딱 눈썹 화남"""
+    return body(1, B_LPINK) + [bline((42, 54), (62, 62)), bline((99, 54), (79, 62)), bd(55, 69), bd(86, 69),
+                               bcurve(58, 94, 70, 84, 83, 94),
+                               # 화남 표시 (네 개의 휜 조각)
+                               D(P().M(83, 38).Q(87, 42, 83, 46).d()), D(P().M(97, 38).Q(93, 42, 97, 46).d()),
+                               D(P().M(86, 35).Q(90, 39, 94, 35).d()), D(P().M(86, 49).Q(90, 45, 94, 49).d())]
+
+def blob_cry():
+    """엉엉 눈물 ㅠ"""
+    def eye(x):
+        return [bline((x - 10, 62), (x + 10, 62)), bline((x - 5, 63), (x - 5, 72)), bline((x + 5, 63), (x + 5, 72))]
+    mouth = P().M(60, 96).Q(70, 82, 81, 96).Q(70, 99, 60, 96).Z().d()
+    return body(0, B_HPINK) + [A(tall_drop(50, 86, 5), B_TEAR), A(tall_drop(91, 86, 5), B_TEAR)] + eye(54) + eye(87) + [DF(mouth)]
+
+def blob_pout():
+    """입 삐죽 시무룩"""
+    return body(4, B_LAVENDER) + [bline((45, 66), (60, 69)), bline((81, 69), (96, 66)),
+                                  D(P().M(64, 92).Q(68, 86, 72, 91).Q(76, 86, 80, 92).d()),
+                                  bcurve(44, 56, 52, 51, 60, 55)]
+
+def blob_sad():
+    """울상 ∩"""
+    return body(2, B_RED) + [bd(55, 68), bd(86, 68), bcurve(44, 58, 52, 52, 61, 56), bcurve(80, 56, 89, 52, 97, 58),
+                             bcurve(58, 96, 70, 82, 83, 96)]
+
+def blob_sob():
+    """삐죽 눈물 · 오열"""
+    return body(3, B_SKY) + [
+        bline((45, 60), (58, 66), (45, 71)), bline((96, 60), (83, 66), (96, 71)),
+        A(drop(46, 84, 6), B_WHITE), A(drop(96, 86, 7), B_WHITE), A(drop(40, 98, 4), B_WHITE),
+        D(P().M(57, 94).Q(61, 88, 65, 93).Q(69, 87, 73, 93).Q(77, 88, 81, 94).d())]
+
+# ---- 캐릭터 · 장난
+def blob_money():
+    """돈눈 $$"""
+    def dollar(x, y):
+        return [D(P().M(x + 5, y - 6).Q(x, y - 10, x - 5, y - 6).Q(x - 7, y - 1, x, y).Q(x + 7, y + 1, x + 5, y + 6)
+                  .Q(x, y + 10, x - 6, y + 6).d()), bline((x, y - 12), (x, y + 12))]
+    mouth = P().M(55, 85).Q(70, 83, 86, 85).Q(82, 99, 70, 99).Q(58, 99, 55, 85).Z().d()
+    return body(5, B_LAVENDER) + dollar(54, 65) + dollar(87, 64) + [DF(mouth), A(rrect(64, 85, 12, 5, 1.5), B_WHITE)]
+
+def blob_angel():
+    """천사 링"""
+    # 링: 바깥 타원 + 반대 방향 안쪽 타원 → 가운데가 뚫린 고리
+    cx, cy, rx, ry, k = 70, 10, 25, 7.5, 0.5523
+    inner = P().M(cx + 16, cy).C(cx + 16, cy - 3.6 * k, cx + 16 * k, cy - 3.6, cx, cy - 3.6) \
+        .C(cx - 16 * k, cy - 3.6, cx - 16, cy - 3.6 * k, cx - 16, cy) \
+        .C(cx - 16, cy + 3.6 * k, cx - 16 * k, cy + 3.6, cx, cy + 3.6) \
+        .C(cx + 16 * k, cy + 3.6, cx + 16, cy + 3.6 * k, cx + 16, cy).Z().d()
+    ring = ellipse(cx, cy, rx, ry) + " " + inner
+    return body(0, B_LIME) + [A(ring, B_GOLD), bcurve(45, 70, 54, 62, 63, 70), bcurve(78, 70, 87, 62, 96, 70),
+                              bcurve(60, 86, 70, 96, 81, 86), blush(43, 82, B_LPINK), blush(98, 82, B_LPINK)]
+
+def blob_devil():
+    """악마 뿔"""
+    horn_l = P().M(34, 50).Q(26, 28, 34, 14).Q(42, 32, 52, 34).Q(42, 40, 34, 50).Z().d()
+    horn_r = P().M(106, 50).Q(114, 28, 106, 14).Q(98, 32, 88, 34).Q(98, 40, 106, 50).Z().d()
+    mouth = P().M(54, 84).Q(70, 90, 88, 82).Q(84, 98, 70, 99).Q(57, 98, 54, 84).Z().d()
+    return [A(horn_l, B_RED), A(horn_r, B_RED)] + body(1, B_RED) + [
+        bline((44, 58), (61, 64)), bline((97, 58), (80, 64)), bd(55, 70, 4.2), bd(86, 70, 4.2), DF(mouth),
+        A(poly([(62, 86), (68, 86), (65, 92)]), B_WHITE), A(poly([(75, 87), (81, 86), (78, 92)]), B_WHITE)]
+
+def blob_shades():
+    """삐뚤 선글라스"""
+    tf = rot(-7, 70, 66)
+    lens_l = P(tf).M(38, 58).L(64, 58).Q(64, 76, 51, 76).Q(38, 76, 38, 58).Z().d()
+    lens_r = P(tf).M(77, 58).L(103, 58).Q(103, 76, 90, 76).Q(77, 76, 77, 58).Z().d()
+    return body(5, B_HPINK) + [DF(lens_l), DF(lens_r), D(P(tf).M(62, 60).Q(70, 56, 79, 60).d()),
+                               D(P(tf).M(36, 59).L(30, 56).d()), D(P(tf).M(105, 59).L(111, 56).d()),
+                               A(P(tf).M(43, 61).L(49, 61).L(44, 68).Z().d(), B_WHITE),
+                               A(P(tf).M(82, 61).L(88, 61).L(83, 68).Z().d(), B_WHITE),
+                               bcurve(60, 92, 74, 97, 87, 88)]
+
 def normalized(elements, width):
     pts = [p for e in elements for p in _points(e[1])]
     x0 = min(p[0] for p in pts); x1 = max(p[0] for p in pts)
@@ -646,5 +860,17 @@ _RAW = [
     ("deco", "loveLetter", love_letter), ("deco", "dropsSide", drops_side), ("deco", "dropsTall", drops_tall),
     ("deco", "bangs", bangs), ("deco", "questions", questions), ("deco", "coffeeHeart", coffee_heart),
     ("deco", "strawberryCake", strawberry_cake),
+    # 블롭 표정 23종 (기쁨 · 시크 · 당황 · 슬픔 · 장난)
+    ("blob", "blobSmile", blob_smile), ("blob", "blobSmirk", blob_smirk), ("blob", "blobDazed", blob_dazed),
+    ("blob", "blobCalm", blob_calm), ("blob", "blobBeam", blob_beam), ("blob", "blobFlower", blob_flower),
+    ("blob", "blobBlank", blob_blank), ("blob", "blobChic", blob_chic), ("blob", "blobSly", blob_sly),
+    ("blob", "blobPeace", blob_peace),
+    ("blob", "blobSweat", blob_sweat), ("blob", "blobGasp", blob_gasp), ("blob", "blobShock", blob_shock),
+    ("blob", "blobStarry", blob_starry),
+    ("blob", "blobAngry", blob_angry), ("blob", "blobCry", blob_cry), ("blob", "blobPout", blob_pout),
+    ("blob", "blobSad", blob_sad), ("blob", "blobSob", blob_sob),
+    ("blob", "blobMoney", blob_money), ("blob", "blobAngel", blob_angel), ("blob", "blobDevil", blob_devil),
+    ("blob", "blobShades", blob_shades),
 ]
-DESIGNS = [(name, shelf, (lambda fn=fn, shelf=shelf: normalized(fn(), LINE_FX if shelf == "effect" else LINE))) for shelf, name, fn in _RAW]
+_WIDTH = {"effect": LINE_FX, "blob": LINE_BLOB}
+DESIGNS = [(name, shelf, (lambda fn=fn, shelf=shelf: normalized(fn(), _WIDTH.get(shelf, LINE)))) for shelf, name, fn in _RAW]

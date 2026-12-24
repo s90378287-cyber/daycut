@@ -211,7 +211,10 @@ struct StampControls: View {
     private var colorDetail: String? {
         guard let preset = selectedPreset else { return nil }
         if case .graphic = preset.content { return "그래픽 스티커는 테두리 색만 바뀌어요" }
-        if case .doodle(let doodle) = preset.content, doodle.isListed { return "채움 색은 그대로, 테두리 색이 바뀌어요" }
+        if case .doodle(let doodle) = preset.content {
+            if doodle.shelf == .blob { return "블롭은 색 · 표정이 그대로예요" }
+            if doodle.isListed { return "채움 색은 그대로, 테두리 색이 바뀌어요" }
+        }
         return nil
     }
 
@@ -372,7 +375,7 @@ struct StampControls: View {
         .accessibilityIdentifier("stamp.preset.\(preset.id)")
     }
 
-    /// 스티커 탭 묶음 칩: 기분 · 효과 · 데코 (식별자 `stamp.shelf.<rawValue>`)
+    /// 스티커 탭 묶음 칩: 기분 · 블롭 · 효과 · 데코 (식별자 `stamp.shelf.<rawValue>`)
     private var shelfPicker: some View {
         HStack(spacing: DCSpacing.xs) {
             ForEach(StickerShelf.allCases) { item in

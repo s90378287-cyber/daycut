@@ -234,8 +234,10 @@ extension DebugSelfTest {
             let otherSide = CGRect(x: isLeading ? 700 : 0, y: 0, width: 380, height: 1920)
             guard p.maxAlpha(in: otherSide) == 0 else { return "\(preset.id): drawn on the opposite side" }
             guard p.maxAlpha(in: CGRect(x: 0, y: 1920 - 180, width: 1080, height: 180)) == 0 else { return "\(preset.id): bottom inset" }
-            // 다이컷 테두리 · 알약 바탕이 고른 색(화이트/블랙)으로 나온다
-            if tone == .white {
+            // 다이컷 테두리 · 알약 바탕이 고른 색(화이트/블랙)으로 나온다 (블롭은 외곽선 없이 색 고정 → 아래 doodleStickerChecks 에서 따로 확인)
+            if case .doodle(let doodle) = preset.content, doodle.shelf == .blob {
+                guard p.contains(in: corner, where: { $0.a > 240 && $0.r < 80 && $0.g < 60 && $0.b < 60 }) else { return "\(preset.id): no blob face" }
+            } else if tone == .white {
                 guard p.containsNearWhite(in: corner) else { return "\(preset.id): no white outline" }
             } else {
                 guard p.containsOpaqueDark(in: corner) else { return "\(preset.id): no black outline" }
@@ -305,7 +307,11 @@ extension DebugSelfTest {
         let sheets: [(String, [StampPreset], Int, CGFloat)] = [
             ("sheet-1-graphic", StampPreset.stickers.filter(\.isGraphic) + StampPreset.dateSport.filter(\.isSticker), 3, 0.8),
             // 스티커 탭 두들 60종 (기분 → 효과 → 데코 순서, 8열)
-            ("sheet-5-doodles", StickerShelf.allCases.flatMap { shelf in StampPreset.stickers.filter { !$0.isGraphic && $0.shelf == shelf } }, 8, 0.42),
+            ("sheet-5-doodles", [StickerShelf.mood, .effect, .deco].flatMap { shelf in
+                StampPreset.stickers.filter { !$0.isGraphic && $0.shelf == shelf }
+            }, 8, 0.42),
+            // 블롭 표정 23종 (6열)
+            ("sheet-6-blobs", StampPreset.stickers.filter { !$0.isGraphic && $0.shelf == .blob }, 6, 0.55),
             // 종목 스티커 74종(운동 소품 · 장비 두들)을 한 장에 (8열)
             ("sheet-2-sport", StampPreset.sports, 8, 0.45),
             ("sheet-3-text", (StampPreset.korean + StampPreset.english + StampPreset.dateSport.filter { !$0.isSticker }).filter(\.listed), 2, 0.6),
@@ -502,10 +508,17 @@ extension DebugSelfTest {
     // MARK: - 스티커 탭 두들 라이브러리 (기분 · 효과 · 데코)
 
     static func doodleStickerChecks() -> String? {
-        // 60종 = 기분 15 · 효과 20 · 데코 25, 기존 그래픽 스티커 rawValue · 프리셋 id 와 겹치지 않는다
-        guard DoodleSticker.allCases.count == 60 else { return "doodle count \(DoodleSticker.allCases.count)" }
+        // 83종 = 기분 15 · 블롭 23 · 효과 20 · 데코 25, 기존 그래픽 스티커 rawValue · 프리셋 id 와 겹치지 않는다
+        guard DoodleSticker.allCases.count == 83 else { return "doodle count \(DoodleSticker.allCases.count)" }
         let counts = StickerShelf.allCases.map { shelf in DoodleSticker.allCases.filter { $0.shelf == shelf }.count }
-        guard counts == [15, 20, 25] else { return "shelf counts \(counts)" }
+        guard counts == [15, 23, 20, 25] else { return "shelf counts \(counts)" }
+        // 블롭은 모두 `blob` 으로 시작하는 새 rawValue, 예전 60종 rawValue(저장 파일)는 그대로
+        let blobs = DoodleSticker.allCases.filter { $0.shelf == .blob }
+        guard blobs.allSatisfy({ $0.rawValue.hasPrefix("blob") }), blobs.allSatisfy(\.isListed),
+              DoodleSticker.allCases.prefix(60).allSatisfy({ !$0.rawValue.hasPrefix("blob") }),
+              DoodleSticker(rawValue: "smile") == .smile, DoodleSticker(rawValue: "fxBoom") == .fxBoom,
+              DoodleSticker(rawValue: "strawberryCake") == .strawberryCake
+        else { return "blob raw values / old raw values" }
         let graphicRaws = Set(GraphicSticker.allCases.map(\.rawValue))
         guard graphicRaws.isDisjoint(with: DoodleSticker.allCases.map(\.rawValue)) else { return "doodle raw collides with graphic" }
         guard Set(StampPreset.all.map(\.id)).count == StampPreset.all.count else { return "duplicate preset id" }
@@ -554,7 +567,16 @@ extension DebugSelfTest {
                         if stroke == ink.uiColor { inkStrokes += 1 }
                     }
                 }
-                guard inkStrokes >= 1 else { return "st.\(doodle.rawValue): no stamp-color lines" }
+                // 블롭: 외곽선 없음 → 스탬프 색을 따르는 조각이 하나도 없다 (색 · 표정 고정; 모든 조각이 고정 색).
+                // 흰 하이라이트처럼 고정 색이 우연히 잉크 색과 같을 수 있어 그린 결과가 아니라 원본 조각으로 확인한다.
+                // 나머지는 스탬프 색 테두리가 꼭 있다
+                if doodle.shelf == .blob {
+                    guard DoodleStickerShapes.marks(doodle).allSatisfy({ $0.accent != nil }) else {
+                        return "st.\(doodle.rawValue): blob uses the stamp color"
+                    }
+                } else {
+                    guard inkStrokes >= 1 else { return "st.\(doodle.rawValue): no stamp-color lines" }
+                }
             }
             // 기분 · 효과 · 데코 모두 고정 포인트 색 채움 + 테두리 (숨긴 예전 선 그림 !!! · ??? 만 선화).
             // 안쪽 디테일(고정 진한 색)은 채움이 있는 그림에만
@@ -587,6 +609,14 @@ extension DebugSelfTest {
         guard let ok = pixels("st.handOK", StampInk(.black)),
               ok.contains(in: full, where: { $0.a > 240 && $0.r > 240 && $0.g > 180 && $0.g < 225 && $0.b > 140 && $0.b < 190 })
         else { return "handOK peach fill" }
+        // 블롭: 화이트 · 블랙 · 라임 어느 색이어도 연핑크 덩어리 + 차콜 표정 그대로, 흰 테두리 없음
+        for ink in [StampInk(.white), StampInk(.black), StampColorPreset.lime.ink] {
+            guard let blob = pixels("st.blobSmile", ink),
+                  blob.contains(in: full, where: { $0.a > 240 && $0.r > 230 && $0.g > 150 && $0.g < 185 && $0.b > 180 && $0.b < 215 }),
+                  blob.contains(in: full, where: { $0.a > 240 && $0.r < 80 && $0.g < 60 && $0.b < 60 }),
+                  !blob.containsNearWhite(in: full)
+            else { return "blobSmile keeps pink body and charcoal face" }
+        }
         guard let exclaim = pixels("st.fxExclaim", StampInk(.black)),
               exclaim.contains(in: full, where: { $0.a > 240 && $0.r > 230 && $0.g > 190 && $0.b < 120 }),
               exclaim.containsOpaqueDark(in: full)

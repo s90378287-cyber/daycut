@@ -1,16 +1,17 @@
 """design.py → 콘택트 시트 SVG: 위 절반은 어두운 바탕 + 화이트 선, 아래 절반은 밝은 바탕 + 블랙 선.
 포인트 색(효과 스티커 · 알록달록 하트)은 두 바탕 모두 같은 색.
-Run: python3 -I tools/doodle-stickers/preview.py <out.svg> [열 수]   (ONLY=smile,fxBoom 으로 일부만)"""
+Run: python3 -I tools/doodle-stickers/preview.py <out.svg> [열 수]   (ONLY=smile,fxBoom 으로 일부만, SHELF=blob 으로 묶음만)"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from design import DESIGNS as ALL, DETAIL
 
 only = os.environ.get("ONLY")
-DESIGNS = [d for d in ALL if not only or d[0] in only.split(",")]
+shelves = os.environ.get("SHELF")
+DESIGNS = [d for d in ALL if (not only or d[0] in only.split(",")) and (not shelves or d[1] in shelves.split(","))]
 COLS = int(sys.argv[2]) if len(sys.argv) > 2 else 8
 CELL = 180
 HALVES = [("#141518", "#ffffff", "#8a8d94"), ("#f2efe9", "#121212", "#8c8579")]
-TITLES = {"mood": "기분", "effect": "효과", "deco": "데코"}
+TITLES = {"mood": "기분", "effect": "효과", "deco": "데코", "blob": "블롭"}
 
 rows = (len(DESIGNS) + COLS - 1) // COLS
 width, half = CELL * COLS, CELL * rows
