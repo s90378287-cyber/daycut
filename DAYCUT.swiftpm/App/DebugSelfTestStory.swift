@@ -240,9 +240,13 @@ extension DebugSelfTest {
             } else {
                 guard p.containsOpaqueDark(in: corner) else { return "\(preset.id): no black outline" }
             }
-            // 그래픽 · 종목 스티커는 단색 아이콘이 아니라 컬러 포인트가 있다
-            if preset.group == .sticker {
+            // 그래픽 스티커는 단색 아이콘이 아니라 컬러 포인트가 있다.
+            // 두들 스티커는 진한 포인트 색(효과 스티커 · 알록달록 하트)이 있을 때만 색이 보이고, 나머지는 한 가지 색 선화
+            if case .graphic = preset.content {
                 guard p.contains(in: corner, where: saturated) else { return "\(preset.id): no color accent" }
+            } else if case .doodle(let doodle) = preset.content {
+                let vivid = doodleHasVividAccent(doodle)
+                guard p.contains(in: corner, where: saturated) == vivid else { return "\(preset.id): accent color mismatch" }
             } else if preset.group == .sport {
                 // 두들은 한 가지 색 선화: 진한 색이 섞이면 안 된다
                 guard !p.contains(in: corner, where: saturated) else { return "\(preset.id): colored pixels in a line doodle" }
@@ -299,7 +303,9 @@ extension DebugSelfTest {
     private static func exportSheets(context: StampContext) {
         guard let dir = ProcessInfo.processInfo.environment["DAYCUT_EXPORT_DIR"], !dir.isEmpty else { return }
         let sheets: [(String, [StampPreset], Int, CGFloat)] = [
-            ("sheet-1-graphic", StampPreset.stickers + StampPreset.dateSport.filter(\.isSticker), 3, 0.8),
+            ("sheet-1-graphic", StampPreset.stickers.filter(\.isGraphic) + StampPreset.dateSport.filter(\.isSticker), 3, 0.8),
+            // 스티커 탭 두들 60종 (기분 → 효과 → 데코 순서, 8열)
+            ("sheet-5-doodles", StickerShelf.allCases.flatMap { shelf in StampPreset.stickers.filter { !$0.isGraphic && $0.shelf == shelf } }, 8, 0.42),
             // 종목 스티커 74종(운동 소품 · 장비 두들)을 한 장에 (8열)
             ("sheet-2-sport", StampPreset.sports, 8, 0.45),
             ("sheet-3-text", (StampPreset.korean + StampPreset.english + StampPreset.dateSport.filter { !$0.isSticker }).filter(\.listed), 2, 0.6),
@@ -481,6 +487,83 @@ extension DebugSelfTest {
               let plainPiece = StampRenderer.piece(for: base, context: context, canvasScale: 1, pixelScale: 1),
               piece.blockSize == written.size, piece.blockSize != plainPiece.blockSize
         else { return "piece uses custom text" }
+        return nil
+    }
+
+    /// 두들 포인트 색 중 채도가 높은 것(최대 - 최소 > 100)이 있는가 (회색 · 흰 · 연분홍만이면 false)
+    static func doodleHasVividAccent(_ doodle: DoodleSticker) -> Bool {
+        DoodleStickerShapes.marks(doodle).contains { mark in
+            guard let rgb = mark.accent else { return false }
+            let channels = [Int((rgb >> 16) & 0xFF), Int((rgb >> 8) & 0xFF), Int(rgb & 0xFF)]
+            return (channels.max() ?? 0) - (channels.min() ?? 0) > 100
+        }
+    }
+
+    // MARK: - 스티커 탭 두들 라이브러리 (기분 · 효과 · 데코)
+
+    static func doodleStickerChecks() -> String? {
+        // 60종 = 기분 15 · 효과 20 · 데코 25, 기존 그래픽 스티커 rawValue · 프리셋 id 와 겹치지 않는다
+        guard DoodleSticker.allCases.count == 60 else { return "doodle count \(DoodleSticker.allCases.count)" }
+        let counts = StickerShelf.allCases.map { shelf in DoodleSticker.allCases.filter { $0.shelf == shelf }.count }
+        guard counts == [15, 20, 25] else { return "shelf counts \(counts)" }
+        let graphicRaws = Set(GraphicSticker.allCases.map(\.rawValue))
+        guard graphicRaws.isDisjoint(with: DoodleSticker.allCases.map(\.rawValue)) else { return "doodle raw collides with graphic" }
+        guard Set(StampPreset.all.map(\.id)).count == StampPreset.all.count else { return "duplicate preset id" }
+        for graphic in GraphicSticker.allCases {
+            guard let preset = StampPreset.preset(id: "st.\(graphic.rawValue)"), case .graphic(graphic) = preset.content else {
+                return "graphic id st.\(graphic.rawValue) changed"
+            }
+        }
+        // 스티커 탭: 모든 스티커가 기분 · 효과 · 데코 중 하나에. 기존 기분 스티커는 기분, 방전 배터리는 효과
+        let sticker = StampPreset.listed(in: .sticker, selectedID: nil, category: nil)
+        guard sticker.count == GraphicSticker.allCases.count + DoodleSticker.allCases.count,
+              sticker.allSatisfy({ $0.shelf != nil }),
+              StampPreset.preset(id: "st.love")?.shelf == .mood, StampPreset.preset(id: "st.battery")?.shelf == .effect,
+              StampPreset.preset(id: "st.pixelHeart")?.shelf == .deco
+        else { return "sticker shelves" }
+        // 고정한 두들이 스티커 탭 맨 앞
+        let pinned = StampPreset.listed(in: .sticker, selectedID: nil, category: nil, pinned: ["st.fxBoom", "st.handV"])
+        guard pinned.prefix(2).map(\.id) == ["st.fxBoom", "st.handV"] else { return "pinned doodles first" }
+
+        for doodle in DoodleSticker.allCases {
+            guard let preset = StampPreset.preset(id: "st.\(doodle.rawValue)"), preset.shelf == doodle.shelf,
+                  preset.isSticker, !doodle.title.isEmpty
+            else { return "st.\(doodle.rawValue): preset" }
+            for ink in [StampInk(.white), StampInk(.black), StampColorPreset.lime.ink] {
+                let art = StickerLibrary.doodle(doodle, ink: ink)
+                guard art.outline == 0, art.elements.count >= 2 else { return "st.\(doodle.rawValue): plate or too few marks" }
+                var strokes = 0
+                for element in art.elements {
+                    guard case .shape(_, let fill, let stroke, let lineWidth, _) = element else { return "st.\(doodle.rawValue): text" }
+                    if let stroke {
+                        guard stroke == ink.uiColor, lineWidth > 0, lineWidth <= 3 else { return "st.\(doodle.rawValue): stroke color/width" }
+                        strokes += 1
+                    }
+                    _ = fill
+                }
+                guard strokes >= 1 else { return "st.\(doodle.rawValue): no lines" }
+            }
+            // 포인트 색은 효과 스티커 · 알록달록 하트에만
+            let accents = DoodleStickerShapes.marks(doodle).filter { $0.accent != nil }.count
+            guard (accents > 0) == (doodle.shelf == .effect || doodle == .heartsColorful) else { return "st.\(doodle.rawValue): accent shelf" }
+        }
+
+        // 색: 라임 스마일 → 라임 선, 블랙 느낌표 → 노란 채움 + 검은 테두리 (포인트 색은 잉크와 무관)
+        let context = StampContext(day: probeDay, countInMonth: 3, category: .tennis)
+        func pixels(_ id: String, _ ink: StampInk) -> SelfTestPixels? {
+            var selection = StampSelection(presetID: id, tone: .white, position: .topLeading)
+            selection.ink = ink
+            return SelfTestPixels(StampRenderer.overlayImage(selection, context: context, canvasSize: canvas))
+        }
+        let full = CGRect(x: 0, y: 0, width: 1080, height: 1920)
+        guard let lime = pixels("st.smile", StampColorPreset.lime.ink),
+              lime.contains(in: full, where: { $0.a > 240 && $0.g > 220 && $0.r > 150 && $0.b < 120 }),
+              !lime.containsNearWhite(in: full)
+        else { return "lime smile" }
+        guard let exclaim = pixels("st.fxExclaim", StampInk(.black)),
+              exclaim.contains(in: full, where: { $0.a > 240 && $0.r > 230 && $0.g > 190 && $0.b < 120 }),
+              exclaim.containsOpaqueDark(in: full)
+        else { return "black exclaim keeps yellow" }
         return nil
     }
 

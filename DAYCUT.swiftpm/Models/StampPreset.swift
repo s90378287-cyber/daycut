@@ -72,6 +72,8 @@ struct StampPreset: Identifiable, Hashable {
         case dateEnglishLong
         /// 그래픽 스티커
         case graphic(GraphicSticker)
+        /// 두들 스티커 (기분 · 효과 · 데코 라이브러리)
+        case doodle(DoodleSticker)
         /// 운동 종목 두들 스티커 (종목 대표 아이템 · 장비 · 소품)
         case sport(SportDoodle)
     }
@@ -115,8 +117,25 @@ struct StampPreset: Identifiable, Hashable {
             return StampFormat.englishLongDate(context.day)
         case .graphic(let sticker):
             return sticker.title
+        case .doodle(let sticker):
+            return sticker.title
         case .sport(let doodle):
             return doodle.title
+        }
+    }
+
+    /// 기존 그래픽 스티커 (다이컷 · 컬러 아이콘)
+    var isGraphic: Bool {
+        if case .graphic = content { return true }
+        return false
+    }
+
+    /// 스티커 탭 묶음 (기분 · 효과 · 데코). 스티커 탭이 아니면 nil.
+    var shelf: StickerShelf? {
+        switch content {
+        case .graphic(let sticker): return sticker.shelf
+        case .doodle(let sticker): return sticker.shelf
+        default: return nil
         }
     }
 
@@ -132,7 +151,7 @@ struct StampPreset: Identifiable, Hashable {
     /// 글자 대신 그림으로 그리는 스티커인지 (그래픽 · 종목 · 한글/영문 날짜)
     var isSticker: Bool {
         switch content {
-        case .graphic, .sport, .dateKorean, .dateEnglishShort, .dateEnglishLong: return true
+        case .graphic, .doodle, .sport, .dateKorean, .dateEnglishShort, .dateEnglishLong: return true
         default: return false
         }
     }
@@ -223,8 +242,11 @@ struct StampContext: Hashable {
 }
 
 extension StampPreset {
+    /// 스티커 탭: 기존 그래픽 스티커(`st.battery` …) + 두들 라이브러리(`st.smile` …). 편집기는 묶음(기분 · 효과 · 데코)별로 보여 준다.
     static let stickers: [StampPreset] = GraphicSticker.allCases.map {
         StampPreset(id: "st.\($0.rawValue)", group: .sticker, content: .graphic($0))
+    } + DoodleSticker.allCases.map {
+        StampPreset(id: "st.\($0.rawValue)", group: .sticker, content: .doodle($0))
     }
 
     /// 종목 두들 스티커: 종목 대표 아이템(`sp.<종목>`) + 장비 · 소품 아이템(`sp.tennis.ball` …)

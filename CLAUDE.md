@@ -56,6 +56,7 @@ DAYCUT.swiftpm/   Swift Playgrounds 앱 패키지 (iPad Playgrounds · Mac Xcode
   Services/       Story(StampRenderer · StoryRenderer · StillClipWriter · StoryComposer · StoryExporter), PhotoLibrarySaver
 ci/               XcodeGen 설정 + UI 테스트 (CI 전용)
 tools/sport-stickers/  종목 스티커(운동 소품 · 장비 손그림 두들 74종, 사람 그림 없음) 원본 design.py → SportStickerArt.swift 자동 생성 (생성 파일은 직접 고치지 않는다)
+tools/doodle-stickers/ 스티커 탭 두들 60종(기분 15 · 효과 20 · 데코 25) 원본 design.py → DoodleStickerArt.swift 자동 생성 (`python3 -I tools/doodle-stickers/generate_swift.py DAYCUT.swiftpm/Services/Story/DoodleStickerArt.swift`, 직접 고치지 않는다). 프리셋 id `st.<DoodleSticker rawValue>` 는 저장 파일에 들어가므로 바꾸지 않고, `GraphicSticker` rawValue 와 겹치면 안 된다
 docs/             개발 지침 원본, 검증 기록
 ```
 
