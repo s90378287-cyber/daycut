@@ -21,9 +21,7 @@ permissions:
 
 jobs:
   build:
-    # macos-26-intel 러너가 배정되지 않아("not acquired by Runner") macos-15(Apple Silicon, 기본 Xcode 16 · iOS 18 시뮬레이터)로 바꿈.
-    # TestFlight(testflight.yml)도 macos-15 로 함께 바꿈.
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 150
     defaults:
       run:
