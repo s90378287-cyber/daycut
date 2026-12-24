@@ -3,7 +3,11 @@
 요소
   ("line", d, dash)      스탬프 색(잉크) 선
   ("fill", d)            스탬프 색(잉크) 채움 (눈 · 점처럼 작은 곳만)
-  ("accent", d, "#RRGGBB")  고정 포인트 색 채움 (효과 스티커 · 알록달록 하트). 선보다 먼저 그린다.
+  ("accent", d, "#RRGGBB")  고정 포인트 색 채움. 기분 · 효과 · 데코 모두 채움 + 테두리 선 구조
+                            (`FL` = 한 물체의 채움 → 테두리 순서. 앞 물체가 뒤 물체의 선을 가린다).
+  ("detail", d, dash) · ("dfill", d)  채움 위 안쪽 디테일(눈 · 입 · 주름)의 고정 진한 선 · 점 (DETAIL)
+  스탬프 색을 바꾸면 테두리 선 · 채움 밖 선만 바뀌고 포인트 채움 · 안쪽 디테일 색은 그대로다.
+  !!! · ??? (bangs · questions) 는 효과 묶음과 겹쳐 편집기 목록에서 숨긴다 (예전 컷 호환용으로 그림만 남김, 선만).
 """
 import math, os, re, sys
 import importlib.util
@@ -22,10 +26,28 @@ PAD = 6.0
 
 BLUE, YELLOW, RED, PINK, GREEN, PURPLE = "#6EC6FF", "#FFD43B", "#FF5A5F", "#FF8FB3", "#5BD27A", "#B58CFF"
 GRAY, WHITE, LIGHTPINK, ORANGE = "#E4E4EA", "#FFFFFF", "#FFC6DA", "#FFA94D"
+# 기분 · 데코 채움 색
+CREAM, PEACH, SKY, LAVENDER, LEAF = "#FFF1D2", "#FFCFA8", "#BFE4FF", "#CDB8FF", "#8BD48A"
+PALE, BULB, COFFEE, CAKE, MOUTH, LID = "#EAF4FF", "#FFF0A8", "#C98B5A", "#FFE3A8", "#FF7A7A", "#E6DED3"
+# 채움 위 안쪽 디테일 선 · 점 (스탬프 색과 상관없이 고정)
+DETAIL = "#3A2E2A"
 
 def L(d, dash=None): return ("line", d, dash)
 def F(d): return ("fill", d)
 def A(d, color): return ("accent", d, color)
+def D(d, dash=None): return ("detail", d, dash)
+def DF(d): return ("dfill", d)
+def inner(els):
+    """채움 위 안쪽 디테일(눈 · 입 · 손가락 주름 등) → 고정 진한 선/점. 흰 잉크여도 밝은 채움 위에서 보인다."""
+    out = []
+    for e in els:
+        if e[0] == "line": out.append(D(e[1], e[2]))
+        elif e[0] == "fill": out.append(DF(e[1]))
+        else: out.append(e)
+    return out
+def FL(d, color):
+    """포인트 색 채움 + 그 위 테두리 선 (한 물체씩 그리는 순서대로 → 앞 물체가 뒤 물체 선을 가린다)"""
+    return [A(d, color), L(d)]
 
 # ------------------------------------------------------------------ 기본 모양
 
@@ -153,7 +175,10 @@ def ask(cx, top, h, tf=None):
 
 # ------------------------------------------------------------------ 얼굴 부품
 
-def face_ring(cx=70, cy=70, r=52): return L(circle(cx, cy, r))
+def face_ring(cx=70, cy=70, r=52, color=None):
+    """얼굴 동그라미 (기본: 따뜻한 노랑 채움)"""
+    return FL(circle(cx, cy, r), color or YELLOW)
+
 def eye_dot(x, y, r=4.2): return F(circle(x, y, r))
 def eye_arc(x, y, w=9, up=True):
     """웃는 눈 ^ (up) · 감은 눈 ∪"""
@@ -164,75 +189,77 @@ def cheek(x, y): return L(P().M(x - 6, y).L(x - 2, y - 3).d()), L(P().M(x, y + 1
 # ================================================================== 1. 표정 · 기분
 
 def smile_face():
-    return [face_ring(), eye_dot(52, 60), eye_dot(88, 60), smile(70, 80, 22, 22)]
+    return face_ring() + inner([eye_dot(52, 60), eye_dot(88, 60), smile(70, 80, 22, 22)])
 
 def heart_eyes():
-    return [face_ring(), L(heart(50, 60, 9)), L(heart(90, 60, 9)), L(P().M(48, 82).Q(70, 106, 92, 82).Q(70, 90, 48, 82).Z().d())]
+    return face_ring() + inner(FL(heart(50, 60, 9), RED) + FL(heart(90, 60, 9), RED) +
+        FL(P().M(48, 82).Q(70, 106, 92, 82).Q(70, 90, 48, 82).Z().d(), WHITE))
 
 def wink():
-    return [face_ring(), eye_dot(52, 60), L(P().M(80, 60).L(96, 56).d()), L(P().M(80, 60).L(95, 66).d()),
-            smile(70, 82, 20, 18), *cheek(46, 84)]
+    return face_ring() + inner([eye_dot(52, 60), L(P().M(80, 60).L(96, 56).d()), L(P().M(80, 60).L(95, 66).d()),
+                                smile(70, 82, 20, 18), *cheek(46, 84)])
 
 def tongue_wink():
-    return [face_ring(), eye_dot(52, 58), L(P().M(80, 58).Q(88, 50, 96, 58).d()),
-            L(P().M(48, 80).Q(70, 96, 92, 80).d()),
-            L(P().M(64, 87).L(64, 98).C(64, 108, 80, 108, 80, 98).L(80, 86).d()), L(seg(72, 92, 72, 99))]
+    return face_ring() + inner([eye_dot(52, 58), L(P().M(80, 58).Q(88, 50, 96, 58).d()),
+                                L(P().M(48, 80).Q(70, 96, 92, 80).d())]) + \
+        inner(FL(P().M(64, 87).L(64, 98).C(64, 108, 80, 108, 80, 98).L(80, 86).d(), PINK) + [L(seg(72, 92, 72, 99))])
 
 def big_grin():
-    return [face_ring(), eye_arc(52, 60), eye_arc(88, 60),
-            L(P().M(44, 76).L(96, 76).C(94, 96, 82, 106, 70, 106).C(58, 106, 46, 96, 44, 76).Z().d()),
-            L(P().M(56, 98).Q(70, 90, 84, 98).d())]
+    return face_ring() + inner([eye_arc(52, 60), eye_arc(88, 60)] +
+        FL(P().M(44, 76).L(96, 76).C(94, 96, 82, 106, 70, 106).C(58, 106, 46, 96, 44, 76).Z().d(), MOUTH) +
+        [L(P().M(56, 98).Q(70, 90, 84, 98).d())])
 
 def teary():
-    return [face_ring(), L(P().M(40, 58).L(58, 50).d()), L(P().M(100, 58).L(82, 50).d()),
-            eye_dot(52, 66, 3.6), eye_dot(88, 66, 3.6),
-            L(P().M(54, 98).Q(70, 84, 86, 98).d()),
-            L(drop(46, 86, 7)), L(drop(96, 92, 5.5))]
+    return face_ring() + inner([L(P().M(40, 58).L(58, 50).d()), L(P().M(100, 58).L(82, 50).d()),
+                                eye_dot(52, 66, 3.6), eye_dot(88, 66, 3.6),
+                                L(P().M(54, 98).Q(70, 84, 86, 98).d())] +
+        FL(drop(46, 86, 7), BLUE) + FL(drop(96, 92, 5.5), BLUE))
+
 def mini_smiles():
     els = []
-    for cx, cy, r, kind in ((38, 46, 26, 0), (98, 40, 22, 1), (70, 102, 28, 2)):
-        els.append(L(circle(cx, cy, r)))
+    for cx, cy, r, kind, color in ((38, 46, 26, 0, YELLOW), (98, 40, 22, 1, LIGHTPINK), (70, 102, 28, 2, SKY)):
+        els += FL(circle(cx, cy, r), color)
         if kind == 0:
-            els += [eye_dot(cx - 9, cy - 5, 3), eye_dot(cx + 9, cy - 5, 3), smile(cx, cy + 7, 10, 10)]
+            els += inner([eye_dot(cx - 9, cy - 5, 3), eye_dot(cx + 9, cy - 5, 3), smile(cx, cy + 7, 10, 10)])
         elif kind == 1:
-            els += [eye_arc(cx - 8, cy - 4, 5), eye_arc(cx + 8, cy - 4, 5), smile(cx, cy + 6, 8, 8)]
+            els += inner([eye_arc(cx - 8, cy - 4, 5), eye_arc(cx + 8, cy - 4, 5), smile(cx, cy + 6, 8, 8)])
         else:
-            els += [eye_dot(cx - 10, cy - 5, 3), L(P().M(cx + 5, cy - 5).L(cx + 15, cy - 5).d()),
-                    L(P().M(cx - 11, cy + 8).Q(cx, cy + 19, cx + 11, cy + 8).Z().d())]
+            els += inner([eye_dot(cx - 10, cy - 5, 3), L(P().M(cx + 5, cy - 5).L(cx + 15, cy - 5).d())])
+            els += inner(FL(P().M(cx - 11, cy + 8).Q(cx, cy + 19, cx + 11, cy + 8).Z().d(), MOUTH))
     return els
 
 def smile_ok():
-    els = [L(circle(46, 54, 36)), eye_dot(34, 46, 3.4), eye_dot(58, 46, 3.4), smile(46, 62, 14, 14)]
+    els = FL(circle(46, 54, 36), YELLOW) + inner([eye_dot(34, 46, 3.4), eye_dot(58, 46, 3.4), smile(46, 62, 14, 14)])
     ok, _ = word("OK", 70, 128, 1.6, 4)
     return els + ok
 
 def sunny_smile():
-    els = [L(circle(70, 70, 30)), eye_arc(60, 66, 6), eye_arc(80, 66, 6), smile(70, 78, 10, 10)]
+    els = FL(circle(70, 70, 30), YELLOW) + inner([eye_arc(60, 66, 6), eye_arc(80, 66, 6), smile(70, 78, 10, 10)])
     for i in range(10):
         a = math.radians(i * 36 - 90)
         els.append(L(seg(70 + 40 * math.cos(a), 70 + 40 * math.sin(a), 70 + 54 * math.cos(a), 70 + 54 * math.sin(a))))
     return els
 
 def happy_phone():
-    return [L(rrect(38, 14, 64, 112, 14)), L(seg(60, 24, 80, 24)), L(circle(70, 114, 4)),
-            eye_dot(58, 60, 3.6), eye_dot(82, 60, 3.6), smile(70, 72, 14, 14),
-            L(sparkle4(114, 30, 9)), L(seg(20, 50, 28, 56)), L(seg(16, 66, 26, 68))]
+    return FL(rrect(38, 14, 64, 112, 14), SKY) + inner([L(seg(60, 24, 80, 24))] + FL(circle(70, 114, 4), WHITE) +
+        [eye_dot(58, 60, 3.6), eye_dot(82, 60, 3.6), smile(70, 72, 14, 14)]) + \
+        FL(sparkle4(114, 30, 9), YELLOW) + [L(seg(20, 50, 28, 56)), L(seg(16, 66, 26, 68))]
 
 def _cat(eyes_open):
-    els = [
-        L(P().M(30, 62).L(34, 24).L(54, 42).Q(70, 38, 86, 42).L(106, 24).L(110, 62)
-          .C(112, 96, 92, 114, 70, 114).C(48, 114, 28, 96, 30, 62).Z().d()),
-        # 리본 (왼쪽 귀 옆)
-        L(P().M(40, 36).L(26, 26).L(26, 46).Z().d()), L(P().M(40, 36).L(54, 26).L(52, 46).Z().d()), F(circle(40, 36, 3.6)),
-        # 코 · 입 · 수염
-        F(P().M(66, 82).L(74, 82).L(70, 87).Z().d()),
-        L(P().M(70, 87).Q(66, 94, 60, 92).d()), L(P().M(70, 87).Q(74, 94, 80, 92).d()),
-        L(seg(16, 78, 40, 82)), L(seg(18, 92, 40, 90)), L(seg(124, 78, 100, 82)), L(seg(122, 92, 100, 90)),
-    ]
+    head = P().M(30, 62).L(34, 24).L(54, 42).Q(70, 38, 86, 42).L(106, 24).L(110, 62) \
+        .C(112, 96, 92, 114, 70, 114).C(48, 114, 28, 96, 30, 62).Z().d()
+    els = FL(head, CREAM) + [A(ellipse(42, 88, 7, 4.5), LIGHTPINK), A(ellipse(98, 88, 7, 4.5), LIGHTPINK)]
+    # 리본 (왼쪽 귀 옆) · 코 · 입 · 수염
+    els += FL(P().M(40, 36).L(26, 26).L(26, 46).Z().d(), PINK) + FL(P().M(40, 36).L(54, 26).L(52, 46).Z().d(), PINK)
+    els += [F(circle(40, 36, 3.6))]
+    els += inner(FL(P().M(66, 82).L(74, 82).L(70, 87).Z().d(), PINK) +
+                 [L(P().M(70, 87).Q(66, 94, 60, 92).d()), L(P().M(70, 87).Q(74, 94, 80, 92).d())])
+    # 수염은 얼굴 밖으로 뻗으므로 스탬프 색
+    els += [L(seg(16, 78, 40, 82)), L(seg(18, 92, 40, 90)), L(seg(124, 78, 100, 82)), L(seg(122, 92, 100, 90))]
     if eyes_open:
-        els += [L(ellipse(54, 70, 5.5, 7)), L(ellipse(86, 70, 5.5, 7)), dot(55, 68, 2.2), dot(87, 68, 2.2)]
+        els += inner([F(ellipse(54, 70, 5, 6.5)), F(ellipse(86, 70, 5, 6.5))]) + [A(circle(55.6, 67.6, 1.8), WHITE), A(circle(87.6, 67.6, 1.8), WHITE)]
     else:
-        els += [L(P().M(46, 70).Q(54, 77, 62, 70).d()), L(P().M(78, 70).Q(86, 77, 94, 70).d())]
+        els += inner([L(P().M(46, 70).Q(54, 77, 62, 70).d()), L(P().M(78, 70).Q(86, 77, 94, 70).d())])
     return els
 
 def cat_awake(): return _cat(True)
@@ -240,48 +267,66 @@ def cat_sleepy(): return _cat(False)
 
 def hand_thumb():
     """엄지척 (주먹 + 위로 선 엄지) + 반짝"""
-    return [
-        L(P().M(44, 66).L(58, 66).L(64, 44).Q(66, 26, 78, 28).Q(86, 30, 84, 46).L(80, 62).L(104, 62)
-          .Q(114, 63, 112, 74).Q(118, 80, 112, 88).Q(116, 96, 108, 102).Q(110, 112, 100, 114).L(58, 114).L(44, 114).Z().d()),
-        L(rrect(26, 62, 18, 56, 5)),
-        L(seg(82, 80, 110, 80)), L(seg(82, 94, 110, 94)),
-        L(sparkle4(112, 30, 9)), L(seg(26, 36, 36, 44)),
-    ]
+    fist = P().M(44, 66).L(58, 66).L(64, 44).Q(66, 26, 78, 28).Q(86, 30, 84, 46).L(80, 62).L(104, 62) \
+        .Q(114, 63, 112, 74).Q(118, 80, 112, 88).Q(116, 96, 108, 102).Q(110, 112, 100, 114).L(58, 114).L(44, 114).Z().d()
+    return FL(fist, PEACH) + FL(rrect(26, 62, 18, 56, 5), SKY) + \
+        inner([L(seg(82, 80, 110, 80)), L(seg(82, 94, 110, 94))]) + FL(sparkle4(112, 30, 9), YELLOW) + [L(seg(26, 36, 36, 44))]
 
 def hand_v():
-    """브이 손 (손등이 보이는 V)"""
-    return [
+    """브이 손 (손등이 보이는 V). 채움은 선 좌표를 그대로 따라 닫은 실루엣"""
+    silhouette = P().M(48, 72).L(36, 26).Q(34, 14, 44, 14).Q(52, 14, 54, 24).L(64, 62).L(76, 62) \
+        .L(90, 22).Q(94, 12, 102, 16).Q(110, 20, 106, 32).L(94, 72).Q(104, 70, 104, 80).L(102, 96) \
+        .Q(98, 122, 74, 122).Q(46, 120, 42, 90).Q(40, 76, 48, 72).Z().d()
+    return [A(silhouette, PEACH),
         L(P().M(48, 72).L(36, 26).Q(34, 14, 44, 14).Q(52, 14, 54, 24).L(64, 62).d()),
         L(P().M(76, 62).L(90, 22).Q(94, 12, 102, 16).Q(110, 20, 106, 32).L(92, 74).d()),
-        L(P().M(48, 72).Q(40, 76, 42, 90).Q(46, 120, 74, 122).Q(98, 122, 102, 96).L(104, 80).Q(104, 70, 94, 72).L(64, 70).Q(56, 70, 56, 78)
-          .Q(56, 88, 66, 88).L(84, 88).d()),
-        L(seg(62, 100, 84, 100)),
-        L(sparkle4(120, 54, 8)),
-    ]
+        L(P().M(48, 72).Q(40, 76, 42, 90).Q(46, 120, 74, 122).Q(98, 122, 102, 96).L(104, 80).Q(104, 70, 94, 72).d()),
+        # 접은 약지 · 소지와 엄지 (안쪽 디테일)
+        D(P().M(94, 72).L(64, 70).Q(56, 70, 56, 78).Q(56, 88, 66, 88).L(84, 88).d()),
+        D(seg(62, 100, 84, 100))] + FL(sparkle4(120, 54, 8), YELLOW)
 
 def hand_ok():
-    """OK 손: 엄지 · 검지가 만든 동그라미 + 위로 편 세 손가락 + 손바닥"""
-    return [
-        L(circle(44, 76, 15)),
-        L(P().M(58, 70).L(64, 28).Q(66, 18, 74, 19).Q(82, 20, 80, 30).L(76, 66).d()),
-        L(P().M(76, 66).L(84, 24).Q(86, 14, 94, 15).Q(102, 17, 100, 27).L(92, 70).d()),
-        L(P().M(92, 70).L(102, 36).Q(105, 28, 112, 30).Q(119, 33, 116, 42).L(106, 84).d()),
-        L(P().M(106, 84).Q(104, 118, 74, 120).Q(54, 120, 46, 106).Q(42, 98, 46, 91).d()),
-        L(P().M(30, 70).Q(28, 56, 40, 58).d()),
-        L(seg(70, 104, 92, 100)),
-    ]
+    """OK 손: 손바닥에서 이어진 엄지 · 검지 고리(가운데 작은 구멍) + 부채꼴로 편 중지 · 약지 · 소지 + 손목.
+    실루엣 한 경로 안에 구멍을 반대 방향으로 그려, 채움(0 아닌 감김 규칙)에 구멍이 뚫린다."""
+    outline = (P().M(52, 132)
+               .C(50, 118, 44, 108, 38, 99)          # 손목 왼쪽 → 엄지 바깥
+               .C(27, 92, 21, 80, 23, 68)            # 엄지 바깥 → 고리 왼쪽
+               .C(25, 51, 42, 42, 56, 45)            # 검지가 고리 위를 감싼다
+               .C(62, 46, 66, 49, 68, 53)            # 검지 뿌리
+               .L(69, 24).C(69, 13, 85, 12, 85, 23)  # 중지
+               .L(85, 53)
+               .L(91, 30).C(94, 20, 109, 22, 107, 33)  # 약지
+               .L(100, 61)
+               .L(112, 45).C(116, 37, 128, 42, 125, 52)  # 소지
+               .L(111, 84)
+               .C(108, 104, 99, 117, 94, 132)        # 손바닥 오른쪽 → 손목
+               .Z())
+    # 고리 안 구멍 (실루엣과 반대 방향으로 그려 채움에서 빠진다)
+    hx, hy, hr = 45, 69, 10.5
+    k = hr * 0.5523
+    hole = P().M(hx + hr, hy).C(hx + hr, hy - k, hx + k, hy - hr, hx, hy - hr).C(hx - k, hy - hr, hx - hr, hy - k, hx - hr, hy) \
+        .C(hx - hr, hy + k, hx - k, hy + hr, hx, hy + hr).C(hx + k, hy + hr, hx + hr, hy + k, hx + hr, hy).Z()
+    d = outline.d() + " " + hole.d()
+    return [A(d, PEACH), L(d),
+            # 검지 안쪽 선 (고리 위 → 손바닥) · 엄지 안쪽 선 (고리 아래 → 손바닥)
+            D(P().M(54, 63).Q(62, 58, 70, 60).d()),
+            D(P().M(50, 79).Q(56, 90, 66, 94).d())]
+
+# ================================================================== 2. 하트 · 반짝이 · 자연 · 데코
+
 def stars_trio():
-    return [L(star(52, 66, 34, 15)), L(star(104, 34, 18, 8)), L(star(102, 102, 14, 6))]
+    return FL(star(52, 66, 34, 15), YELLOW) + FL(star(104, 34, 18, 8), YELLOW) + FL(star(102, 102, 14, 6), YELLOW)
 
 def stars_twinkle():
-    return [L(sparkle4(56, 62, 34)), L(sparkle4(106, 30, 16)), L(sparkle4(106, 98, 12)), L(circle(26, 110, 3.6)), L(circle(118, 66, 2.8))]
+    return FL(sparkle4(56, 62, 34), YELLOW) + FL(sparkle4(106, 30, 16), YELLOW) + FL(sparkle4(106, 98, 12), YELLOW) + \
+        [L(circle(26, 110, 3.6)), L(circle(118, 66, 2.8))]
 
 def hearts_row():
-    return [L(heart(28, 70, 14)), L(heart(70, 70, 18)), L(heart(112, 70, 14))]
+    return FL(heart(28, 70, 14), PINK) + FL(heart(70, 70, 18), RED) + FL(heart(112, 70, 14), PINK)
 
 def hearts_scatter():
-    return [L(heart(46, 92, 22, rot(-14, 46, 92))), L(heart(98, 52, 15, rot(16, 98, 52))), L(heart(44, 36, 10, rot(-8, 44, 36))),
-            L(seg(106, 98, 114, 92)), L(seg(110, 108, 120, 106))]
+    return FL(heart(46, 92, 22, rot(-14, 46, 92)), RED) + FL(heart(98, 52, 15, rot(16, 98, 52)), PINK) + \
+        FL(heart(44, 36, 10, rot(-8, 44, 36)), LIGHTPINK) + [L(seg(106, 98, 114, 92)), L(seg(110, 108, 120, 106))]
 
 def hearts_colorful():
     hs = [(48, 52, 18, -12, PINK), (92, 46, 15, 12, YELLOW), (60, 96, 15, 8, BLUE), (100, 94, 13, -10, GREEN)]
@@ -289,7 +334,7 @@ def hearts_colorful():
     return els + [L(heart(x, y, s, rot(a, x, y))) for x, y, s, a, _ in hs]
 
 def heart_shaky():
-    return [L(heart(70, 74, 38)),
+    return FL(heart(70, 74, 38), RED) + [
             L(arc(70, 74, 62, 62, 200, 230)), L(arc(70, 74, 62, 62, 310, 340)),
             L(seg(10, 88, 18, 84)), L(seg(122, 84, 130, 88)), L(seg(14, 104, 22, 100)), L(seg(118, 100, 126, 104)),
             L(P().M(56, 58).Q(60, 52, 66, 54).d())]
@@ -312,8 +357,8 @@ def flowers_trio():
     els = []
     for x0, y0, x1, y1 in ((40, 70, 52, 128), (72, 46, 70, 128), (102, 76, 88, 128)):
         els.append(L(P().M(x0, y0).Q((x0 + x1) / 2 + 4, (y0 + y1) / 2, x1, y1).d()))
-    els += [L(P().M(70, 104).Q(82, 92, 92, 98).Q(82, 108, 70, 104).Z().d())]
-    els += _flower(40, 64, 20) + _flower(72, 38, 24) + _flower(102, 70, 18)
+    els += FL(P().M(70, 104).Q(82, 92, 92, 98).Q(82, 108, 70, 104).Z().d(), GREEN)
+    els += _flower(40, 64, 20, 5, None, PINK) + _flower(72, 38, 24, 5, None, LAVENDER) + _flower(102, 70, 18, 5, None, LIGHTPINK)
     return els
 
 def leaf_branch():
@@ -322,70 +367,81 @@ def leaf_branch():
         x = 24 + (118 - 24) * t; y = 122 + (18 - 122) * t + 6 * math.sin(t * 3)
         ang = -50 + (40 if side > 0 else -40) * -1
         tf = rot(ang if side > 0 else ang - 100, x, y)
-        els.append(L(P(tf).M(x, y).Q(x + 12, y - 12, x + 28, y).Q(x + 12, y + 10, x, y).Z().d()))
+        els += FL(P(tf).M(x, y).Q(x + 12, y - 12, x + 28, y).Q(x + 12, y + 10, x, y).Z().d(), LEAF)
     return els
 
 def rainbow_cloud():
-    """무지개 (4줄) 양쪽 발 아래 뭉게구름"""
-    els = [L(arc(70, 92, 54 - i * 10, 54 - i * 10, 180, 360)) for i in range(4)]
+    """무지개 (빨강 · 노랑 · 파랑 띠 + 4줄) 양쪽 발 아래 흰 뭉게구름"""
+    def band(r_out, r_in, color):
+        n = 24
+        outer = [(70 + r_out * math.cos(math.pi + math.pi * i / n), 92 + r_out * math.sin(math.pi + math.pi * i / n)) for i in range(n + 1)]
+        inner = [(70 + r_in * math.cos(math.pi + math.pi * i / n), 92 + r_in * math.sin(math.pi + math.pi * i / n)) for i in range(n, -1, -1)]
+        return A(poly(outer + inner), color)
+    els = [band(54, 44, RED), band(44, 34, YELLOW), band(34, 24, BLUE)]
+    els += [L(arc(70, 92, 54 - i * 10, 54 - i * 10, 180, 360)) for i in range(4)]
     def cloud_at(cx):
         return P().M(cx - 28, 124).C(cx - 36, 112, cx - 26, 100, cx - 16, 104).C(cx - 14, 90, cx + 6, 88, cx + 10, 100) \
             .C(cx + 22, 96, cx + 34, 108, cx + 26, 124).Z().d()
-    return els + [L(cloud_at(30)), L(cloud_at(110))]
+    return els + FL(cloud_at(30), WHITE) + FL(cloud_at(110), WHITE)
 
 def moon_hearts():
-    return [L(P().M(70, 16).C(36, 20, 22, 54, 30, 84).C(38, 114, 72, 128, 100, 116).C(68, 110, 50, 82, 54, 56).C(58, 32, 70, 22, 70, 16).Z().d()),
-            L(heart(100, 36, 9)), L(heart(118, 64, 7)), L(heart(96, 82, 11)), L(sparkle4(110, 106, 6))]
+    moon = P().M(70, 16).C(36, 20, 22, 54, 30, 84).C(38, 114, 72, 128, 100, 116).C(68, 110, 50, 82, 54, 56).C(58, 32, 70, 22, 70, 16).Z().d()
+    return FL(moon, YELLOW) + FL(heart(100, 36, 9), PINK) + FL(heart(118, 64, 7), PINK) + FL(heart(96, 82, 11), PINK) + \
+        FL(sparkle4(110, 106, 6), YELLOW)
 
-def _bow(cx, cy, s, tf=None):
+def _bow(cx, cy, s, tf=None, color=None):
     t = chain(scale(s, 0, 0, cx, cy), tf)
-    return [L(P(t).M(0, 0).C(-10, -14, -30, -16, -30, -2).C(-30, 10, -12, 8, 0, 0).Z().d()),
-            L(P(t).M(0, 0).C(10, -14, 30, -16, 30, -2).C(30, 10, 12, 8, 0, 0).Z().d()),
-            L(P(t).M(-2, 2).Q(-8, 14, -16, 24).d()), L(P(t).M(2, 2).Q(8, 16, 18, 24).d()), L(circle(0, 0, 4, t))]
+    color = color or PINK
+    return FL(P(t).M(0, 0).C(-10, -14, -30, -16, -30, -2).C(-30, 10, -12, 8, 0, 0).Z().d(), color) + \
+        FL(P(t).M(0, 0).C(10, -14, 30, -16, 30, -2).C(30, 10, 12, 8, 0, 0).Z().d(), color) + \
+        [L(P(t).M(-2, 2).Q(-8, 14, -16, 24).d()), L(P(t).M(2, 2).Q(8, 16, 18, 24).d())] + FL(circle(0, 0, 4, t), color)
 
 def ribbons():
-    return _bow(48, 56, 1.2, rot(-10, 48, 56)) + _bow(100, 94, 0.9, rot(12, 100, 94))
+    return _bow(48, 56, 1.2, rot(-10, 48, 56), PINK) + _bow(100, 94, 0.9, rot(12, 100, 94), LAVENDER)
 
 def heart_bulb():
-    return [L(P().M(52, 92).C(52, 78, 30, 70, 30, 48).C(30, 24, 50, 12, 70, 12).C(90, 12, 110, 24, 110, 48).C(110, 70, 88, 78, 88, 92).Z().d()),
-            L(rrect(52, 92, 36, 22, 6)), L(seg(52, 103, 88, 103)), L(seg(62, 120, 78, 120)),
-            L(P().M(58, 92).L(62, 62).d()), L(P().M(82, 92).L(78, 62).d()),
-            L(heart(70, 56, 9)),
-            L(seg(14, 46, 22, 46)), L(seg(118, 46, 126, 46)), L(seg(24, 16, 30, 22)), L(seg(116, 16, 110, 22))]
+    glass = P().M(52, 92).C(52, 78, 30, 70, 30, 48).C(30, 24, 50, 12, 70, 12).C(90, 12, 110, 24, 110, 48).C(110, 70, 88, 78, 88, 92).Z().d()
+    return FL(glass, BULB) + FL(rrect(52, 92, 36, 22, 6), LID) + [L(seg(62, 120, 78, 120))] + \
+        inner([L(seg(52, 103, 88, 103)), L(P().M(58, 92).L(62, 62).d()), L(P().M(82, 92).L(78, 62).d())] + FL(heart(70, 56, 9), RED)) + \
+        [L(seg(14, 46, 22, 46)), L(seg(118, 46, 126, 46)), L(seg(24, 16, 30, 22)), L(seg(116, 16, 110, 22))]
 
 def clef_heart():
     clef = P().M(56, 120).Q(66, 124, 68, 110).L(60, 22).Q(58, 6, 70, 12).Q(82, 20, 70, 40).L(46, 66).Q(32, 84, 46, 98) \
         .Q(62, 110, 76, 96).Q(84, 84, 72, 76).Q(58, 70, 52, 84).d()
-    return [L(clef), F(circle(52, 118, 5)), L(heart(104, 54, 18)), L(sparkle4(110, 100, 8)), L(circle(26, 40, 3))]
+    return [L(clef), F(circle(52, 118, 5))] + FL(heart(104, 54, 18), PINK) + FL(sparkle4(110, 100, 8), YELLOW) + [L(circle(26, 40, 3))]
 
 def thank_you():
     l1, _ = word("Thank", 16, 60, 1.25)
     l2, end = word("you", 34, 112, 1.25)
-    return l1 + l2 + [L(heart(end + 12, 100, 10)), L(P().M(14, 70).Q(70, 76, 124, 66).d())]
+    return l1 + l2 + FL(heart(end + 12, 100, 10), RED) + [L(P().M(14, 70).Q(70, 76, 124, 66).d())]
 
 def thought_heart():
-    return [L(puff(74, 58, 44, 8)), L(heart(74, 56, 15)), L(circle(30, 108, 7)), L(circle(16, 126, 4))]
+    return FL(puff(74, 58, 44, 8), WHITE) + FL(heart(74, 56, 15), PINK) + FL(circle(30, 108, 7), WHITE) + FL(circle(16, 126, 4), WHITE)
 
 def thought_tangle():
-    return [L(puff(74, 58, 44, 8)), L(scribble(74, 56, 34, 22, 5)), L(circle(30, 108, 7)), L(circle(16, 126, 4))]
+    return FL(puff(74, 58, 44, 8), PALE) + inner([L(scribble(74, 56, 34, 22, 5))]) + FL(circle(30, 108, 7), PALE) + FL(circle(16, 126, 4), PALE)
+
 def bubble_heart():
-    return [L(bubble(14, 22, 112, 76, (34, 122))), L(heart(70, 58, 18))]
+    return FL(bubble(14, 22, 112, 76, (34, 122)), WHITE) + FL(heart(70, 58, 18), RED)
 
 def bubble_zzz():
     z1, _ = word("Z", 40, 82, 1.5)
     z2, _ = word("z", 76, 72, 1.2)
     z3, _ = word("z", 98, 52, 0.9)
-    return [L(bubble(14, 22, 112, 76, (34, 122)))] + z1 + z2 + z3
+    return FL(bubble(14, 22, 112, 76, (34, 122)), PALE) + inner(z1 + z2 + z3)
 
 def love_letter():
-    return [L(rrect(14, 38, 112, 76, 8)), L(poly([(14, 44), (70, 86), (126, 44)], False)),
-            L(seg(14, 110, 54, 76)), L(seg(126, 110, 86, 76)), L(heart(70, 30, 13)), L(seg(52, 16, 56, 22)), L(seg(88, 16, 84, 22))]
+    return FL(rrect(14, 38, 112, 76, 8), CREAM) + inner([L(poly([(14, 44), (70, 86), (126, 44)], False)),
+            L(seg(14, 110, 54, 76)), L(seg(126, 110, 86, 76))]) + FL(heart(70, 30, 13), RED) + \
+        [L(seg(52, 16, 56, 22)), L(seg(88, 16, 84, 22))]
 
 def drops_side():
     """옆으로 흩어진 물방울 세 개 (살짝씩 기울임)"""
-    return [L(drop(28, 82, 17, rot(-18, 28, 82))), L(drop(70, 60, 22, rot(-8, 70, 60))), L(drop(112, 78, 15, rot(14, 112, 78)))]
+    return FL(drop(28, 82, 17, rot(-18, 28, 82)), BLUE) + FL(drop(70, 60, 22, rot(-8, 70, 60)), BLUE) + \
+        FL(drop(112, 78, 15, rot(14, 112, 78)), BLUE)
+
 def drops_tall():
-    return [L(tall_drop(34, 74, 18)), L(tall_drop(72, 58, 24)), L(tall_drop(110, 80, 16))]
+    return FL(tall_drop(34, 74, 18), BLUE) + FL(tall_drop(72, 58, 24), BLUE) + FL(tall_drop(110, 80, 16), BLUE)
 
 def bangs():
     return bang(34, 20, 96) + bang(70, 14, 110) + bang(106, 26, 88)
@@ -394,21 +450,22 @@ def questions():
     return ask(34, 32, 84) + ask(72, 18, 104) + ask(110, 38, 76)
 
 def coffee_heart():
-    return [L(P().M(36, 44).L(104, 44).L(96, 128).L(44, 128).Z().d()),
-            L(rrect(30, 32, 80, 14, 5)), L(P().M(42, 32).L(46, 20).L(94, 20).L(98, 32).d()),
-            L(P().M(39, 70).L(101, 70).d()), L(P().M(41, 98).L(99, 98).d()), L(heart(70, 84, 9)),
-            L(P().M(58, 12).Q(54, 4, 60, 0).d()), L(P().M(80, 12).Q(76, 4, 82, 0).d())]
+    return FL(P().M(36, 44).L(104, 44).L(96, 128).L(44, 128).Z().d(), WHITE) + \
+        [A(poly([(39, 70), (101, 70), (98.6, 98), (41.4, 98)]), COFFEE)] + inner([L(P().M(39, 70).L(101, 70).d()), L(P().M(41, 98).L(99, 98).d())]) + \
+        FL(P().M(42, 32).L(46, 20).L(94, 20).L(98, 32).Z().d(), LID) + FL(rrect(30, 32, 80, 14, 5), LID) + \
+        inner(FL(heart(70, 84, 9), RED)) + [L(P().M(58, 12).Q(54, 4, 60, 0).d()), L(P().M(80, 12).Q(76, 4, 82, 0).d())]
 
 def strawberry_cake():
-    return [
-        L(poly([(14, 88), (106, 56), (126, 72), (126, 112), (14, 124)])),
-        L(seg(14, 88, 126, 72)), L(seg(14, 106, 126, 94), [0.1, 7]),
-        L(P().M(14, 88).Q(24, 98, 34, 86).Q(44, 96, 54, 82).Q(64, 92, 74, 80).Q(84, 90, 94, 78).Q(104, 86, 114, 74).d()),
-        # 딸기: 위가 넓고 아래가 둥글게 뾰족 + 꼭지 잎
-        L(P().M(86, 34).C(86, 22, 120, 22, 120, 34).C(120, 48, 108, 60, 103, 62).C(98, 60, 86, 48, 86, 34).Z().d()),
-        L(P().M(90, 28).L(96, 22).L(103, 27).L(110, 22).L(116, 28).d()), L(seg(103, 24, 103, 14)),
-        dot(96, 38, 1.8), dot(110, 38, 1.8), dot(103, 48, 1.8), dot(97, 48, 1.5), dot(109, 48, 1.5),
-    ]
+    return FL(poly([(14, 88), (106, 56), (126, 72), (126, 112), (14, 124)]), CAKE) + \
+        [A(poly([(14, 88), (106, 56), (126, 72)]), LIGHTPINK), L(poly([(14, 88), (106, 56), (126, 72)]))] + \
+        inner([L(seg(14, 106, 126, 94), [0.1, 7]),
+               L(P().M(14, 88).Q(24, 98, 34, 86).Q(44, 96, 54, 82).Q(64, 92, 74, 80).Q(84, 90, 94, 78).Q(104, 86, 114, 74).d())]) + \
+        FL(P().M(86, 34).C(86, 22, 120, 22, 120, 34).C(120, 48, 108, 60, 103, 62).C(98, 60, 86, 48, 86, 34).Z().d(), RED) + \
+        inner([L(P().M(90, 28).L(96, 22).L(103, 27).L(110, 22).L(116, 28).d()),
+               dot(96, 38, 1.8), dot(110, 38, 1.8), dot(103, 48, 1.8), dot(97, 48, 1.5), dot(109, 48, 1.5)]) + [L(seg(103, 24, 103, 14))]
+
+# ================================================================== 3. 만화 효과 · 감정 마크 (선명한 테두리 + 포인트 단색)
+
 def fx(fills, color):
     """같은 경로를 포인트 색으로 칠하고 테두리 선을 얹는다"""
     return [A(d, color) for d in fills] + [L(d) for d in fills]
@@ -558,12 +615,12 @@ def normalized(elements, width):
     tf = lambda x, y: (x * k + ox, y * k + oy)
     out = []
     for e in elements:
-        if e[0] == "fill":
-            out.append(("fill", _map_d(e[1], tf)))
+        if e[0] in ("fill", "dfill"):
+            out.append((e[0], _map_d(e[1], tf)))
         elif e[0] == "accent":
             out.append(("accent", _map_d(e[1], tf), e[2]))
         else:
-            out.append(("line", _map_d(e[1], tf), width, [v * k for v in e[2]] if e[2] else None))
+            out.append((e[0], _map_d(e[1], tf), width, [v * k for v in e[2]] if e[2] else None))
     return out
 
 # 이름 = Models/DoodleSticker.swift 의 case 이름 (rawValue 와 같다). 묶음: mood 기분 · effect 효과 · deco 데코

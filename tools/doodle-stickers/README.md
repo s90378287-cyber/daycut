@@ -3,7 +3,9 @@
 오리지널 좌표 벡터로 새로 그린 손그림 두들. 외부 이미지를 복제하거나 따라 그리지 않는다.
 
 - `design.py` — 그림 원본 (140 단위로 그리고 100×100 · 같은 여백 · 같은 선 두께로 맞춤). 선 · 도형 도우미는 `../sport-stickers/design.py` 를 그대로 쓴다.
-  - `line` 스탬프 색 선 · `fill` 스탬프 색 작은 채움 · `accent` 고정 포인트 색 채움(효과 스티커 · 알록달록 하트, 선보다 먼저 그림)
+  - `line` 스탬프 색 선 · `fill` 스탬프 색 작은 채움 · `accent` 고정 포인트 색 채움 · `detail` / `dfill` 채움 위 안쪽 디테일(눈 · 입 · 주름)의 고정 진한 색(`DETAIL`)
+  - 기분 · 효과 · 데코 모두 `FL(경로, 색)` = 포인트 색 채움 + 스탬프 색 테두리. 채움 위 디테일은 `inner([...])` 로 감싸 고정 진한 색으로 (흰 잉크여도 밝은 채움 위에서 보이게)
+  - 스탬프 색을 바꾸면 테두리 · 채움 밖 선만 바뀐다. `bangs`(!!!) · `questions`(???) 는 효과 묶음과 겹쳐 편집기 목록에서 숨긴 예전 선 그림 (`DoodleSticker.isListed`)
 - `generate_swift.py` — `DAYCUT.swiftpm/Services/Story/DoodleStickerArt.swift` 생성
 - `preview.py` — 어두운/밝은 바탕 콘택트 시트 SVG (`ONLY=smile,fxBoom` 으로 일부만)
 

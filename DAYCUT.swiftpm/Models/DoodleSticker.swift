@@ -19,7 +19,8 @@ enum StickerShelf: String, CaseIterable, Identifiable {
 
 /// 스티커 탭 두들 라이브러리 (60종). 프리셋 id 는 `st.<rawValue>` — 저장 파일에 들어가므로 바꾸지 않는다.
 /// 그림은 `DoodleStickerShapes` (tools/doodle-stickers 에서 자동 생성):
-/// 기분 · 데코는 스탬프 색 한 가지 펜선, 효과는 스탬프 색 테두리 + 고정 포인트 색 채움.
+/// 기분 · 효과 · 데코 모두 고정 포인트 색 채움 + 스탬프 색 테두리. 채움 위 눈 · 입 같은 안쪽 디테일은 고정 진한 색.
+/// (`bangs` · `questions` 는 효과 묶음 `fxExclaim` · `fxQuestion` 과 겹쳐 편집기 목록에서 숨긴 예전 선 그림)
 /// rawValue 는 `GraphicSticker` 와 겹치지 않는다 (자체 점검이 확인).
 enum DoodleSticker: String, CaseIterable, Identifiable {
     // 기분 (표정 · 손)
@@ -34,6 +35,14 @@ enum DoodleSticker: String, CaseIterable, Identifiable {
     case bubbleHeart, bubbleZzz, loveLetter, dropsSide, dropsTall, bangs, questions, coffeeHeart, strawberryCake
 
     var id: String { rawValue }
+
+    /// 편집기 스티커 목록에 보이는지. 숨긴 것도 예전 컷에서 계속 그려지도록 enum · 그림은 남긴다.
+    var isListed: Bool {
+        switch self {
+        case .bangs, .questions: return false
+        default: return true
+        }
+    }
 
     var shelf: StickerShelf {
         if rawValue.hasPrefix("fx") { return .effect }

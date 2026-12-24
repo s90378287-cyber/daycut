@@ -241,7 +241,7 @@ extension DebugSelfTest {
                 guard p.containsOpaqueDark(in: corner) else { return "\(preset.id): no black outline" }
             }
             // 그래픽 스티커는 단색 아이콘이 아니라 컬러 포인트가 있다.
-            // 두들 스티커는 진한 포인트 색(효과 스티커 · 알록달록 하트)이 있을 때만 색이 보이고, 나머지는 한 가지 색 선화
+            // 두들 스티커는 진한 포인트 채움 색이 있을 때만 진한 색이 보인다 (연한 크림 · 흰 · 연하늘 채움만이면 진한 색 없음)
             if case .graphic = preset.content {
                 guard p.contains(in: corner, where: saturated) else { return "\(preset.id): no color accent" }
             } else if case .doodle(let doodle) = preset.content {
@@ -490,7 +490,7 @@ extension DebugSelfTest {
         return nil
     }
 
-    /// 두들 포인트 색 중 채도가 높은 것(최대 - 최소 > 100)이 있는가 (회색 · 흰 · 연분홍만이면 false)
+    /// 두들 포인트 색 중 채도가 높은 것(최대 - 최소 > 100)이 있는가 (회색 · 흰 · 연분홍 · 진한 디테일만이면 false)
     static func doodleHasVividAccent(_ doodle: DoodleSticker) -> Bool {
         DoodleStickerShapes.marks(doodle).contains { mark in
             guard let rgb = mark.accent else { return false }
@@ -516,7 +516,9 @@ extension DebugSelfTest {
         }
         // 스티커 탭: 모든 스티커가 기분 · 효과 · 데코 중 하나에. 기존 기분 스티커는 기분, 방전 배터리는 효과
         let sticker = StampPreset.listed(in: .sticker, selectedID: nil, category: nil)
-        guard sticker.count == GraphicSticker.allCases.count + DoodleSticker.allCases.count,
+        let hidden: [DoodleSticker] = [.bangs, .questions]
+        guard DoodleSticker.allCases.filter({ !$0.isListed }) == hidden,
+              sticker.count == GraphicSticker.allCases.count + DoodleSticker.allCases.count - hidden.count,
               sticker.allSatisfy({ $0.shelf != nil }),
               StampPreset.preset(id: "st.love")?.shelf == .mood, StampPreset.preset(id: "st.battery")?.shelf == .effect,
               StampPreset.preset(id: "st.pixelHeart")?.shelf == .deco
@@ -524,6 +526,14 @@ extension DebugSelfTest {
         // 고정한 두들이 스티커 탭 맨 앞
         let pinned = StampPreset.listed(in: .sticker, selectedID: nil, category: nil, pinned: ["st.fxBoom", "st.handV"])
         guard pinned.prefix(2).map(\.id) == ["st.fxBoom", "st.handV"] else { return "pinned doodles first" }
+        // 효과 묶음과 겹치는 !!! · ??? 는 목록에서만 숨긴다: 프리셋 · 그림은 남고(예전 컷), 지금 고른 것이면 목록에 보인다
+        for doodle in hidden {
+            let id = "st.\(doodle.rawValue)"
+            guard StampPreset.preset(id: id)?.listed == false, !sticker.contains(where: { $0.id == id }),
+                  StampPreset.listed(in: .sticker, selectedID: id, category: nil).contains(where: { $0.id == id }),
+                  StickerLibrary.doodle(doodle, ink: StampInk(.white)).elements.count >= 2
+            else { return "\(id): hidden from picker only" }
+        }
 
         for doodle in DoodleSticker.allCases {
             guard let preset = StampPreset.preset(id: "st.\(doodle.rawValue)"), preset.shelf == doodle.shelf,
@@ -532,20 +542,27 @@ extension DebugSelfTest {
             for ink in [StampInk(.white), StampInk(.black), StampColorPreset.lime.ink] {
                 let art = StickerLibrary.doodle(doodle, ink: ink)
                 guard art.outline == 0, art.elements.count >= 2 else { return "st.\(doodle.rawValue): plate or too few marks" }
-                var strokes = 0
+                // 선은 스탬프 색(테두리 · 채움 밖 선) 아니면 고정 진한 디테일 색. 스탬프 색 테두리가 꼭 있다
+                let detail = DoodleStickerShapes.uiColor(DoodleStickerShapes.detailColor)
+                var inkStrokes = 0
                 for element in art.elements {
-                    guard case .shape(_, let fill, let stroke, let lineWidth, _) = element else { return "st.\(doodle.rawValue): text" }
+                    guard case .shape(_, _, let stroke, let lineWidth, _) = element else { return "st.\(doodle.rawValue): text" }
                     if let stroke {
-                        guard stroke == ink.uiColor, lineWidth > 0, lineWidth <= 3 else { return "st.\(doodle.rawValue): stroke color/width" }
-                        strokes += 1
+                        guard stroke == ink.uiColor || stroke == detail, lineWidth > 0, lineWidth <= 3 else {
+                            return "st.\(doodle.rawValue): stroke color/width"
+                        }
+                        if stroke == ink.uiColor { inkStrokes += 1 }
                     }
-                    _ = fill
                 }
-                guard strokes >= 1 else { return "st.\(doodle.rawValue): no lines" }
+                guard inkStrokes >= 1 else { return "st.\(doodle.rawValue): no stamp-color lines" }
             }
-            // 포인트 색은 효과 스티커 · 알록달록 하트에만
-            let accents = DoodleStickerShapes.marks(doodle).filter { $0.accent != nil }.count
-            guard (accents > 0) == (doodle.shelf == .effect || doodle == .heartsColorful) else { return "st.\(doodle.rawValue): accent shelf" }
+            // 기분 · 효과 · 데코 모두 고정 포인트 색 채움 + 테두리 (숨긴 예전 선 그림 !!! · ??? 만 선화).
+            // 안쪽 디테일(고정 진한 색)은 채움이 있는 그림에만
+            let marks = DoodleStickerShapes.marks(doodle)
+            let fills = marks.filter { $0.width == 0 && $0.accent != nil && $0.accent != DoodleStickerShapes.detailColor }.count
+            let details = marks.filter { $0.accent == DoodleStickerShapes.detailColor }.count
+            guard (fills > 0) == doodle.isListed else { return "st.\(doodle.rawValue): fill accent" }
+            guard details == 0 || fills > 0 else { return "st.\(doodle.rawValue): detail without fill" }
         }
 
         // 색: 라임 스마일 → 라임 선, 블랙 느낌표 → 노란 채움 + 검은 테두리 (포인트 색은 잉크와 무관)
@@ -560,6 +577,16 @@ extension DebugSelfTest {
               lime.contains(in: full, where: { $0.a > 240 && $0.g > 220 && $0.r > 150 && $0.b < 120 }),
               !lime.containsNearWhite(in: full)
         else { return "lime smile" }
+        // 화이트 스마일: 노란 얼굴 + 흰 테두리 + 진한 눈 · 입 (흰 잉크여도 얼굴 안 디테일이 보인다)
+        guard let white = pixels("st.smile", StampInk(.white)),
+              white.contains(in: full, where: { $0.a > 240 && $0.r > 230 && $0.g > 190 && $0.b < 120 }),
+              white.containsNearWhite(in: full),
+              white.contains(in: full, where: { $0.a > 240 && $0.r < 80 && $0.g < 70 && $0.b < 70 })
+        else { return "white smile keeps yellow face and dark eyes" }
+        // 블랙 OK 손: 살구색 손 채움 (테두리 색과 상관없이)
+        guard let ok = pixels("st.handOK", StampInk(.black)),
+              ok.contains(in: full, where: { $0.a > 240 && $0.r > 240 && $0.g > 180 && $0.g < 225 && $0.b > 140 && $0.b < 190 })
+        else { return "handOK peach fill" }
         guard let exclaim = pixels("st.fxExclaim", StampInk(.black)),
               exclaim.contains(in: full, where: { $0.a > 240 && $0.r > 230 && $0.g > 190 && $0.b < 120 }),
               exclaim.containsOpaqueDark(in: full)
