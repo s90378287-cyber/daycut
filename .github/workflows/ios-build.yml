@@ -212,7 +212,18 @@ jobs:
           UIAPP=$(find "$RUNNER_TEMP/dd-ui/Build/Products" -maxdepth 2 -name "DAYCUT.app" | head -1)
           echo "UI test app icon: $(/usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$UIAPP/Info.plist" 2>/dev/null || echo none) · $(ls "$UIAPP"/Assets.car 2>/dev/null || echo 'no Assets.car')"
           ls -la "$RUNNER_TEMP/shots/uitest" || true
+          # App Store 제출 조건: 개인정보 매니페스트가 앱 번들에 있고, iPhone 전용(UIDeviceFamily = [1])
+          BUNDLE_OK=1
+          if [ -f "$UIAPP/PrivacyInfo.xcprivacy" ]; then
+            plutil -lint "$UIAPP/PrivacyInfo.xcprivacy" || BUNDLE_OK=0
+          else
+            echo "::error::PrivacyInfo.xcprivacy 가 UI 테스트 앱 번들에 없어요"; BUNDLE_OK=0
+          fi
+          FAMILY=$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$UIAPP/Info.plist" 2>/dev/null | tr -d ' \n' || true)
+          echo "UIDeviceFamily: $FAMILY"
+          [ "$FAMILY" = "Array{1}" ] || { echo "::error::iPhone 전용(UIDeviceFamily = [1])이 아니에요: $FAMILY"; BUNDLE_OK=0; }
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/uitest.log"
+          [ "$BUNDLE_OK" = 1 ]
 
       - name: Fail if the self-test failed
         if: always()

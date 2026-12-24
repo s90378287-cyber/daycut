@@ -33,6 +33,10 @@
 - 문서만 바꾼 push 는 커밋 메시지에 CI 건너뛰기 표시를 넣는다. 코드가 바뀐 커밋 메시지에는 그 표시를 (설명으로라도) 쓰지 않는다 — 메시지 어디에 있어도 CI 가 건너뛰어진다.
 - 캡처용 실행 인자는 `App/LaunchOptions.swift` (DEBUG 전용).
 - TestFlight 업로드는 `.github/workflows/testflight.yml` (수동 실행 전용, `ci/project.yml` 의 `DAYCUT` 스킴 · `ci/ExportOptions.plist`). PR · push 트리거를 붙이지 않는다. 시크릿 값을 로그에 찍지 않는다. 아카이브는 서명 없이(`CODE_SIGNING_ALLOWED=NO`) 만들고 서명은 내보내기에서 한다 (팀에 등록 기기가 없어 Development 프로파일을 만들 수 없다). 대체 수동 서명은 `ci/asc_signing.py`.
+- App Store 제출용 앱(`ci/project.yml`)은 **iPhone 전용**(`TARGETED_DEVICE_FAMILY: "1"`)이다. `Package.swift` 의 `.pad` 는 iPad Swift Playgrounds 실행용이라 그대로 둔다.
+  개인정보 매니페스트 `Resources/PrivacyInfo.xcprivacy`: 추적 없음 · 수집 데이터 없음 · 이유가 필요한 API 는 UserDefaults(CA92.1, 앱 자기 설정)만.
+  파일 시각(creationDate · modificationDate) · 디스크 여유 공간 · 부팅 시각(systemUptime) · 키보드 목록 API 를 새로 쓰면 매니페스트에 이유를 더한다.
+  UI 테스트 단계와 TestFlight 아카이브 검사가 번들 안 `PrivacyInfo.xcprivacy` 와 `UIDeviceFamily = [1]` 을 확인한다.
 
 ## 절대 규칙
 1. **실제 근거 없이 "빌드 성공", "동작 확인" 같은 표현을 쓰지 않는다.** 컴파일 · 시뮬레이터 동작은 GitHub Actions 결과, 실기기 동작은 사용자가 확인한 결과만 근거로 인정한다.
@@ -53,6 +57,7 @@ DAYCUT.swiftpm/   Swift Playgrounds 앱 패키지 (iPad Playgrounds · Mac Xcode
   Data/           CutRepository(JSON), CutStore(@Observable), MediaImporter(사진 저장 · 영상 트림), ThumbnailLoader
   Features/       Home(캘린더), AddCut(기록 추가 · 트림), Stamp(스탬프 편집 · 9:16 카드), CutDetail(상세 · 스탬프 바꾸기 · 삭제), Recap(월간 결산)
   Resources/      Assets.xcassets — 앱 아이콘 AppIcon (1024px 한 장, 원본 docs/DAYCUT-AppIcon-1024.png)
+                  PrivacyInfo.xcprivacy — App Store 개인정보 매니페스트 (ci/project.yml 이 앱 번들 맨 위에 복사)
   Services/       Story(StampRenderer · StoryRenderer · StillClipWriter · StoryComposer · StoryExporter), PhotoLibrarySaver
 ci/               XcodeGen 설정 + UI 테스트 (CI 전용)
 tools/sport-stickers/  종목 스티커(운동 소품 · 장비 손그림 두들 74종, 사람 그림 없음) 원본 design.py → SportStickerArt.swift 자동 생성 (생성 파일은 직접 고치지 않는다)

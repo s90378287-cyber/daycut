@@ -32,7 +32,12 @@ targets:
       - ../DAYCUT.swiftpm/Models
       - ../DAYCUT.swiftpm/Services
       # 앱 아이콘(Assets.xcassets/AppIcon)
-      - ../DAYCUT.swiftpm/Resources
+      - path: ../DAYCUT.swiftpm/Resources
+        excludes:
+          - PrivacyInfo.xcprivacy
+      # App Store 개인정보 매니페스트: 앱 번들 맨 위에 그대로 복사한다 (추적 없음 · 수집 없음 · UserDefaults CA92.1)
+      - path: ../DAYCUT.swiftpm/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
     info:
       path: Generated/Info.plist
       properties:
@@ -49,7 +54,7 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        # iPad 도 세로 고정이라 전체 화면으로 실행한다 (모든 방향을 지원하지 않는 iPad 앱은 업로드 검사에서 거절될 수 있다)
+        # 세로 고정 · 전체 화면 (iPhone 전용이 된 뒤에도 그대로 둔다)
         UIRequiresFullScreen: true
         LSRequiresIPhoneOS: true
         # TestFlight 수출 규정(암호화) 질문 생략: 표준 HTTPS 외 자체 암호화를 쓰지 않는다
@@ -60,7 +65,9 @@ targets:
         # TestFlight 업로드(.github/workflows/testflight.yml) 자동 서명용 팀
         DEVELOPMENT_TEAM: 93KA7V67F7
         PRODUCT_BUNDLE_IDENTIFIER: com.hanwool.daycut
-        TARGETED_DEVICE_FAMILY: "1,2"
+        # iPhone 전용 (App Store 정식 제출: iPad 13인치 스크린샷 조건 없음).
+        # Package.swift 의 supportedDeviceFamilies(.pad · .phone)는 iPad Swift Playgrounds 실행용이라 그대로 둔다.
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
