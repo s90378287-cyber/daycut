@@ -92,9 +92,11 @@ struct CutDetailView: View {
         }
         .task(id: cut.id) { await loadMedia() }
         .task(id: current.stamps) {
-            overlay = current.stamps.isEmpty
-                ? nil
-                : StampRenderer.overlayImage(current.stamps, context: stampContext, canvasSize: DCLayout.stampPreviewRenderSize)
+            // 내보내기와 같은 그림: 스탬프들 + (무료 버전) 오른쪽 아래 워터마크
+            overlay = StampRenderer.exportOverlayImage(
+                current.stamps, context: stampContext,
+                watermark: FeatureFlags.exportWatermark, canvasSize: DCLayout.stampPreviewRenderSize
+            )
         }
         .onChange(of: showsStampEditor) { _, isShown in
             if isShown { loopingPlayer?.stop() } else { loopingPlayer?.play() }

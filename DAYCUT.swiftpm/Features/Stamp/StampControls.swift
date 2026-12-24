@@ -16,7 +16,7 @@ struct StampControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.l) {
-            section("스탬프 추가", detail: isFull ? "최대 \(Self.maxStamps)개까지 붙일 수 있어요" : "누를 때마다 하나씩 더 붙어요") {
+            section("스탬프 추가", detail: addDetail) {
                 HStack(spacing: DCSpacing.s) {
                     ForEach(StampPreset.Group.allCases) { item in
                         Button {
@@ -192,17 +192,37 @@ struct StampControls: View {
         StampPreset.preset(id: stamp.presetID)?.text(for: context) ?? stamp.presetID
     }
 
-    /// 새 스탬프 자리의 가로 비킴 (첫 번째는 정가운데, 그다음은 좌우로 번갈아)
+    /// 새 스탬프 자리의 가로 비킴 (첫 자리는 정가운데, 그다음은 좌우로 번갈아)
     private static let addOffsetsX: [Double] = [0, -0.06, 0.06, -0.03, 0.03]
 
-    /// 스탬프를 하나 더 붙인다. 색 · 글자 정렬은 지금 고른 스탬프를 따르고,
-    /// 첫 번째는 가운데(0.5, 0.42), 그다음은 조금씩 비켜 아래로 놓는다 (겹쳐 쌓여도 보이게).
+    /// 날짜 탭에서 날짜 스탬프를 고른 상태면 새로 붙이지 않고 그 스탬프를 누른 날짜 양식으로 바꾼다
+    private var replacesSelectedDate: Bool {
+        group == .dateSport && selected.flatMap { StampPreset.preset(id: $0.presetID) }?.group == .dateSport
+    }
+
+    private var addDetail: String {
+        if replacesSelectedDate { return "고른 날짜 스탬프가 누른 양식으로 바뀌어요" }
+        return isFull ? "최대 \(Self.maxStamps)개까지 붙일 수 있어요" : "누를 때마다 하나씩 더 붙어요"
+    }
+
+    /// 스탬프를 붙인다. 색 · 글자 정렬은 지금 고른 스탬프를 따르고, 자리는 가운데(0.5, 0.42)부터
+    /// 조금씩 비켜 아래로 놓는 다섯 자리 중 아직 비어 있는 첫 자리 (겹쳐 쌓여도 보이게).
+    /// 새 컷에 미리 올라온 왼쪽 아래 날짜 스탬프는 이 자리들과 겹치지 않으므로 처음 붙이는 스탬프는 가운데에 온다.
+    /// 날짜 탭에서 날짜 스탬프를 고른 상태면 그 스탬프의 양식만 바꾼다 (자리 · 크기 · 회전 · 색 그대로).
     private func add(_ preset: StampPreset) {
+        if replacesSelectedDate, preset.group == .dateSport {
+            updateSelected { $0.presetID = preset.id }
+            return
+        }
         guard !isFull else { return }
         var stamp = StampSelection.selecting(preset, from: selected)
-        let step = stamps.count % Self.addOffsetsX.count
-        stamp.x = 0.5 + Self.addOffsetsX[step]
-        stamp.y = 0.42 + Double(step) * 0.05
+        let slots = Self.addOffsetsX.indices.map { step in (x: 0.5 + Self.addOffsetsX[step], y: 0.42 + Double(step) * 0.05) }
+        let isTaken: ((x: Double, y: Double)) -> Bool = { slot in
+            stamps.contains { abs(($0.x ?? -1) - slot.x) < 0.01 && abs(($0.y ?? -1) - slot.y) < 0.01 }
+        }
+        let slot = slots.first { !isTaken($0) } ?? slots[stamps.count % slots.count]
+        stamp.x = slot.x
+        stamp.y = slot.y
         stamps.append(stamp)
         selectedID = stamp.id
     }
@@ -274,7 +294,7 @@ struct StampControls: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(isFull)
+        .disabled(isFull && !(replacesSelectedDate && preset.group == .dateSport))
         .accessibilityLabel(title)
         .accessibilityHint("눌러서 붙이기")
         .accessibilityAddTraits(isSelected ? .isSelected : [])

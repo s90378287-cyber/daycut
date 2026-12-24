@@ -8,6 +8,7 @@ import SwiftUI
 ///
 /// 스탬프 그림은 `StampRenderer.piece` (저장 · 영상 · 월간 영상과 같은 조각 이미지)를
 /// 같은 중심 · 크기 · 회전으로 얹어서, 여기서 보이는 그대로 저장된다. 배열 뒤쪽이 위 레이어다.
+/// 무료 버전 워터마크는 내보내기와 같은 자리에 맨 위로 고정해 보여 준다 (끌기 · 삭제 대상 아님).
 struct StampEditCanvas: View {
     let media: StampCanvas.Media
     @Binding var stamps: [StampSelection]
@@ -42,6 +43,11 @@ struct StampEditCanvas: View {
                 .accessibilityHidden(true)
             ForEach(Array(stamps.enumerated()), id: \.element.id) { index, stamp in
                 piece(stamp, index: index, canvasSize: size)
+            }
+            // 내보내기처럼 스탬프 위 겹에 고정 (손가락 입력은 아래 스탬프로 통과)
+            if FeatureFlags.exportWatermark {
+                WatermarkPreviewLayer()
+                    .frame(width: size.width, height: size.height)
             }
             // × 는 스탬프 위가 아니라 맨 위에 따로 얹는다 (끌기 제스처와 겹치지 않게)
             if let selected = stamps.first(where: { $0.id == selectedID }) {

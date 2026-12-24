@@ -33,25 +33,47 @@ extension DebugSelfTest {
         let context = StampContext(day: probeDay, countInMonth: 1, category: nil)
         guard FeatureFlags.exportWatermark else { return "free build should export with a watermark" }
 
-        // 자리: 오른쪽 아래, 오른쪽 여백 60, 아래 끝은 구석 날짜와 같은 줄, 날짜 자리(왼쪽)와 겹치지 않음
+        // 자리: 오른쪽 아래 구석. 오른쪽 · 아래 여백은 워터마크 전용 상수 (스탬프 모서리 여백 250 보다 훨씬 아래)
+        let W = StampRenderer.Watermark.self
         let rect = StampRenderer.watermarkRect(canvasSize: canvas)
-        guard abs(rect.maxX - (1080 - 60)) < 6 else { return "watermark right edge \(rect.maxX)" }
-        guard abs(rect.maxY - (1920 - StampRenderer.Insets.bottom)) < 1 else { return "watermark bottom \(rect.maxY)" }
-        guard rect.minX > 700, rect.width > 120, rect.width < 320, rect.height >= 37, rect.height < 60 else {
+        guard abs(rect.maxX - (1080 - W.right)) < 1 else { return "watermark right edge \(rect.maxX)" }
+        guard abs(rect.maxY - (1920 - W.bottom)) < 1 else { return "watermark bottom \(rect.maxY) (want \(1920 - W.bottom))" }
+        guard W.bottom >= 52, W.bottom <= 64, W.bottom < StampRenderer.Insets.bottom - 100 else { return "watermark bottom inset \(W.bottom)" }
+        guard rect.minX > 760, rect.width > 120, rect.width < 300, rect.height >= 20, rect.height <= 30 else {
             return "watermark rect \(rect)"
         }
+        // 아이콘 비율: 높이는 "DAYCUT" 대문자 높이에 맞추고(±4) 가로가 조금 넓다. 아이콘 가운데 = 글자 가운데
+        let layout = StampRenderer.watermarkLayout()
+        guard W.iconSize.width >= 34, W.iconSize.width <= 38, W.iconSize.height >= 24, W.iconSize.height <= 26,
+              W.iconSize.width > W.iconSize.height,
+              abs(layout.icon.height - layout.capBox.height) <= 4,
+              abs(layout.icon.midY - layout.capBox.midY) < 0.5,
+              layout.icon.maxX < layout.capBox.minX
+        else { return "watermark icon \(layout.icon) vs text cap box \(layout.capBox)" }
+        // 캔버스 크기가 달라도 같은 배치를 통째로 줄인다 (미리보기 540×960 = 내보내기의 정확히 절반)
         let half = StampRenderer.watermarkRect(canvasSize: CGSize(width: 540, height: 960))
-        // 30pt(SF Pro Display) vs 15pt(SF Pro Text) 광학 크기 차이는 너비에서만 상대 오차 12%까지 허용하고, maxX는 그대로 엄격히 본다
-        let widthDelta = abs(half.width * 2 - rect.width)
-        let maxXDelta = abs(half.maxX * 2 - rect.maxX)
-        guard widthDelta <= max(4, rect.width * 0.12), maxXDelta < 4 else {
-            return "watermark does not scale with canvas (full width \(rect.width), half×2 width \(half.width * 2), widthΔ \(widthDelta), maxXΔ \(maxXDelta))"
+        guard abs(half.minX * 2 - rect.minX) < 0.5, abs(half.maxY * 2 - rect.maxY) < 0.5, abs(half.width * 2 - rect.width) < 0.5 else {
+            return "watermark does not scale with canvas (full \(rect), half \(half))"
         }
 
-        // 편집 · 상세 미리보기 오버레이에는 워터마크가 없다
-        guard let preview = SelfTestPixels(StampRenderer.overlayImage([], context: context, canvasSize: canvas)),
-              preview.maxAlpha(in: watermarkArea) == 0
-        else { return "preview overlay must stay clean" }
+        // 편집 캔버스 · 상세 미리보기의 워터마크 겹(작은 캔버스에 같은 drawWatermark)이 내보내기 워터마크를 줄인 그림과 같은 자리
+        let small = CGSize(width: 540, height: 960)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let previewMark = UIGraphicsImageRenderer(size: small, format: format).image { _ in
+            StampRenderer.drawWatermark(canvasSize: small)
+        }
+        guard let previewBounds = SelfTestPixels(previewMark).flatMap(opaqueBounds),
+              let exportBounds = StampRenderer.exportOverlayImage([], context: context, watermark: true, canvasSize: canvas)
+                .flatMap({ SelfTestPixels($0) }).flatMap(opaqueBounds),
+              abs(previewBounds.minX * 2 - exportBounds.minX) <= 6, abs(previewBounds.maxX * 2 - exportBounds.maxX) <= 6,
+              abs(previewBounds.minY * 2 - exportBounds.minY) <= 6, abs(previewBounds.maxY * 2 - exportBounds.maxY) <= 6
+        else { return "preview watermark layer does not match export watermark" }
+        // 스탬프 겹(편집기 조각 · 저장 오버레이)에는 워터마크가 섞이지 않는다 — 워터마크는 따로 고정된 겹
+        guard let stampLayer = SelfTestPixels(StampRenderer.overlayImage([], context: context, canvasSize: canvas)),
+              stampLayer.maxAlpha(in: watermarkArea) == 0
+        else { return "stamp layer must not carry the watermark" }
 
         // 영상 카드 오버레이: 스탬프 0개 + 워터마크 끔 → 없음, 켬 → 워터마크만
         guard StampRenderer.exportOverlayImage([], context: context, watermark: false, canvasSize: canvas) == nil else {
@@ -70,7 +92,7 @@ extension DebugSelfTest {
             return "watermark drawn outside its corner \(band)"
         }
 
-        // 월간 결산: 인트로에는 없고(이미 DAYCUT. 글자), 사진 · 영상 컷마다 있다. 끄면 날짜 · 스탬프도 없을 때 오버레이 없음
+        // 월간 결산: 인트로에는 없고(이미 DAYCUT. 글자), 사진 · 영상 컷마다 있다. 끄면 스탬프도 없을 때 오버레이 없음
         let media = CutMedia(
             kind: .photo, filePath: "2026-12/probe.jpg", thumbnailPath: "2026-12/probe-thumb.jpg",
             duration: 0, hasAudio: false, pixelWidth: 10, pixelHeight: 10
@@ -80,7 +102,7 @@ extension DebugSelfTest {
             WorkoutCut(day: probeDay, media: media, category: nil, stamps: [StampSelection(presetID: "en.done", tone: .white, position: .topLeading)]),
         ]) { URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent($0) }
         let month = CutMonth(year: 2026, month: 12)
-        let quiet = StoryExporter.RecapSettings(includeIntro: true, showDates: false, showStamps: false)
+        let quiet = StoryExporter.RecapSettings(includeIntro: true, showStamps: false)
         let marked = StoryExporter.recapSegments(month: month, items: items, settings: quiet)
         guard marked.count == 3, marked[0].overlay == nil else { return "recap intro should have no watermark" }
         for (index, segment) in marked.dropFirst().enumerated() {
@@ -419,9 +441,13 @@ extension DebugSelfTest {
         guard StoryExporter.RecapSettings().showStamps else { return "recap stamps should be on by default" }
         let month = CutMonth(year: 2026, month: 12)
         let stampsOnly = StoryExporter.recapSegments(
-            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false, showDates: false), watermark: false
+            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false), watermark: false
         )
-        guard stampsOnly.count == 2, stampsOnly[0].overlay == nil else { return "cut without stamps should have no overlay when dates are off" }
+        guard stampsOnly.count == 2, stampsOnly[0].overlay == nil else { return "cut without stamps should have no overlay" }
+        // 컷마다 날짜를 따로 얹는 옵션은 없다 (날짜는 편집 화면에서 붙인 날짜 스탬프로만)
+        guard !Mirror(reflecting: StoryExporter.RecapSettings()).children.contains(where: { $0.label == "showDates" }) else {
+            return "recap settings should not have a date option"
+        }
         // 리캡 오버레이 = 9:16 카드와 같은 그림 (픽셀 단위로 같다)
         guard let recapPixels = stampsOnly[1].overlay.flatMap({ SelfTestPixels($0) }),
               let cardPixels = SelfTestPixels(StampRenderer.overlayImage(cutStamps, context: items[1].context ?? context, canvasSize: canvas))
@@ -434,16 +460,23 @@ extension DebugSelfTest {
         }
         guard recapPixels.containsOpaqueDark(in: CGRect(x: 560, y: 280, width: 520, height: 400)) else { return "black stamp color lost in recap" }
         guard recapPixels.containsNearWhite(in: CGRect(x: 0, y: 1000, width: 700, height: 350)) else { return "white sticker lost in recap" }
-        // 날짜를 켜면 날짜는 아래 겹, 스탬프는 그대로 위에
-        guard let withDate = StoryExporter.recapSegments(
-            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false, showDates: true)
-        )[1].overlay.flatMap({ SelfTestPixels($0) }) else { return "recap overlay with date" }
-        guard withDate.containsNearWhite(in: CGRect(x: 0, y: 1450, width: 800, height: 260)) else { return "date badge missing with stamps" }
-        guard withDate.containsOpaqueDark(in: CGRect(x: 560, y: 280, width: 520, height: 400)) else { return "stamp hidden when date is on" }
-        // 끄면 날짜만
-        guard let datesOnly = StoryExporter.recapSegments(
-            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false, showDates: true, showStamps: false)
-        )[1].overlay.flatMap({ SelfTestPixels($0) }), datesOnly.maxAlpha(in: CGRect(x: 560, y: 280, width: 520, height: 400)) < 40
+        // 리캡 컷 = 워터마크까지 포함해 9:16 영상 카드 오버레이와 같은 그림
+        guard let recapMarked = StoryExporter.recapSegments(
+            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false)
+        )[1].overlay.flatMap({ SelfTestPixels($0) }),
+              let cardMarked = StampRenderer.exportOverlayImage(cutStamps, context: items[1].context ?? context, watermark: true, canvasSize: canvas)
+                .flatMap({ SelfTestPixels($0) })
+        else { return "recap overlay with watermark" }
+        for y in stride(from: Int(watermarkArea.minY), to: 1920, by: 3) {
+            for x in stride(from: Int(watermarkArea.minX), to: 1080, by: 3) {
+                let a = recapMarked.pixel(x, y), b = cardMarked.pixel(x, y)
+                guard abs(a.r - b.r) <= 2, abs(a.a - b.a) <= 2 else { return "recap watermark differs from card at (\(x),\(y))" }
+            }
+        }
+        // 스티커 표시를 끄면 스탬프(날짜 스탬프 포함)가 모두 빠진다
+        guard let stampsOff = StoryExporter.recapSegments(
+            month: month, items: items, settings: StoryExporter.RecapSettings(includeIntro: false, showStamps: false)
+        )[1].overlay.flatMap({ SelfTestPixels($0) }), stampsOff.maxAlpha(in: CGRect(x: 0, y: 0, width: 1080, height: watermarkArea.minY)) == 0
         else { return "stamps should be hidden when the option is off" }
         return nil
     }
@@ -618,28 +651,30 @@ extension DebugSelfTest {
             let source = root.appendingPathComponent("source.mov")
             try await writeTestVideo(to: source, seconds: 4, width: 640, height: 360, rotated: true)
             let month = CutMonth(year: 2026, month: 12)
-            let badge1 = StampRenderer.dateBadgeImage(CutDay(year: 2026, month: 12, day: 3), canvasSize: canvas)
-            // 영상 컷: 편집기에서 오른쪽 위로 옮기고 키우고 돌린 스탬프 + 구석 날짜 (실제 앱과 같은 recapSegments 경로)
+            // 사진 컷: 새 컷 기본 스탬프(왼쪽 아래 작은 날짜) 그대로
+            let photoDay = CutDay(year: 2026, month: 12, day: 3)
+            guard let badge1 = StampRenderer.recapOverlayImage(
+                StampSelection.newCutDefaults, context: StampContext(day: photoDay, countInMonth: 1, category: nil), canvasSize: canvas
+            ) else { return "default date stamp overlay missing" }
+            // 영상 컷: 기본 날짜 스탬프 + 편집기에서 오른쪽 위로 옮기고 키우고 돌린 스탬프 (실제 앱과 같은 recapSegments 경로)
             let recapStamp = StampSelection(presetID: "en.noZeroDay", tone: .white, position: .bottomLeading, x: 0.72, y: 0.2, scale: 1.3, rotation: 0.35)
             let recapItem = StoryExporter.RecapItem(
                 day: probeDay, kind: .video, fileURL: source, duration: 4,
-                stamps: [recapStamp], context: StampContext(day: probeDay, countInMonth: 2, category: nil)
+                stamps: StampSelection.newCutDefaults + [recapStamp], context: StampContext(day: probeDay, countInMonth: 2, category: nil)
             )
             let itemSegments = StoryExporter.recapSegments(
                 month: month, items: [recapItem],
-                settings: StoryExporter.RecapSettings(includeIntro: false, showDates: true, showStamps: true)
+                settings: StoryExporter.RecapSettings(includeIntro: false, showStamps: true)
             )
             guard itemSegments.count == 1, let badge2 = itemSegments.first?.overlay else { return "recap segment overlay missing" }
-            // 스탬프 · 날짜를 모두 끄면 오버레이가 없다, 날짜만 끄면 스탬프는 남는다
+            // 스티커 표시를 끄고 워터마크도 없으면 오버레이가 없다 (날짜만 따로 남지 않는다)
             guard StoryExporter.recapSegments(month: month, items: [recapItem], settings: StoryExporter.RecapSettings(
-                includeIntro: false, showDates: false, showStamps: false
+                includeIntro: false, showStamps: false
             ), watermark: false).first?.overlay == nil else { return "recap overlay should be off" }
-            guard let stampsOnly = StoryExporter.recapSegments(month: month, items: [recapItem], settings: StoryExporter.RecapSettings(
-                includeIntro: false, showDates: false, showStamps: true
-            )).first?.overlay, let stampsPixels = SelfTestPixels(stampsOnly),
-                  stampsPixels.maxAlpha(in: CGRect(x: 0, y: 1450, width: 500, height: 260)) < 40,
+            guard let stampsPixels = SelfTestPixels(badge2),
+                  stampsPixels.maxAlpha(in: CGRect(x: 0, y: 1450, width: 800, height: 260)) > 200,
                   stampsPixels.maxAlpha(in: CGRect(x: 560, y: 200, width: 520, height: 400)) > 200
-            else { return "recap stamps-only overlay" }
+            else { return "recap overlay should carry the date stamp and the moved stamp" }
             let segments: [StoryComposer.Segment] = [
                 StoryComposer.Segment(media: .still(StoryRenderer.titleCard(month: month, cutCount: 2), duration: StoryExporter.introSeconds)),
                 StoryComposer.Segment(
