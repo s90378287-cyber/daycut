@@ -31,9 +31,7 @@ permissions:
 
 jobs:
   upload:
-    # macos-26-intel 러너가 배정되지 않아 Apple Silicon macos-15 로 바꿈 (기본 Xcode 16 · iOS 18 SDK).
-    # App Store Connect 가 더 새 SDK 를 요구해 업로드가 거절되면 Xcode 26 이 있는 러너(macos-26)로 다시 바꾼다.
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 60
 
     env:
