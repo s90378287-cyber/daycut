@@ -174,7 +174,25 @@ jobs:
         timeout-minutes: 110
         working-directory: ${{ github.workspace }}
         run: |
-          brew install xcodegen > /dev/null
+          # XcodeGen: Homebrew 는 Intel 러너용 미리 빌드한 병(bottle)이 없어 소스에서 빌드하다 가끔 실패한다 →
+          # 공식 릴리스의 미리 빌드한 실행 파일을 먼저 받고, 안 되면 Homebrew 로 (최대 2번, 오류가 로그에 보이게)
+          install_xcodegen() {
+            local version=2.49.1 dir="$RUNNER_TEMP/xcodegen-release"
+            if curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+                 "https://github.com/yonaskolb/XcodeGen/releases/download/$version/xcodegen.zip" \
+               && rm -rf "$dir" && unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$dir" \
+               && "$dir/xcodegen/bin/xcodegen" --version; then
+              export PATH="$dir/xcodegen/bin:$PATH"
+              return 0
+            fi
+            echo "::warning::XcodeGen release download failed; falling back to Homebrew"
+            for attempt in 1 2; do
+              if brew install xcodegen; then return 0; fi
+              echo "::warning::brew install xcodegen failed (attempt $attempt)"
+            done
+            return 1
+          }
+          install_xcodegen
           xcodegen generate --spec ci/project.yml
           UDID=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for v in d.values() for x in v))')
           echo "Booted simulator: $UDID"

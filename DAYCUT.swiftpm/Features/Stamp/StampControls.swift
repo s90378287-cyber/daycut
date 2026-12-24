@@ -207,11 +207,11 @@ struct StampControls: View {
 
     private var isFull: Bool { stamps.count >= Self.maxStamps }
 
-    /// 색 칩 옆 안내: 그래픽 스티커는 그림 색은 그대로, 테두리만 바뀐다
+    /// 색 칩 옆 안내: 그래픽 스티커는 그림 색은 그대로 테두리만, 두들은 채움 색은 그대로 테두리 선만 바뀐다
     private var colorDetail: String? {
         guard let preset = selectedPreset else { return nil }
         if case .graphic = preset.content { return "그래픽 스티커는 테두리 색만 바뀌어요" }
-        if preset.shelf == .effect { return "포인트 색은 그대로, 선 색이 바뀌어요" }
+        if case .doodle(let doodle) = preset.content, doodle.isListed { return "채움 색은 그대로, 테두리 색이 바뀌어요" }
         return nil
     }
 
