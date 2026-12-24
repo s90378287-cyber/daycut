@@ -28,6 +28,8 @@
 - UI 테스트: `ci/project.yml`(XcodeGen, CI 전용)이 같은 앱 소스 + `ci/UITests` 로 Xcode 프로젝트를 만든다.
   **`DAYCUT.swiftpm` 에 새 최상위 폴더를 만들면 `ci/project.yml` sources 에도 추가한다.** UI 테스트가 찾는 accessibilityIdentifier 를 지우거나 바꾸지 않는다.
 - 러너가 느려서 UI 테스트는 최소 15초 폴링(`waitFor`, `waitForLabelContaining`)을 쓰고, 실패한 테스트는 1번 다시 돌린다.
+  사진 기록 테스트는 C1(저장 · 재시작 · 상세 · 삭제) · C2(스탬프 편집 둘러보기, 저장 안 함) · C3(월간 결산 영상)으로 나눠 각각 앱을 새로 켠다 — 한 테스트에 다 몰지 않는다.
+  영상 만들기처럼 앱이 오래 바쁜 동안은 `waitForButton`(버튼만 · 5초 간격)으로 기다린다. 캡처 이름 앞자리는 `C1-`, `C2-`, `C3-`.
   실패하면 screenshots 브랜치 `uitest/failures.txt` · `results.txt` · `*-zz-fail.png` 를 먼저 본다.
 - 화면을 바꾸면 push 후 `screenshots` 브랜치 이미지를 직접 확인한다 (`git fetch origin screenshots`).
 - 문서만 바꾼 push 는 커밋 메시지에 CI 건너뛰기 표시를 넣는다. 코드가 바뀐 커밋 메시지에는 그 표시를 (설명으로라도) 쓰지 않는다 — 메시지 어디에 있어도 CI 가 건너뛰어진다.
