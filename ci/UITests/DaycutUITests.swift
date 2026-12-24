@@ -139,6 +139,23 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(waitFor { (self.element("stamp.item.0").value as? String ?? "").hasPrefix("가로 50% · 세로 42%") },
                       "첫 스탬프가 가운데(50% · 42%)에 붙지 않았어요: \(element("stamp.item.0").value as? String ?? "")")
         XCTAssertFalse(element("stamp.emptyHint").exists, "스탬프를 붙였는데 빈 안내가 남아 있어요")
+
+        // 스와이프 뒤로가기는 꺼져 있다: 왼쪽 끝에서 오른쪽으로 밀어도 편집 화면 · 붙인 스탬프 그대로
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.25))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.25)))
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15), "스와이프 뒤로가기로 편집 화면을 떠났어요")
+        XCTAssertTrue(element("stamp.item.0").exists, "스와이프 뒤 붙인 스탬프가 사라졌어요")
+        // [뒤로]: 바뀐 내용이 있으면 확인 알림 → 계속 편집
+        let back = element("stamp.back")
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "스탬프 화면에 뒤로 버튼이 없어요")
+        back.tap()
+        let leaveAlert = app.alerts["저장하지 않고 나갈까요?"]
+        XCTAssertTrue(leaveAlert.waitForExistence(timeout: 15), "바뀐 내용이 있는데 나가기 확인이 뜨지 않았어요")
+        XCTAssertTrue(leaveAlert.buttons["나가기"].exists && leaveAlert.buttons["계속 편집"].exists, "확인 알림 버튼이 달라요")
+        shot("stamp-leave-confirm")
+        leaveAlert.buttons["계속 편집"].tap()
+        XCTAssertTrue(waitFor { !leaveAlert.exists }, "계속 편집을 눌러도 알림이 닫히지 않았어요")
+        XCTAssertTrue(canvas.exists && element("stamp.item.0").exists, "계속 편집인데 편집 화면 · 스탬프가 사라졌어요")
         let noZero = element("stamp.preset.en.noZeroDay")
         XCTAssertTrue(noZero.waitForExistence(timeout: 10), "no zero day 스탬프가 없어요")
         tapControl(noZero)
@@ -188,6 +205,8 @@ final class DaycutUITests: XCTestCase {
         dateLine.dateFormat = "yyyy.MM.dd EEE"
         let todayLine = dateLine.string(from: Date()).uppercased()
         XCTAssertTrue(waitForLabelContaining(dateOnly, todayLine, timeout: 15), "날짜만 스탬프에 오늘 날짜가 없어요: \(dateOnly.label)")
+        // 날짜 + 종목 (두 줄 배지 양식)
+        XCTAssertTrue(element("stamp.preset.date.sport").exists, "날짜 + 종목 스탬프가 없어요")
         let shortDate = DateFormatter()
         shortDate.locale = Locale(identifier: "en_US_POSIX")
         shortDate.dateFormat = "MMM d"
@@ -294,8 +313,10 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.preset.en.noZeroDay").waitForExistence(timeout: 15), "스탬프 바꾸기 화면이 열리지 않았어요")
         XCTAssertTrue(waitFor { self.element("stamp.preset.en.noZeroDay").isSelected }, "저장한 스탬프(no zero day)가 남아 있지 않아요")
         XCTAssertTrue(element("stamp.tone.black").isSelected, "저장한 색(블랙)이 남아 있지 않아요")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // 고르기만 하고 바꾼 것이 없으면 확인 없이 바로 돌아간다
+        element("stamp.back").tap()
         XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "스탬프 화면에서 상세로 돌아오지 않았어요")
+        XCTAssertFalse(app.alerts["저장하지 않고 나갈까요?"].exists, "바꾼 것이 없는데 나가기 확인이 떴어요")
         shot("detail")
         deleteFromDetail()
         XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 없음", timeout: 15), "삭제해도 오늘 칸에 기록이 남아 있어요")
@@ -378,25 +399,39 @@ final class DaycutUITests: XCTestCase {
     }
 
     /// 스탬프 편집 아래 고르기 칸(스크롤)의 버튼을 누른다.
-    /// 버튼이 그 칸 안에 다 보일 때까지 고르기 칸만 위아래로 끈다 (캔버스를 건드리면 스탬프가 움직인다).
+    /// 버튼이 그 칸 안에서 누를 수 있을 때까지 고르기 칸만 위아래로 끈다 (캔버스를 건드리면 스탬프가 움직인다).
+    /// 가로 스크롤(날짜 타일 · 붙인 스탬프 층 칩) 위에서 끌면 세로 스크롤로 전달되지 않으므로
+    /// 손가락을 내용 왼쪽 여백(패딩 16pt 바깥, x ≈ 8pt)에서 천천히 끈다.
+    /// 관성(빠른 끌기)이 지나치지 않게 방향과 거리를 매번 다시 재고, 멀면 길게 · 가까우면 짧게 끈다.
+    /// 버튼이 칸 경계에 몇 pt 걸쳐 있어도 가운데가 칸 안에 들어오고 누를 수 있으면 통과로 본다.
     private func tapControl(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(target.waitForExistence(timeout: 15), "버튼이 없어요: \(target.identifier)", file: file, line: line)
         let controls = app.scrollViews["stamp.controls"].firstMatch
         if controls.exists {
-            for _ in 0..<10 {
+            // 누를 수 있고 가운데가 고르기 칸 안에 있으면 보이는 것으로 본다
+            func isReachable() -> Bool {
                 let box = controls.frame
                 let frame = target.frame
-                if frame.minY >= box.minY - 1 && frame.maxY <= box.maxY + 1 { break }
+                let center = CGPoint(x: frame.midX, y: frame.midY)
+                return target.isHittable && center.x >= box.minX && center.x <= box.maxX
+                    && center.y >= box.minY && center.y <= box.maxY
+            }
+            for _ in 0..<25 {
+                if isReachable() { break }
+                let box = controls.frame
+                let frame = target.frame
                 let below = frame.midY > box.midY
-                let start = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: below ? 0.8 : 0.2))
-                let end = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: below ? 0.35 : 0.65))
-                start.press(forDuration: 0.05, thenDragTo: end)
+                let distance = below ? frame.maxY - box.maxY : box.minY - frame.minY
+                // 크게 한 번에 끌거나, 가까우면 짧게 끌어 칸 안에 맞춘다
+                let span: CGFloat = distance > box.height * 0.5 ? 0.6 : 0.1
+                let start = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.85 : 0.15))
+                let end = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.85 - span : 0.15 + span))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 usleep(600_000)
             }
-            let box = controls.frame
-            let frame = target.frame
-            XCTAssertTrue(frame.minY >= box.minY - 1 && frame.maxY <= box.maxY + 1,
-                          "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(frame) / \(box)", file: file, line: line)
+            XCTAssertTrue(isReachable(),
+                          "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(target.frame) / \(controls.frame) hittable=\(target.isHittable)",
+                          file: file, line: line)
         }
         target.tap()
     }

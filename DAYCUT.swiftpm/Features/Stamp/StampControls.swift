@@ -261,12 +261,16 @@ struct StampControls: View {
                     caption: preset.group == .sport ? title : nil,
                     isSelected: isSelected
                 )
-            } else {
-                DCChip(
-                    title: title,
-                    symbolName: preset.showsSportIcon ? context.category?.symbolName : nil,
+            } else if preset.group == .dateSport {
+                // 날짜만 · 날짜 + 종목은 같은 날짜 글자라 글자 칩으로는 구분이 안 된다 → 실제 양식 그림 + 이름표
+                StickerTile(
+                    image: StickerThumbnails.blockImage(for: preset, context: context, tone: thumbnailTone, height: thumbnailHeight),
+                    height: thumbnailHeight,
+                    caption: preset.showsSportIcon ? "날짜 + 종목" : "날짜만",
                     isSelected: isSelected
                 )
+            } else {
+                DCChip(title: title, isSelected: isSelected)
             }
         }
         .buttonStyle(.plain)
@@ -363,6 +367,15 @@ enum StickerThumbnails {
         let key = "\(preset.id)|\(tone.rawValue)|\(preset.text(for: context))|\(Int(height))" as NSString
         if let cached = cache.object(forKey: key) { return cached }
         guard let image = StampRenderer.thumbnail(for: preset, context: context, tone: tone, height: height) else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+
+    /// 글자 스탬프(날짜만 · 날짜 + 종목)의 실제 양식 그림
+    static func blockImage(for preset: StampPreset, context: StampContext, tone: StampSelection.Tone, height: CGFloat) -> UIImage? {
+        let key = "block|\(preset.id)|\(tone.rawValue)|\(preset.text(for: context))|\(context.category?.rawValue ?? "-")|\(Int(height))" as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        guard let image = StampRenderer.blockThumbnail(for: preset, context: context, tone: tone, height: height) else { return nil }
         cache.setObject(image, forKey: key)
         return image
     }
