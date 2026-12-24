@@ -30,12 +30,12 @@ struct StampControls: View {
                     }
                 }
 
-                if group == .sticker || group == .sport {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: DCSpacing.s)], spacing: DCSpacing.s) {
-                        ForEach(presets) { preset in
-                            presetButton(preset, thumbnailHeight: 56)
-                        }
-                    }
+                if group == .sticker {
+                    // 기분(미니 이모티콘)을 맨 위에 따로 묶고, 그 아래 그래픽 스티커
+                    stickerGrid(presets.filter(\.isMood), title: "기분")
+                    stickerGrid(presets.filter { !$0.isMood }, title: "그래픽")
+                } else if group == .sport {
+                    stickerGrid(presets, title: nil)
                 } else {
                     ScrollView(.horizontal) {
                         HStack(spacing: DCSpacing.s) {
@@ -279,6 +279,21 @@ struct StampControls: View {
         .accessibilityHint("눌러서 붙이기")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("stamp.preset.\(preset.id)")
+    }
+
+    private func stickerGrid(_ items: [StampPreset], title: String?) -> some View {
+        VStack(alignment: .leading, spacing: DCSpacing.xs) {
+            if let title, !items.isEmpty {
+                Text(title)
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textSecondary)
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: DCSpacing.s)], spacing: DCSpacing.s) {
+                ForEach(items) { preset in
+                    presetButton(preset, thumbnailHeight: 56)
+                }
+            }
+        }
     }
 
     private func section<Content: View>(_ title: String, detail: String?, @ViewBuilder content: () -> Content) -> some View {
