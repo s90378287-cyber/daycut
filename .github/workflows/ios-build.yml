@@ -288,6 +288,12 @@ jobs:
           screens = [(t, f) for t, f in screens if os.path.exists(f)]
           sheets = [(t, f) for t, f in [("그래픽 · 날짜 스티커", "sheet-1-graphic.png"), ("종목 스티커", "sheet-2-sport.png"),
                                          ("한글 · ENGLISH · 날짜 글자", "sheet-3-text.png")] if os.path.exists(f)]
+          frame_titles = {"editorial": "에디토리얼", "sportsData": "스포츠 데이터", "retroFilm": "레트로 필름"}
+          frame_backs = {"dark": "어두운 화면", "bright": "밝은 화면", "bright-black": "밝은 화면 · 블랙", "sample-metrics": "예시 운동 데이터"}
+          frames = []
+          for f in sorted(glob.glob("frame-*.png")):
+              _, kind, back = f[:-4].split("-", 2)
+              frames.append((f"{frame_titles.get(kind, kind)} · {frame_backs.get(back, back)}", f))
           names = {"home": "홈", "home-previous-month": "지난달", "add-cut-empty": "기록 추가 · 종목 선택",
                    "photo-picker": "사진 고르기", "add-cut-picked": "사진 고른 뒤", "stamp-editor": "스탬프 편집 (한글)",
                    "stamp-sticker": "스티커 탭", "stamp-sport": "종목 스티커 탭", "stamp-date": "날짜 탭",
@@ -300,6 +306,8 @@ jobs:
                    "en-home": "영어 홈", "en-add-cut": "영어 기록 추가", "en-theme": "영어 테마 · 언어",
                    "en-home-korean": "한국어로 바꾼 홈", "en-home-korean-relaunch": "한국어 유지 (재시작)",
                    "en-home-system": "시스템(영어)으로 되돌림",
+                   "stamp-frame-editorial": "프레임 · 에디토리얼", "stamp-frame-sportsData": "프레임 · 스포츠 데이터",
+                   "stamp-frame-retroFilm": "프레임 · 레트로 필름",
                    "zz-fail": "실패 순간"}
           steps = []
           for f in sorted(glob.glob("uitest/*.png")):
@@ -319,6 +327,9 @@ jobs:
               "## 스티커 · 스탬프 그림 (1080×1920 원본)", "",
               "자체 점검이 `StampRenderer` 로 그린 그대로예요. 화이트 · 블랙을 번갈아 그렸어요.", "",
           ] + (table(sheets) if sheets else ["(없음)", ""]) + [
+              "## 프레임 스탬프 (밝은 · 어두운 화면, 1080×1920 원본)", "",
+              "자체 점검이 그린 예시 화면 위 프레임 3종이에요. 배경은 점검용 그림이고, 운동 데이터(TIME · CALORIES · BPM)가 있는 칸은 예시 값이에요.", "",
+          ] + (table(frames) if frames else ["(없음)", ""]) + [
               "## 자체 점검", "", "```", selftest, "```", "",
               f"## 자동 사용 테스트: {status}", "",
               "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제, 그리고 테마 바꾸기(라이트 · 코랄) → 재시작 후 유지 → 되돌리기, 영어 시스템에서 영어 화면 → 앱 안 언어를 한국어로 → 재시작 후 유지 → 시스템으로 되돌리기, 마지막으로 시뮬레이터 홈 화면에서 앱 아이콘 확인.",

@@ -344,6 +344,22 @@ final class DaycutUITests: XCTestCase {
         XCTAssertFalse(element("stamp.layer.2").label.contains("방전"), "배터리 스티커가 지워지지 않았어요")
         XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "다른 스탬프를 지웠는데 no zero day 가 바뀌었어요")
         shot("stamp-english")
+
+        // 프레임 스탬프 3종 (화면 전체 템플릿, PRO 표시 · 지금은 누구나 고를 수 있다): 하나씩 얹어 캡처하고 '없음'으로 되돌린다
+        for frame in ["editorial", "sportsData", "retroFilm"] {
+            let tile = element("stamp.preset.frame.\(frame)")
+            tapControl(tile)
+            XCTAssertTrue(waitFor { tile.isSelected }, "프레임(\(frame))이 선택되지 않았어요")
+            XCTAssertEqual(tile.value as? String, "PRO", "프레임(\(frame))에 PRO 표시가 없어요")
+            XCTAssertTrue(element("stamp.frame").waitForExistence(timeout: 15), "캔버스에 프레임(\(frame))이 보이지 않아요")
+            XCTAssertTrue(element("stamp.item.3").exists, "프레임을 얹었더니 다른 스탬프가 사라졌어요")
+            shot("stamp-frame-\(frame)")
+        }
+        tapControl(element("stamp.frame.none"))
+        XCTAssertTrue(waitFor { !self.element("stamp.frame").exists }, "'없음'을 눌러도 프레임이 남아 있어요")
+        XCTAssertFalse(element("stamp.item.4").exists, "프레임을 뺐는데 스탬프 수가 늘었어요")
+        XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "프레임을 넣고 빼는 동안 no zero day 가 바뀌었어요")
+
         let save = element("stamp.save")
         XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")
         save.tap()

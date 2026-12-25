@@ -24,7 +24,7 @@
 - **Mac 없음.** 클라우드/Windows 에서 Claude Code 로 코드 작성 → GitHub → GitHub Actions(macOS) 로 컴파일 · 시뮬레이터 검사.
 - `.github/workflows/ios-build.yml` (`macos-26-intel`, 작업 150분): `main` push · PR · 수동 실행 때
   1) `DAYCUT.swiftpm` 시뮬레이터 빌드 2) 자체 점검(`-runSelfTest YES`) 3) 화면 캡처 4) UI 테스트 5) `screenshots` 브랜치에 결과 게시.
-- 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
+- 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, `DebugSelfTestFrames.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
 - UI 테스트: `ci/project.yml`(XcodeGen, CI 전용)이 같은 앱 소스 + `ci/UITests` 로 Xcode 프로젝트를 만든다.
   **`DAYCUT.swiftpm` 에 새 최상위 폴더를 만들면 `ci/project.yml` sources 에도 추가한다.** UI 테스트가 찾는 accessibilityIdentifier 를 지우거나 바꾸지 않는다.
 - 러너가 느려서 UI 테스트는 최소 15초 폴링(`waitFor`, `waitForLabelContaining`)을 쓰고, 실패한 테스트는 1번 다시 돌린다.
@@ -80,6 +80,12 @@ docs/             개발 지침 원본, 검증 기록
 - 영상은 회전 메타데이터(`preferredTransform`)와 가로/세로 비율을 반드시 반영한다 (눕거나 찌그러지지 않게). 9:16 합성은 `StoryComposer` 하나로 한다.
 - 스탬프는 `StampRenderer` 한 곳에서만 그린다. 스탬프 하나를 조각 이미지(`StampRenderer.piece`)로 그린 뒤 중심 · 크기 · 회전대로 얹고, 편집 캔버스(`Features/Stamp/StampEditCanvas.swift`) · 사진 카드 · 영상 오버레이 · 월간 영상이 모두 같은 조각 · 같은 계산을 쓴다. 1080×1920 기준 픽셀로 그리고, 모서리 빠른 위치는 인스타 스토리 위 · 아래 UI 자리(위 170 · 아래 250)를 비운다.
 - 새 컷은 왼쪽 아래 작은 날짜 스탬프(`StampSelection.newCutDefaults`, `date.only`) 1개를 올린 채 편집을 시작한다. 저장한 컷을 다시 열 때는 저장된 목록 그대로. 월간 결산은 컷마다 붙인 스탬프만 합성한다 (날짜를 따로 얹는 옵션 없음).
+- 프레임 스탬프(1.1, `Models/StampFrame.swift` · 그림 `Services/Story/StampRenderer+Frame.swift`): 에디토리얼 · 스포츠 데이터 · 레트로 필름 3종, 프리셋 id `frame.<StampFrame rawValue>`(저장 파일에 들어가므로 바꾸지 않는다), 묶음 `Group.frame`(탭이 아님 — 편집기 탭은 `Group.tabs`, 프레임은 컨트롤 맨 위 '프레임' 줄 `stamp.preset.frame.*` · `stamp.frame.none`).
+  - 일반 스탬프처럼 `stamps` 배열의 `StampSelection` 으로 저장하되 한 컷에 하나, 배열 맨 앞. 위치 · 크기 · 회전 없이 늘 화면 전체로 그리고, `drawStamps` 가 다른 스탬프보다 먼저(맨 아래 겹) 그린다. 편집 캔버스는 `stamp.frame` 겹(손가락 입력 통과)으로 같은 그림을 보여 준다.
+  - 글자 · 선 색 = 스탬프 색(기본 화이트, 밝은 화면엔 블랙 추천). 라임 `#C8FF00` · 앰버 `#FF9F2E` · REC 코랄 점은 고정. 글자는 `Insets` 안쪽(위 170 · 아래 250).
+  - 프레임마다 DAYCUT 표기가 있어, 프레임을 붙인 컷에는 기본 워터마크를 얹지 않는다(`StampRenderer.showsDefaultWatermark` — 카드 · 영상 오버레이 · 월간 · 편집 캔버스 공통).
+  - 그림 속 글자(`DEC 25, 2026` · `DAY 11` · `TIME` …)는 `FrameFormat` 고정 영어 형식(화면 언어와 무관). 값이 없으면 그 칸은 빠진다. 기록 시각은 `StampContext.time`(그날 남긴 컷의 `createdAt`, `WorkoutCut.recordedTime`), 운동 데이터는 `StampContext.metrics`(`WorkoutMetrics` — 지금은 늘 비어 있음, 추후 HealthKit). 스포츠 데이터 행은 TIME · CALORIES · BPM 중 값 있는 칸만, 셋 다 없으면 DATE · START.
+  - `StampPreset.isPro`(프레임 3종 true) + `FeatureFlags.proStampLock`(false): 지금은 PRO 표시만 하고 누구나 고를 수 있다. StoreKit 잠금은 다음 단계.
 - 무료 버전 워터마크(`FeatureFlags.exportWatermark`)는 `StampRenderer+Watermark.swift` 의 `drawWatermark` 하나로 내보내기(사진 · 영상 · 월간)와 편집 캔버스 · 컷 상세 미리보기에 같은 자리로 그린다. 자리는 `Watermark.right` · `Watermark.bottom`(스탬프 여백 `Insets` 와 별개).
 - 영상 오버레이는 캔버스 전체 크기 레이어로 얹는다 (`AVVideoCompositionCoreAnimationTool` 좌표 뒤집힘을 피하려고). 위치를 바꾸면 자체 점검의 픽셀 확인이 통과하는지 본다.
 - Swift 언어 모드 5 (`swift-tools-version: 5.9`). 무거운 파일 · 영상 처리는 메인 스레드 밖(`MediaImporter` async)에서 한다.

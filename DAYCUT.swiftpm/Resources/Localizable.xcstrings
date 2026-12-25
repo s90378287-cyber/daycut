@@ -915,6 +915,17 @@
         }
       }
     },
+    "레트로 필름": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retro Film"
+          }
+        }
+      }
+    },
     "리본": {
       "extractionState": "manual",
       "localizations": {
@@ -922,6 +933,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ribbons"
+          }
+        }
+      }
+    },
+    "매거진 타이포": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Magazine type"
           }
         }
       }
@@ -1971,6 +1993,17 @@
         }
       }
     },
+    "스포츠 데이터": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sports Data"
+          }
+        }
+      }
+    },
     "슬픔": {
       "extractionState": "manual",
       "localizations": {
@@ -2180,6 +2213,17 @@
         }
       }
     },
+    "없음": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        }
+      }
+    },
     "엉엉 블롭": {
       "extractionState": "manual",
       "localizations": {
@@ -2187,6 +2231,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bawling blob"
+          }
+        }
+      }
+    },
+    "에디토리얼": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editorial"
           }
         }
       }
@@ -2429,6 +2484,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gym bag"
+          }
+        }
+      }
+    },
+    "운동 데이터": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workout data"
           }
         }
       }
@@ -3072,6 +3138,17 @@
         }
       }
     },
+    "캠코더 · 필름": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camcorder · Film"
+          }
+        }
+      }
+    },
     "커피": {
       "extractionState": "manual",
       "localizations": {
@@ -3369,6 +3446,50 @@
         }
       }
     },
+    "프레임": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frames"
+          }
+        }
+      }
+    },
+    "프레임 글자 · 선 색이 바뀌어요 (포인트 색은 그대로)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes the frame's text and lines (accent colors stay)"
+          }
+        }
+      }
+    },
+    "프레임 없음": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No frame"
+          }
+        }
+      }
+    },
+    "프레임은 늘 화면 전체예요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frames always fill the screen"
+          }
+        }
+      }
+    },
     "프로틴": {
       "extractionState": "manual",
       "localizations": {
@@ -3618,6 +3739,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Angry blob"
+          }
+        }
+      }
+    },
+    "화면 전체 템플릿 · 한 컷에 하나": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full-screen template · one per cut"
           }
         }
       }
