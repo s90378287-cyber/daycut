@@ -10,6 +10,8 @@ options:
   deploymentTarget:
     iOS: "17.0"
   developmentLanguage: ko
+  # 지원 언어(knownRegions = Base · en · ko)는 XcodeGen 이 String Catalog 에서 읽지 못해서
+  # xcodegen generate 뒤에 ci/set_known_regions.py 가 프로젝트 파일에 넣는다 (두 워크플로 모두).
 
 settings:
   base:
@@ -35,6 +37,12 @@ targets:
       - path: ../DAYCUT.swiftpm/Resources
         excludes:
           - PrivacyInfo.xcprivacy
+          - "*.xcstrings"
+      # 화면 문자열 (한국어 원문 + 영어) · 권한 안내 문구 번역 → en.lproj / ko.lproj 로 컴파일된다
+      - path: ../DAYCUT.swiftpm/Resources/Localizable.xcstrings
+        buildPhase: resources
+      - path: ../DAYCUT.swiftpm/Resources/InfoPlist.xcstrings
+        buildPhase: resources
       # App Store 개인정보 매니페스트: 앱 번들 맨 위에 그대로 복사한다 (추적 없음 · 수집 없음 · UserDefaults CA92.1)
       - path: ../DAYCUT.swiftpm/Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
@@ -43,9 +51,13 @@ targets:
       properties:
         CFBundleDisplayName: DAYCUT
         CFBundleDevelopmentRegion: ko
+        # 지원 언어: 한국어(기본) · 영어
+        CFBundleLocalizations:
+          - ko
+          - en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # Package.swift 의 capabilities 와 같은 문구
+        # Package.swift 의 capabilities 와 같은 문구 (영어 번역: Resources/InfoPlist.xcstrings)
         NSCameraUsageDescription: 운동한 순간을 바로 찍어 남기려면 카메라 권한이 필요해요.
         NSMicrophoneUsageDescription: 영상을 찍을 때 현장 소리를 함께 남기려면 마이크 권한이 필요해요.
         NSPhotoLibraryAddUsageDescription: DAYCUT 카드와 월간 영상을 사진 앱에 저장하려면 사진 추가 권한이 필요해요.

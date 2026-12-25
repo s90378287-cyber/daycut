@@ -66,6 +66,8 @@ jobs:
         run: |
           command -v xcodegen > /dev/null || brew install xcodegen > /dev/null
           xcodegen generate --spec project.yml
+          # 지원 언어(Base · en · ko): XcodeGen 이 String Catalog 의 영어를 knownRegions 에 넣지 않아서 직접 넣는다
+          python3 set_known_regions.py DaycutCI.xcodeproj
           xcodebuild -list -project DaycutCI.xcodeproj
 
       - name: Write App Store Connect API key
@@ -136,6 +138,11 @@ jobs:
           FAMILY=$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$PLIST" 2>/dev/null | tr -d ' \n' || true)
           echo "UIDeviceFamily: $FAMILY"
           [ "$FAMILY" = "Array{1}" ] || { echo "::error::iPhone 전용(UIDeviceFamily = [1])이 아니에요: $FAMILY"; FAIL=1; }
+          # 한국어 · 영어: 화면 문자열 · 권한 안내 문구가 en.lproj 로 들어갔는지
+          echo "CFBundleLocalizations: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleLocalizations' "$PLIST" 2>/dev/null | tr -d ' \n' || true)"
+          for f in en.lproj/Localizable.strings en.lproj/InfoPlist.strings; do
+            [ -f "$APP/$f" ] || { echo "::error::$f 가 앱 번들에 없어요"; FAIL=1; }
+          done
           [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")" = "$BUILD_NUMBER" ] || { echo "::error::빌드 번호가 실행 번호와 달라요"; FAIL=1; }
           # 서명 검사는 하지 않는다: 이 아카이브는 일부러 서명 없이 만들었고, 서명은 내보내기 단계에서 한다.
           exit $FAIL

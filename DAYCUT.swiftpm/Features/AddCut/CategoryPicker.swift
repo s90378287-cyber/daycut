@@ -7,10 +7,10 @@ struct CategoryPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.s) {
             HStack(spacing: DCSpacing.s) {
-                Text("종목")
+                Text(L10n.s("종목"))
                     .font(DCFont.bodyStrong)
                     .foregroundStyle(DCColor.textPrimary)
-                Text("안 골라도 저장돼요")
+                Text(L10n.s("안 골라도 저장돼요"))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textTertiary)
             }

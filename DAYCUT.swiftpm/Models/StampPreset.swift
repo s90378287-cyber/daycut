@@ -24,10 +24,10 @@ struct StampPreset: Identifiable, Hashable {
 
         var title: String {
             switch self {
-            case .sticker: return "스티커"
-            case .sport: return "종목"
-            case .dateSport: return "날짜"
-            case .korean: return "한글"
+            case .sticker: return L10n.s("스티커")
+            case .sport: return L10n.s("종목")
+            case .dateSport: return L10n.s("날짜")
+            case .korean: return L10n.s("한글")
             case .english: return "ENGLISH"
             }
         }
@@ -213,22 +213,22 @@ enum GraphicSticker: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .battery: return "방전 1%"
-        case .pixelHeart: return "픽셀 하트"
-        case .pixelFire: return "픽셀 불꽃"
-        case .sparkle: return "스파클"
-        case .sparkleHeart: return "반짝 하트"
-        case .complete: return "100% 완료"
+        case .battery: return L10n.s("방전 1%")
+        case .pixelHeart: return L10n.s("픽셀 하트")
+        case .pixelFire: return L10n.s("픽셀 불꽃")
+        case .sparkle: return L10n.s("스파클")
+        case .sparkleHeart: return L10n.s("반짝 하트")
+        case .complete: return L10n.s("100% 완료")
         case .soundOn: return "SOUND ON"
-        case .sweatBolt: return "땀 · 번개"
-        case .heartRate: return "BPM 웨이브"
-        case .shock: return "충격"
-        case .thumbsUp: return "엄지척"
-        case .love: return "사랑"
-        case .sad: return "슬픔"
-        case .laugh: return "웃음"
-        case .burning: return "불타오름"
-        case .proud: return "뿌듯"
+        case .sweatBolt: return L10n.s("땀 · 번개")
+        case .heartRate: return L10n.s("BPM 웨이브")
+        case .shock: return L10n.s("충격")
+        case .thumbsUp: return L10n.s("엄지척")
+        case .love: return L10n.s("사랑")
+        case .sad: return L10n.s("슬픔")
+        case .laugh: return L10n.s("웃음")
+        case .burning: return L10n.s("불타오름")
+        case .proud: return L10n.s("뿌듯")
         }
     }
 }
@@ -578,14 +578,14 @@ enum StampColorPreset: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .white: return "화이트"
-        case .black: return "블랙"
-        case .lime: return "네온 라임"
-        case .coral: return "코랄 핑크"
-        case .sky: return "스카이 블루"
-        case .yellow: return "웜 옐로"
-        case .orange: return "오렌지"
-        case .lavender: return "라벤더"
+        case .white: return L10n.s("화이트")
+        case .black: return L10n.s("블랙")
+        case .lime: return L10n.s("네온 라임")
+        case .coral: return L10n.s("코랄 핑크")
+        case .sky: return L10n.s("스카이 블루")
+        case .yellow: return L10n.s("웜 옐로")
+        case .orange: return L10n.s("오렌지")
+        case .lavender: return L10n.s("라벤더")
         }
     }
 

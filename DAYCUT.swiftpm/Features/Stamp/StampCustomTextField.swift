@@ -28,14 +28,14 @@ struct StampCustomTextField: View {
                     RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous)
                         .strokeBorder(isFocused ? DCColor.accent : DCColor.line, lineWidth: 1)
                 )
-                .accessibilityLabel("스탬프 문구")
+                .accessibilityLabel(L10n.s("스탬프 문구"))
                 .accessibilityIdentifier("stamp.customText")
 
             Button {
                 text = ""
                 isFocused = false
             } label: {
-                DCChip(title: "기본 문구로", isSelected: false)
+                DCChip(title: L10n.s("기본 문구로"), isSelected: false)
             }
             .buttonStyle(.plain)
             .disabled(text.isEmpty)

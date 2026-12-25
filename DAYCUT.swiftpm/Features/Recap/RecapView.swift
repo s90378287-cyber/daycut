@@ -62,7 +62,7 @@ struct RecapView: View {
             .toolbarBackground(DCColor.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("닫기") { close() }
+                    Button(L10n.s("닫기")) { close() }
                         .accessibilityIdentifier("recap.close")
                 }
             }
@@ -82,11 +82,11 @@ struct RecapView: View {
             DCShareSheet(items: [output.url])
                 .ignoresSafeArea()
         }
-        .alert("문제가 생겼어요", isPresented: Binding(
+        .alert(L10n.s("문제가 생겼어요"), isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
-            Button("확인", role: .cancel) {}
+            Button(L10n.s("확인"), role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
         }
@@ -94,7 +94,7 @@ struct RecapView: View {
             get: { noticeMessage != nil },
             set: { if !$0 { noticeMessage = nil } }
         )) {
-            Button("확인", role: .cancel) {}
+            Button(L10n.s("확인"), role: .cancel) {}
         }
     }
 
@@ -107,13 +107,14 @@ struct RecapView: View {
             Text(month.title)
                 .font(DCFont.monthTitle)
                 .foregroundStyle(DCColor.textPrimary)
+                .accessibilityValue(L10n.monthYear(month))
                 .accessibilityIdentifier("recap.month")
             HStack(spacing: DCSpacing.s) {
                 DCBadge(text: count == 1 ? "1 CUT" : "\(count) CUTS")
-                DCBadge(text: String(format: "약 %.0f초 · 9:16", seconds.rounded(.up)), filled: false)
+                DCBadge(text: L10n.f("약 %.0f초 · 9:16", seconds.rounded(.up)), filled: false)
             }
             if month == CutMonth.current() {
-                Text("지금까지 모인 컷으로 만들어요. 월말에 다시 만들면 새 컷까지 들어가요.")
+                Text(L10n.s("지금까지 모인 컷으로 만들어요. 월말에 다시 만들면 새 컷까지 들어가요."))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textTertiary)
             }
@@ -136,7 +137,7 @@ struct RecapView: View {
                     VStack(spacing: DCSpacing.s) {
                         Image(systemName: "film.stack")
                             .font(.system(size: 30, weight: .light))
-                        Text("영상 만들기를 누르면\n여기서 미리 볼 수 있어요")
+                        Text(L10n.s("영상 만들기를 누르면\n여기서 미리 볼 수 있어요"))
                             .font(DCFont.caption)
                             .multilineTextAlignment(.center)
                     }
@@ -155,7 +156,7 @@ struct RecapView: View {
                     Button {
                         Task { await saveToPhotos(result) }
                     } label: {
-                        Label("사진첩에 저장", systemImage: "square.and.arrow.down")
+                        Label(L10n.s("사진첩에 저장"), systemImage: "square.and.arrow.down")
                     }
                     .buttonStyle(DCPrimaryButtonStyle())
                     .accessibilityIdentifier("recap.saveToPhotos")
@@ -163,7 +164,7 @@ struct RecapView: View {
                     Button {
                         shareOutput = result
                     } label: {
-                        Label("SNS 공유", systemImage: "square.and.arrow.up")
+                        Label(L10n.s("SNS 공유"), systemImage: "square.and.arrow.up")
                     }
                     .buttonStyle(DCPrimaryButtonStyle())
                     .accessibilityIdentifier("recap.share")
@@ -172,7 +173,7 @@ struct RecapView: View {
                 Button {
                     Task { await make() }
                 } label: {
-                    Label("영상 만들기", systemImage: "film")
+                    Label(L10n.s("영상 만들기"), systemImage: "film")
                 }
                 .buttonStyle(DCPrimaryButtonStyle())
                 .disabled(items.isEmpty)
@@ -191,7 +192,7 @@ struct RecapView: View {
         let items = self.items
         guard !items.isEmpty else { return }
         discardResult()
-        busyMessage = "\(items.count)컷을 9:16 영상으로 잇는 중…"
+        busyMessage = L10n.f("%lld컷을 9:16 영상으로 잇는 중…", items.count)
         do {
             let output = try await StoryExporter.exportRecap(month: month, items: items, settings: settings)
             result = output
@@ -205,10 +206,10 @@ struct RecapView: View {
     }
 
     private func saveToPhotos(_ output: StoryExporter.Output) async {
-        busyMessage = "사진첩에 저장하는 중…"
+        busyMessage = L10n.s("사진첩에 저장하는 중…")
         do {
             try await PhotoLibrarySaver.save(output.url, isVideo: true)
-            noticeMessage = "사진첩에 저장했어요."
+            noticeMessage = L10n.s("사진첩에 저장했어요.")
         } catch {
             errorMessage = error.localizedDescription
         }

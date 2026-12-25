@@ -61,7 +61,7 @@ struct HomeView: View {
             Button {
                 addTarget = CutDay.today()
             } label: {
-                Label("오늘의 컷 남기기", systemImage: "plus")
+                Label(L10n.s("오늘의 컷 남기기"), systemImage: "plus")
             }
             .buttonStyle(DCPrimaryButtonStyle())
             .disabled(!store.canSave)
@@ -97,13 +97,15 @@ struct HomeView: View {
         .task {
             guard !handledLaunchOptions else { return }
             handledLaunchOptions = true
-            guard LaunchOptions.opensAddCut || LaunchOptions.opensRecap else { return }
+            guard LaunchOptions.opensAddCut || LaunchOptions.opensRecap || LaunchOptions.opensTheme else { return }
             // 첫 화면이 다 뜬 뒤에 띄운다 (첫 onAppear 에서 바로 띄우면 빈 화면으로 남을 수 있다)
             try? await Task.sleep(nanoseconds: 500_000_000)
             if LaunchOptions.opensAddCut {
                 addTarget = CutDay.today()
             } else if LaunchOptions.opensRecap {
                 recapMonth = month
+            } else if LaunchOptions.opensTheme {
+                isThemeOpen = true
             }
         }
     }
@@ -139,7 +141,7 @@ private struct MonthHeader: View {
                         .frame(width: 32, height: 32)
                         .background(Circle().fill(DCColor.surface))
                 }
-                .accessibilityLabel("테마 바꾸기")
+                .accessibilityLabel(L10n.s("테마 바꾸기"))
                 .accessibilityIdentifier("home.theme")
             }
 
@@ -149,12 +151,13 @@ private struct MonthHeader: View {
                         .font(DCFont.bodyStrong)
                         .frame(width: 32, height: 32)
                 }
-                .accessibilityLabel("이전 달")
+                .accessibilityLabel(L10n.s("이전 달"))
                 .accessibilityIdentifier("home.previousMonth")
 
                 Text(month.title)
                     .font(DCFont.monthTitle)
                     .foregroundStyle(DCColor.textPrimary)
+                    .accessibilityValue(L10n.monthYear(month))
                     .accessibilityIdentifier("home.monthTitle")
 
                 Button(action: onNext) {
@@ -163,7 +166,7 @@ private struct MonthHeader: View {
                         .frame(width: 32, height: 32)
                 }
                 .disabled(!canGoForward)
-                .accessibilityLabel("다음 달")
+                .accessibilityLabel(L10n.s("다음 달"))
                 .accessibilityIdentifier("home.nextMonth")
 
                 Spacer()
@@ -181,8 +184,8 @@ private struct EmptyMonthHint: View {
 
     var body: some View {
         Text(isCurrentMonth
-             ? "아직 이번 달 기록이 없어요. 운동하러 간 순간을 10초 안에 남겨 보세요."
-             : "이 달에는 기록이 없어요.")
+             ? L10n.s("아직 이번 달 기록이 없어요. 운동하러 간 순간을 10초 안에 남겨 보세요.")
+             : L10n.s("이 달에는 기록이 없어요."))
             .font(DCFont.body)
             .foregroundStyle(DCColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)

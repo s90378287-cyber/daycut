@@ -42,12 +42,12 @@ struct CutDetailView: View {
                 .padding(.vertical, DCSpacing.l)
             }
             .background(DCColor.background.ignoresSafeArea())
-            .navigationTitle("\(cut.day.month)월 \(cut.day.day)일")
+            .navigationTitle(L10n.monthDay(cut.day))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(DCColor.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("닫기") { dismiss() }
+                    Button(L10n.s("닫기")) { dismiss() }
                         .accessibilityIdentifier("detail.close")
                 }
             }
@@ -57,7 +57,7 @@ struct CutDetailView: View {
                         source: editorSource,
                         context: stampContext,
                         initialStamps: current.stamps,
-                        saveTitle: "스탬프 저장",
+                        saveTitle: L10n.s("스탬프 저장"),
                         onSave: { stamps in
                             try store.updateStamps(of: current, to: stamps)
                             showsStampEditor = false
@@ -72,17 +72,17 @@ struct CutDetailView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .confirmationDialog("이 날의 컷을 삭제할까요?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-            Button("삭제", role: .destructive) { delete() }
-            Button("취소", role: .cancel) {}
+        .confirmationDialog(L10n.s("이 날의 컷을 삭제할까요?"), isPresented: $confirmsDelete, titleVisibility: .visible) {
+            Button(L10n.s("삭제"), role: .destructive) { delete() }
+            Button(L10n.s("취소"), role: .cancel) {}
         } message: {
-            Text("앱에 복사해 둔 사진·영상도 함께 지워져요. 사진첩 원본은 그대로예요.")
+            Text(L10n.s("앱에 복사해 둔 사진·영상도 함께 지워져요. 사진첩 원본은 그대로예요."))
         }
-        .alert("문제가 생겼어요", isPresented: Binding(
+        .alert(L10n.s("문제가 생겼어요"), isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
-            Button("확인", role: .cancel) {}
+            Button(L10n.s("확인"), role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
         }
@@ -113,12 +113,12 @@ struct CutDetailView: View {
                 .foregroundStyle(DCColor.textPrimary)
                 .accessibilityIdentifier("detail.date")
             HStack(spacing: DCSpacing.s) {
-                DCBadge(text: "이번 달 \(store.countInMonth(upTo: current.day))번째", filled: false)
+                DCBadge(text: L10n.f("이번 달 %lld번째", store.countInMonth(upTo: current.day)), filled: false)
                 if let category = current.category {
                     DCChip(title: category.title, symbolName: category.symbolName, isSelected: false)
                 }
                 if current.media.kind == .video {
-                    DCBadge(text: String(format: "%.1f초", current.media.duration), filled: false)
+                    DCBadge(text: L10n.f("%.1f초", current.media.duration), filled: false)
                 }
             }
         }
@@ -130,7 +130,7 @@ struct CutDetailView: View {
             Button {
                 Task { await share() }
             } label: {
-                Label("9:16 저장/공유", systemImage: "square.and.arrow.up")
+                Label(L10n.s("9:16 저장/공유"), systemImage: "square.and.arrow.up")
             }
             .buttonStyle(DCPrimaryButtonStyle())
             .disabled(editorSource == nil || busyMessage != nil)
@@ -140,7 +140,7 @@ struct CutDetailView: View {
                 Button {
                     showsStampEditor = true
                 } label: {
-                    Label("스탬프 바꾸기", systemImage: "seal")
+                    Label(L10n.s("스탬프 바꾸기"), systemImage: "seal")
                 }
                 .buttonStyle(DCSecondaryButtonStyle())
                 .disabled(editorSource == nil || !store.canSave)
@@ -149,7 +149,7 @@ struct CutDetailView: View {
                 Button {
                     onRetake()
                 } label: {
-                    Label("다시 남기기", systemImage: "arrow.triangle.2.circlepath")
+                    Label(L10n.s("다시 남기기"), systemImage: "arrow.triangle.2.circlepath")
                 }
                 .buttonStyle(DCSecondaryButtonStyle())
                 .disabled(!store.canSave)
@@ -159,7 +159,7 @@ struct CutDetailView: View {
             Button(role: .destructive) {
                 confirmsDelete = true
             } label: {
-                Text("삭제")
+                Text(L10n.s("삭제"))
                     .font(DCFont.bodyStrong)
                     .foregroundStyle(DCColor.warning)
                     .frame(maxWidth: .infinity)
@@ -207,7 +207,7 @@ struct CutDetailView: View {
 
     private func share() async {
         guard let editorSource else { return }
-        busyMessage = cut.media.kind == .video ? "9:16 영상을 만드는 중…" : "9:16 카드를 만드는 중…"
+        busyMessage = cut.media.kind == .video ? L10n.s("9:16 영상을 만드는 중…") : L10n.s("9:16 카드를 만드는 중…")
         do {
             shareOutput = try await StoryExporter.exportCard(editorSource, stamps: current.stamps, context: stampContext)
         } catch {

@@ -12,10 +12,10 @@ enum StickerShelf: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .mood: return "기분"
-        case .blob: return "블롭"
-        case .effect: return "효과"
-        case .deco: return "데코"
+        case .mood: return L10n.s("기분")
+        case .blob: return L10n.s("블롭")
+        case .effect: return L10n.s("효과")
+        case .deco: return L10n.s("데코")
         }
     }
 }
@@ -68,89 +68,89 @@ enum DoodleSticker: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .smile: return "스마일"
-        case .heartEyes: return "하트 눈"
-        case .wink: return "윙크"
-        case .tongueWink: return "메롱"
-        case .bigGrin: return "활짝 웃음"
-        case .teary: return "울상"
-        case .miniSmiles: return "미니 스마일"
-        case .smileOK: return "스마일 OK"
-        case .sunnySmile: return "웃는 햇님"
-        case .happyPhone: return "웃는 폰"
-        case .catAwake: return "고양이"
-        case .catSleepy: return "졸린 고양이"
-        case .handThumb: return "최고"
-        case .handV: return "브이"
-        case .handOK: return "OK 손"
-        case .fxSweat: return "땀방울"
-        case .fxExclaim: return "느낌표"
-        case .fxQuestion: return "물음표"
-        case .fxSparkleYellow: return "노란 반짝"
-        case .fxSparkleRed: return "빨간 반짝"
-        case .fxHearts: return "분홍 하트"
-        case .fxSigh: return "한숨"
-        case .fxAnger: return "빡침"
-        case .fxShootingStars: return "별똥별"
-        case .fxSplash: return "물 튀김"
-        case .fxNotes: return "음표"
-        case .fxFlowers: return "꽃"
-        case .fxBoom: return "쾅"
-        case .fxBolts: return "번개"
-        case .fxSwirls: return "어질어질"
-        case .fxTangle: return "멘붕"
-        case .fxEmphasis: return "강조선"
-        case .fxBatteryLow: return "방전"
-        case .fxBatteryFull: return "완충"
-        case .fxFireworks: return "폭죽"
-        case .starsTrio: return "별 셋"
-        case .starsTwinkle: return "반짝 별"
-        case .heartsRow: return "하트 셋"
-        case .heartsScatter: return "흩날린 하트"
-        case .heartsColorful: return "알록달록 하트"
-        case .heartShaky: return "두근 하트"
-        case .flowersTrio: return "꽃 세 송이"
-        case .leafBranch: return "잎사귀"
-        case .rainbowCloud: return "무지개"
-        case .moonHearts: return "달과 하트"
-        case .ribbons: return "리본"
-        case .heartBulb: return "하트 전구"
-        case .clefHeart: return "음악 하트"
+        case .smile: return L10n.s("스마일")
+        case .heartEyes: return L10n.s("하트 눈")
+        case .wink: return L10n.s("윙크")
+        case .tongueWink: return L10n.s("메롱")
+        case .bigGrin: return L10n.s("활짝 웃음")
+        case .teary: return L10n.s("울상")
+        case .miniSmiles: return L10n.s("미니 스마일")
+        case .smileOK: return L10n.s("스마일 OK")
+        case .sunnySmile: return L10n.s("웃는 햇님")
+        case .happyPhone: return L10n.s("웃는 폰")
+        case .catAwake: return L10n.s("고양이")
+        case .catSleepy: return L10n.s("졸린 고양이")
+        case .handThumb: return L10n.s("최고")
+        case .handV: return L10n.s("브이")
+        case .handOK: return L10n.s("OK 손")
+        case .fxSweat: return L10n.s("땀방울")
+        case .fxExclaim: return L10n.s("느낌표")
+        case .fxQuestion: return L10n.s("물음표")
+        case .fxSparkleYellow: return L10n.s("노란 반짝")
+        case .fxSparkleRed: return L10n.s("빨간 반짝")
+        case .fxHearts: return L10n.s("분홍 하트")
+        case .fxSigh: return L10n.s("한숨")
+        case .fxAnger: return L10n.s("빡침")
+        case .fxShootingStars: return L10n.s("별똥별")
+        case .fxSplash: return L10n.s("물 튀김")
+        case .fxNotes: return L10n.s("음표")
+        case .fxFlowers: return L10n.s("꽃")
+        case .fxBoom: return L10n.s("쾅")
+        case .fxBolts: return L10n.s("번개")
+        case .fxSwirls: return L10n.s("어질어질")
+        case .fxTangle: return L10n.s("멘붕")
+        case .fxEmphasis: return L10n.s("강조선")
+        case .fxBatteryLow: return L10n.s("방전")
+        case .fxBatteryFull: return L10n.s("완충")
+        case .fxFireworks: return L10n.s("폭죽")
+        case .starsTrio: return L10n.s("별 셋")
+        case .starsTwinkle: return L10n.s("반짝 별")
+        case .heartsRow: return L10n.s("하트 셋")
+        case .heartsScatter: return L10n.s("흩날린 하트")
+        case .heartsColorful: return L10n.s("알록달록 하트")
+        case .heartShaky: return L10n.s("두근 하트")
+        case .flowersTrio: return L10n.s("꽃 세 송이")
+        case .leafBranch: return L10n.s("잎사귀")
+        case .rainbowCloud: return L10n.s("무지개")
+        case .moonHearts: return L10n.s("달과 하트")
+        case .ribbons: return L10n.s("리본")
+        case .heartBulb: return L10n.s("하트 전구")
+        case .clefHeart: return L10n.s("음악 하트")
         case .thankYou: return "Thank you"
-        case .thoughtHeart: return "하트 생각"
-        case .thoughtTangle: return "복잡한 생각"
-        case .bubbleHeart: return "하트 말풍선"
-        case .bubbleZzz: return "쿨쿨"
-        case .loveLetter: return "하트 편지"
-        case .dropsSide: return "물방울"
-        case .dropsTall: return "길쭉 물방울"
+        case .thoughtHeart: return L10n.s("하트 생각")
+        case .thoughtTangle: return L10n.s("복잡한 생각")
+        case .bubbleHeart: return L10n.s("하트 말풍선")
+        case .bubbleZzz: return L10n.s("쿨쿨")
+        case .loveLetter: return L10n.s("하트 편지")
+        case .dropsSide: return L10n.s("물방울")
+        case .dropsTall: return L10n.s("길쭉 물방울")
         case .bangs: return "!!!"
         case .questions: return "???"
-        case .coffeeHeart: return "커피"
-        case .strawberryCake: return "딸기 케이크"
-        case .blobSmile: return "활짝 블롭"
-        case .blobSmirk: return "곁눈 블롭"
-        case .blobDazed: return "멍한 블롭"
-        case .blobCalm: return "반달눈 블롭"
-        case .blobBeam: return "방긋 블롭"
-        case .blobFlower: return "꽃화관 블롭"
-        case .blobBlank: return "무표정 블롭"
-        case .blobChic: return "시크 블롭"
-        case .blobSly: return "음흉 블롭"
-        case .blobPeace: return "평온 블롭"
-        case .blobSweat: return "식은땀 블롭"
-        case .blobGasp: return "헉 블롭"
-        case .blobShock: return "깜짝 블롭"
-        case .blobStarry: return "별눈 블롭"
-        case .blobAngry: return "화남 블롭"
-        case .blobCry: return "엉엉 블롭"
-        case .blobPout: return "시무룩 블롭"
-        case .blobSad: return "울상 블롭"
-        case .blobSob: return "오열 블롭"
-        case .blobMoney: return "돈눈 블롭"
-        case .blobAngel: return "천사 블롭"
-        case .blobDevil: return "악마 블롭"
-        case .blobShades: return "선글라스 블롭"
+        case .coffeeHeart: return L10n.s("커피")
+        case .strawberryCake: return L10n.s("딸기 케이크")
+        case .blobSmile: return L10n.s("활짝 블롭")
+        case .blobSmirk: return L10n.s("곁눈 블롭")
+        case .blobDazed: return L10n.s("멍한 블롭")
+        case .blobCalm: return L10n.s("반달눈 블롭")
+        case .blobBeam: return L10n.s("방긋 블롭")
+        case .blobFlower: return L10n.s("꽃화관 블롭")
+        case .blobBlank: return L10n.s("무표정 블롭")
+        case .blobChic: return L10n.s("시크 블롭")
+        case .blobSly: return L10n.s("음흉 블롭")
+        case .blobPeace: return L10n.s("평온 블롭")
+        case .blobSweat: return L10n.s("식은땀 블롭")
+        case .blobGasp: return L10n.s("헉 블롭")
+        case .blobShock: return L10n.s("깜짝 블롭")
+        case .blobStarry: return L10n.s("별눈 블롭")
+        case .blobAngry: return L10n.s("화남 블롭")
+        case .blobCry: return L10n.s("엉엉 블롭")
+        case .blobPout: return L10n.s("시무룩 블롭")
+        case .blobSad: return L10n.s("울상 블롭")
+        case .blobSob: return L10n.s("오열 블롭")
+        case .blobMoney: return L10n.s("돈눈 블롭")
+        case .blobAngel: return L10n.s("천사 블롭")
+        case .blobDevil: return L10n.s("악마 블롭")
+        case .blobShades: return L10n.s("선글라스 블롭")
         }
     }
 }

@@ -12,10 +12,10 @@ enum MediaImporter {
 
         var errorDescription: String? {
             switch self {
-            case .imageEncodingFailed: return "사진을 저장하지 못했어요."
-            case .exportUnavailable: return "이 영상은 자를 수 없어요."
-            case .exportFailed(let reason): return "영상을 자르지 못했어요. (\(reason))"
-            case .noVideoTrack: return "영상에서 화면을 찾지 못했어요."
+            case .imageEncodingFailed: return L10n.s("사진을 저장하지 못했어요.")
+            case .exportUnavailable: return L10n.s("이 영상은 자를 수 없어요.")
+            case .exportFailed(let reason): return L10n.f("영상을 자르지 못했어요. (%@)", reason)
+            case .noVideoTrack: return L10n.s("영상에서 화면을 찾지 못했어요.")
             }
         }
     }

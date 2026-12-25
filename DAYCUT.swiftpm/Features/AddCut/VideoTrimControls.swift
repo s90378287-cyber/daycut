@@ -12,13 +12,13 @@ struct VideoTrimControls: View {
 
         VStack(alignment: .leading, spacing: DCSpacing.m) {
             if options.isEmpty {
-                Text("영상이 1초보다 짧아서 전체를 써요.")
+                Text(L10n.s("영상이 1초보다 짧아서 전체를 써요."))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textSecondary)
             } else {
-                Picker("구간 길이", selection: $length) {
+                Picker(L10n.s("구간 길이"), selection: $length) {
                     ForEach(options, id: \.self) { option in
-                        Text("\(Int(option))초").tag(option)
+                        Text(L10n.f("%lld초", Int(option))).tag(option)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -31,16 +31,16 @@ struct VideoTrimControls: View {
             if maxStart >= 0.1 {
                 Slider(value: $start, in: 0...maxStart)
                     .tint(DCColor.accent)
-                    .accessibilityLabel("구간 시작 위치")
+                    .accessibilityLabel(L10n.s("구간 시작 위치"))
                     .accessibilityIdentifier("addCut.trimStart")
             }
 
             HStack {
                 Text(maxStart >= 0.1
-                     ? String(format: "%.1f초 ~ %.1f초", start, start + length)
-                     : "영상 전체를 써요")
+                     ? L10n.f("%.1f초 ~ %.1f초", start, start + length)
+                     : L10n.s("영상 전체를 써요"))
                 Spacer()
-                Text(String(format: "전체 %.1f초", duration))
+                Text(L10n.f("전체 %.1f초", duration))
             }
             .font(DCFont.caption.monospacedDigit())
             .foregroundStyle(DCColor.textSecondary)

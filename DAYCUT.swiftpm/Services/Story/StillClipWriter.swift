@@ -6,7 +6,7 @@ import UIKit
 enum StillClipWriter {
     struct WriteError: LocalizedError {
         let reason: String
-        var errorDescription: String? { "정지 화면을 영상으로 바꾸지 못했어요. (\(reason))" }
+        var errorDescription: String? { L10n.f("정지 화면을 영상으로 바꾸지 못했어요. (%@)", reason) }
     }
 
     static func write(_ image: UIImage, duration: Double, to url: URL) async throws {

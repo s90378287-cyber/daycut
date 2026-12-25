@@ -82,7 +82,7 @@ struct StampEditorView: View {
             bottomBar
         }
         .background(DCColor.background.ignoresSafeArea())
-        .navigationTitle("스탬프")
+        .navigationTitle(L10n.s("스탬프"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(DCColor.background, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
@@ -94,13 +94,13 @@ struct StampEditorView: View {
         .background(InteractivePopDisabler().frame(width: 0, height: 0))
         // 상세(시트)에서 연 편집기는 아래로 밀어 닫기도 바뀐 내용이 있으면 막는다
         .interactiveDismissDisabled(hasChanges)
-        .alert("저장하지 않고 나갈까요?", isPresented: $isConfirmingLeave) {
-            Button("계속 편집", role: .cancel) {}
-            Button("나가기", role: .destructive) {
+        .alert(L10n.s("저장하지 않고 나갈까요?"), isPresented: $isConfirmingLeave) {
+            Button(L10n.s("계속 편집"), role: .cancel) {}
+            Button(L10n.s("나가기"), role: .destructive) {
                 dismiss()
             }
         } message: {
-            Text("붙이거나 바꾼 스탬프는 저장되지 않아요")
+            Text(L10n.s("붙이거나 바꾼 스탬프는 저장되지 않아요"))
         }
         .overlay {
             if let busyMessage {
@@ -123,11 +123,11 @@ struct StampEditorView: View {
             DCShareSheet(items: [output.url])
                 .ignoresSafeArea()
         }
-        .alert("문제가 생겼어요", isPresented: Binding(
+        .alert(L10n.s("문제가 생겼어요"), isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
-            Button("확인", role: .cancel) {}
+            Button(L10n.s("확인"), role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
         }
@@ -149,12 +149,12 @@ struct StampEditorView: View {
             HStack(spacing: DCSpacing.xxs) {
                 Image(systemName: "chevron.left")
                     .font(DCFont.bodyStrong)
-                Text("뒤로")
+                Text(L10n.s("뒤로"))
                     .font(DCFont.body)
             }
         }
         .disabled(busyMessage != nil)
-        .accessibilityLabel("뒤로")
+        .accessibilityLabel(L10n.s("뒤로"))
         .accessibilityIdentifier("stamp.back")
     }
 
@@ -185,7 +185,7 @@ struct StampEditorView: View {
             Button {
                 Task { await share() }
             } label: {
-                Label("9:16 바로 저장/공유", systemImage: "square.and.arrow.up")
+                Label(L10n.s("9:16 바로 저장/공유"), systemImage: "square.and.arrow.up")
             }
             .buttonStyle(DCSecondaryButtonStyle())
             .accessibilityIdentifier("stamp.share")
@@ -197,7 +197,7 @@ struct StampEditorView: View {
     }
 
     private func save() async {
-        busyMessage = "저장하는 중…"
+        busyMessage = L10n.s("저장하는 중…")
         player?.player.pause()
         do {
             try await onSave(stamps)
@@ -211,7 +211,7 @@ struct StampEditorView: View {
     private func share() async {
         let isVideo: Bool
         if case .video = source { isVideo = true } else { isVideo = false }
-        busyMessage = isVideo ? "9:16 영상을 만드는 중…" : "9:16 카드를 만드는 중…"
+        busyMessage = isVideo ? L10n.s("9:16 영상을 만드는 중…") : L10n.s("9:16 카드를 만드는 중…")
         do {
             shareOutput = try await StoryExporter.exportCard(source, stamps: stamps, context: context)
         } catch {
@@ -263,7 +263,7 @@ struct StampCanvas: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("9:16 미리보기")
+            .accessibilityLabel(L10n.s("9:16 미리보기"))
             .accessibilityIdentifier("stamp.canvas")
     }
 }

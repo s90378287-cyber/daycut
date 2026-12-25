@@ -117,60 +117,60 @@ enum SportDoodle: String, CaseIterable, Identifiable {
     var title: String {
         if let category = WorkoutCategory(rawValue: rawValue) { return category.title }
         switch self {
-        case .tennisRacket: return "테니스 라켓"
-        case .tennisBall: return "테니스공"
-        case .tennisCourt: return "테니스 네트"
-        case .badmintonShuttlecock: return "셔틀콕"
-        case .tableTennisCrossed: return "탁구 라켓"
-        case .runningStopwatch: return "스톱워치"
-        case .runningCap: return "러닝 캡"
-        case .runningFinish: return "피니시"
-        case .gymDumbbells: return "덤벨"
-        case .gymKettlebell: return "케틀벨"
-        case .gymShaker: return "셰이커"
-        case .gymBag: return "운동 가방"
-        case .gymJumpRope: return "줄넘기"
-        case .pilatesMat: return "매트"
-        case .pilatesBall: return "짐볼"
-        case .yogaBreath: return "호흡"
-        case .swimmingSnorkel: return "스노클"
-        case .swimmingWaves: return "물결"
-        case .cyclingHelmet: return "헬멧"
-        case .soccerWhistle: return "호각"
-        case .boxingBag: return "샌드백"
-        case .basketball: return "농구공"
-        case .basketballHoop: return "농구 골대"
-        case .baseball: return "야구"
-        case .golf: return "골프"
-        case .golfFlag: return "골프 깃발"
-        case .fitBottle: return "물통"
-        case .fitHeartbeat: return "심박"
-        case .fitTrophy: return "트로피"
-        case .fitMedal: return "메달"
-        case .gymHexDumbbell: return "육각 덤벨"
-        case .gymProtein: return "프로틴"
-        case .gymStringBag: return "스트링백"
-        case .gymGloves: return "트레이닝 장갑"
-        case .pilatesBosu: return "보수볼"
-        case .cyclingIndoor: return "실내 사이클"
-        case .basketballCourt: return "농구 코트"
-        case .volleyball: return "배구공"
-        case .golfTee: return "골프 티"
-        case .fitRibbon: return "1등 리본"
-        case .fitMegaphone: return "확성기"
-        case .fitScoreboard: return "점수판"
-        case .fitTank: return "민소매"
-        case .fitShorts: return "쇼츠"
-        case .fitWatch: return "스마트워치"
-        case .fitHeadphones: return "헤드폰"
-        case .fitScale: return "체중계"
-        case .fitTape: return "줄자"
-        case .fitStep: return "스텝박스"
-        case .fitChecklist: return "체크리스트"
-        case .fitBanana: return "바나나"
-        case .fitApple: return "사과"
-        case .climbingChalk: return "초크백"
-        case .climbingHolds: return "암벽 홀드"
+        case .tennisRacket: return L10n.s("테니스 라켓")
+        case .tennisBall: return L10n.s("테니스공")
+        case .tennisCourt: return L10n.s("테니스 네트")
+        case .badmintonShuttlecock: return L10n.s("셔틀콕")
+        case .tableTennisCrossed: return L10n.s("탁구 라켓")
+        case .runningStopwatch: return L10n.s("스톱워치")
+        case .runningCap: return L10n.s("러닝 캡")
+        case .runningFinish: return L10n.s("피니시")
+        case .gymDumbbells: return L10n.s("덤벨")
+        case .gymKettlebell: return L10n.s("케틀벨")
+        case .gymShaker: return L10n.s("셰이커")
+        case .gymBag: return L10n.s("운동 가방")
+        case .gymJumpRope: return L10n.s("줄넘기")
+        case .pilatesMat: return L10n.s("매트")
+        case .pilatesBall: return L10n.s("짐볼")
+        case .yogaBreath: return L10n.s("호흡")
+        case .swimmingSnorkel: return L10n.s("스노클")
+        case .swimmingWaves: return L10n.s("물결")
+        case .cyclingHelmet: return L10n.s("헬멧")
+        case .soccerWhistle: return L10n.s("호각")
+        case .boxingBag: return L10n.s("샌드백")
+        case .basketball: return L10n.s("농구공")
+        case .basketballHoop: return L10n.s("농구 골대")
+        case .baseball: return L10n.s("야구")
+        case .golf: return L10n.s("골프")
+        case .golfFlag: return L10n.s("골프 깃발")
+        case .fitBottle: return L10n.s("물통")
+        case .fitHeartbeat: return L10n.s("심박")
+        case .fitTrophy: return L10n.s("트로피")
+        case .fitMedal: return L10n.s("메달")
+        case .gymHexDumbbell: return L10n.s("육각 덤벨")
+        case .gymProtein: return L10n.s("프로틴")
+        case .gymStringBag: return L10n.s("스트링백")
+        case .gymGloves: return L10n.s("트레이닝 장갑")
+        case .pilatesBosu: return L10n.s("보수볼")
+        case .cyclingIndoor: return L10n.s("실내 사이클")
+        case .basketballCourt: return L10n.s("농구 코트")
+        case .volleyball: return L10n.s("배구공")
+        case .golfTee: return L10n.s("골프 티")
+        case .fitRibbon: return L10n.s("1등 리본")
+        case .fitMegaphone: return L10n.s("확성기")
+        case .fitScoreboard: return L10n.s("점수판")
+        case .fitTank: return L10n.s("민소매")
+        case .fitShorts: return L10n.s("쇼츠")
+        case .fitWatch: return L10n.s("스마트워치")
+        case .fitHeadphones: return L10n.s("헤드폰")
+        case .fitScale: return L10n.s("체중계")
+        case .fitTape: return L10n.s("줄자")
+        case .fitStep: return L10n.s("스텝박스")
+        case .fitChecklist: return L10n.s("체크리스트")
+        case .fitBanana: return L10n.s("바나나")
+        case .fitApple: return L10n.s("사과")
+        case .climbingChalk: return L10n.s("초크백")
+        case .climbingHolds: return L10n.s("암벽 홀드")
         default: return rawValue
         }
     }

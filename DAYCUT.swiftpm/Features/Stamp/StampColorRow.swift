@@ -26,11 +26,11 @@ struct StampColorRow: View {
 
                 // 직접 고르기: 시스템 색상 선택기 동그라미 + "직접"(고른 뒤에는 #RRGGBB)
                 HStack(spacing: DCSpacing.xs) {
-                    ColorPicker("색 직접 고르기", selection: customColor, supportsOpacity: false)
+                    ColorPicker(L10n.s("색 직접 고르기"), selection: customColor, supportsOpacity: false)
                         .labelsHidden()
                         .accessibilityAddTraits(isCustom ? .isSelected : [])
                         .accessibilityIdentifier("stamp.color.custom")
-                    Text(isCustom ? (ink?.hex ?? "직접") : "직접")
+                    Text(isCustom ? (ink?.hex ?? L10n.s("직접")) : L10n.s("직접"))
                         .font(DCFont.caption)
                         .foregroundStyle(isCustom ? DCColor.onAccent : DCColor.textPrimary)
                         .accessibilityIdentifier("stamp.color.customHex")

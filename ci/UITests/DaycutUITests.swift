@@ -12,6 +12,11 @@ import XCTest
 ///   스탬프 편집에서는 스티커 · 종목 · 날짜 · 한글 · ENGLISH 탭을 모두 둘러보고 캡처한다.
 /// - testD: 홈 팔레트 버튼 → 테마 시트 → 라이트 · 코랄 핑크 → 홈에 반영 → 재시작 후 유지 → 기본 테마로 되돌리기
 /// - testE: 시뮬레이터 홈 화면에 DAYCUT 앱 아이콘이 보이는지 (캡처)
+/// - testF: 영어 스모크 — 시스템 언어 English 로 켜면 영어 화면 · 영어 날짜(December 25),
+///          테마 · 언어 시트에서 한국어로 → 홈이 한국어 → 재시작 후 유지 → 시스템으로 되돌리기
+///
+/// A~E 는 한국어 문구로 화면을 찾으므로 시스템 언어를 한국어로 고정하고(-AppleLanguages (ko)),
+/// 앱 안 언어 설정도 '시스템 따라가기'로 고정한다(-app.language system, 실행 인자가 저장 값보다 앞선다).
 ///
 /// 단계별 화면은 UITEST_SCREENSHOT_DIR 폴더(PNG)와 테스트 결과 첨부로 남긴다.
 final class DaycutUITests: XCTestCase {
@@ -21,7 +26,12 @@ final class DaycutUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        app.launchArguments = Self.koreanArguments
     }
+
+    private static let koreanArguments = ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR", "-app.language", "system"]
+    /// 영어 시스템. 앱 안 언어 설정은 고정하지 않는다 (테스트가 직접 바꾼다)
+    private static let englishArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
 
     // MARK: - 홈
 
@@ -466,6 +476,81 @@ final class DaycutUITests: XCTestCase {
         }
         XCTAssertTrue(icon.isHittable, "DAYCUT 아이콘이 화면에 보이지 않아요")
         shot("springboard")
+    }
+
+    // MARK: - 영어
+
+    /// 시스템 언어가 English 면 화면 · 날짜가 영어로 나오고, 앱 안 언어 설정(한국어)이 시스템보다 앞서며 재시작해도 남는다
+    func testFEnglishLanguageSmoke() throws {
+        app.launchArguments = Self.englishArguments
+        app.launch()
+        let add = element("home.addCutButton")
+        XCTAssertTrue(add.waitForExistence(timeout: 30), "앱이 켜지지 않았어요")
+        // 이전 실행이 앱 안 언어를 남겨 두었으면 시스템으로 되돌리고 시작한다
+        if !add.label.contains("Add today's cut") {
+            setAppLanguage("system")
+        }
+        XCTAssertTrue(waitForLabelContaining(add, "Add today's cut", timeout: 15), "영어 홈이 아니에요: \(add.label)")
+        XCTAssertTrue(element("home.theme").label == "Change theme", "테마 버튼 접근성 이름이 영어가 아니에요: \(element("home.theme").label)")
+        XCTAssertTrue(waitForLabelContaining(element("home.monthTitle"), Self.monthTitle(offset: 0), timeout: 15), "연/월 제목(숫자)이 바뀌었어요")
+
+        // 캘린더 날짜도 영어: "December 25, Today, …"
+        let todayCell = element("calendar.day.\(Self.todayKey())")
+        XCTAssertTrue(todayCell.waitForExistence(timeout: 15), "캘린더에 오늘 칸이 없어요")
+        let english = DateFormatter()
+        english.locale = Locale(identifier: "en_US")
+        english.setLocalizedDateFormatFromTemplate("MMMMd")
+        let todayText = english.string(from: Date())
+        XCTAssertTrue(todayCell.label.contains(todayText) && todayCell.label.contains("Today"), "오늘 칸 이름이 영어 날짜가 아니에요: \(todayCell.label)")
+        shot("en-home")
+
+        // 기록 추가 화면 (영어)
+        add.tap()
+        let pick = element("addCut.pickFromLibrary")
+        XCTAssertTrue(pick.waitForExistence(timeout: 15), "기록 추가 화면이 열리지 않았어요")
+        XCTAssertTrue(waitForLabelContaining(pick, "Choose from Photos", timeout: 15), "사진 고르기 버튼이 영어가 아니에요: \(pick.label)")
+        XCTAssertTrue(element("addCut.next").label.contains("Next: Stamps"), "다음 버튼이 영어가 아니에요: \(element("addCut.next").label)")
+        shot("en-add-cut")
+        element("addCut.close").tap()
+        XCTAssertTrue(waitFor { add.exists && add.isHittable }, "홈으로 돌아오지 않았어요")
+
+        // 테마 · 언어 시트: 시스템 따라가기 · 한국어 · English
+        element("home.theme").tap()
+        XCTAssertTrue(element("theme.preview").waitForExistence(timeout: 15), "테마 시트가 열리지 않았어요")
+        for language in ["system", "ko", "en"] {
+            XCTAssertTrue(element("theme.language.\(language)").exists, "언어 \(language) 선택지가 없어요")
+        }
+        XCTAssertTrue(element("theme.language.system").isSelected, "기본 언어가 '시스템 따라가기'가 아니에요")
+        XCTAssertTrue(element("theme.language.system").label.contains("Use system"), "시스템 따라가기가 영어가 아니에요: \(element("theme.language.system").label)")
+        element("theme.language.ko").tap()
+        XCTAssertTrue(waitForLabelContaining(element("theme.language.hint"), "applies when you close", timeout: 15), "닫으면 바뀐다는 안내가 없어요: \(element("theme.language.hint").label)")
+        shot("en-theme")
+        element("theme.done").tap()
+        XCTAssertTrue(waitForLabelContaining(add, "오늘의 컷 남기기", timeout: 20), "한국어로 바뀌지 않았어요: \(add.label)")
+        XCTAssertTrue(element("home.theme").label == "테마 바꾸기", "테마 버튼이 한국어가 아니에요: \(element("home.theme").label)")
+        shot("en-home-korean")
+
+        // 시스템은 영어 그대로여도 앱 안 설정(한국어)이 남는다
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(waitForLabelContaining(add, "오늘의 컷 남기기", timeout: 30), "다시 켜니 한국어 설정이 풀렸어요: \(add.label)")
+        shot("en-home-korean-relaunch")
+
+        // 시스템 따라가기로 되돌려 다른 테스트 · 캡처에 영향을 주지 않는다
+        setAppLanguage("system")
+        XCTAssertTrue(waitForLabelContaining(add, "Add today's cut", timeout: 20), "시스템(영어)으로 돌아가지 않았어요: \(add.label)")
+        shot("en-home-system")
+    }
+
+    /// 테마 · 언어 시트에서 언어를 고르고 닫는다 (닫을 때 적용)
+    private func setAppLanguage(_ rawValue: String) {
+        element("home.theme").tap()
+        XCTAssertTrue(element("theme.preview").waitForExistence(timeout: 15), "테마 시트가 열리지 않았어요")
+        element("theme.language.\(rawValue)").tap()
+        XCTAssertTrue(waitFor { self.element("theme.language.\(rawValue)").isSelected }, "언어 \(rawValue) 가 선택되지 않았어요")
+        element("theme.done").tap()
+        XCTAssertTrue(waitFor { !self.element("theme.preview").exists }, "테마 시트가 닫히지 않았어요")
+        XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 20), "홈으로 돌아오지 않았어요")
     }
 
     // MARK: - 도우미

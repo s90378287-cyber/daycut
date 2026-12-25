@@ -16,7 +16,7 @@ struct WatermarkPreviewLayer: View {
         }
         .allowsHitTesting(false)
         .accessibilityElement()
-        .accessibilityLabel("DAYCUT 워터마크")
+        .accessibilityLabel(L10n.s("DAYCUT 워터마크"))
         .accessibilityIdentifier("stamp.watermark")
     }
 }

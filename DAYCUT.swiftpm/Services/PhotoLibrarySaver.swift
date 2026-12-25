@@ -9,7 +9,7 @@ enum PhotoLibrarySaver {
         var errorDescription: String? {
             switch self {
             case .notAllowed:
-                return "사진 앱에 저장할 권한이 없어요. 설정 > DAYCUT > 사진에서 '사진 추가만'을 허용해 주세요."
+                return L10n.s("사진 앱에 저장할 권한이 없어요. 설정 > DAYCUT > 사진에서 '사진 추가만'을 허용해 주세요.")
             }
         }
     }

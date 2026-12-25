@@ -26,12 +26,16 @@ struct DaycutApp: App {
     }
 }
 
-/// 테마(다크 · 라이트 · 포인트 색)를 앱 전체에 적용한다. 테마가 바뀌면 바로 다시 그린다.
+/// 테마(다크 · 라이트 · 포인트 색)와 화면 언어를 앱 전체에 적용한다. 바뀌면 바로 다시 그린다.
+/// 언어가 바뀌면 화면을 처음부터 다시 만든다(`id`) — 이미 만든 문자열까지 새 언어로 바뀌게.
 struct ThemedRoot<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    @AppStorage(AppLanguage.storageKey) private var languageRaw = AppLanguage.system.rawValue
 
     var body: some View {
         content()
+            .id(languageRaw)
+            .environment(\.locale, L10n.locale)
             .preferredColorScheme(DCColor.colorScheme)
             .tint(DCColor.accentInk)
     }

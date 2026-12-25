@@ -31,28 +31,28 @@ enum WorkoutCategory: String, Codable, CaseIterable, Identifiable {
     /// 한글 이름 (화면 표시)
     var title: String {
         switch self {
-        case .tennis: return "테니스"
-        case .running: return "러닝"
-        case .gym: return "헬스"
-        case .pilates: return "필라테스"
-        case .swimming: return "수영"
-        case .yoga: return "요가"
-        case .hiking: return "등산"
-        case .cycling: return "사이클"
-        case .soccer: return "축구"
-        case .badminton: return "배드민턴"
-        case .tableTennis: return "탁구"
-        case .boxing: return "복싱"
-        case .ballet: return "발레"
-        case .golf: return "골프"
-        case .pickleball: return "피클볼"
-        case .walking: return "걷기"
-        case .homeWorkout: return "홈트"
-        case .climbing: return "클라이밍"
-        case .basketball: return "농구"
-        case .crossfit: return "크로스핏"
-        case .hyrox: return "하이록스"
-        case .other: return "기타"
+        case .tennis: return L10n.s("테니스")
+        case .running: return L10n.s("러닝")
+        case .gym: return L10n.s("헬스")
+        case .pilates: return L10n.s("필라테스")
+        case .swimming: return L10n.s("수영")
+        case .yoga: return L10n.s("요가")
+        case .hiking: return L10n.s("등산")
+        case .cycling: return L10n.s("사이클")
+        case .soccer: return L10n.s("축구")
+        case .badminton: return L10n.s("배드민턴")
+        case .tableTennis: return L10n.s("탁구")
+        case .boxing: return L10n.s("복싱")
+        case .ballet: return L10n.s("발레")
+        case .golf: return L10n.s("골프")
+        case .pickleball: return L10n.s("피클볼")
+        case .walking: return L10n.s("걷기")
+        case .homeWorkout: return L10n.s("홈트")
+        case .climbing: return L10n.s("클라이밍")
+        case .basketball: return L10n.s("농구")
+        case .crossfit: return L10n.s("크로스핏")
+        case .hyrox: return L10n.s("하이록스")
+        case .other: return L10n.s("기타")
         }
     }
 
