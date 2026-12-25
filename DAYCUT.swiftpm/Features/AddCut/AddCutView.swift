@@ -13,6 +13,8 @@ struct AddCutView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var day: CutDay
+    /// 이 화면을 연 시각 (오늘 컷이면 프레임 스탬프의 기록 시각으로 쓴다 — 저장 시각과 거의 같다)
+    @State private var openedAt = Date()
     @State private var pickerItem: PhotosPickerItem?
     @State private var media: PickedMedia?
     @State private var trimStart: Double = 0
@@ -61,7 +63,11 @@ struct AddCutView: View {
                 if let editorSource {
                     StampEditorView(
                         source: editorSource,
-                        context: StampContext(day: day, countInMonth: store.countInMonth(upTo: day), category: category),
+                        context: StampContext(
+                            day: day, countInMonth: store.countInMonth(upTo: day), category: category,
+                            // 같은 날 컷을 바꾸면 처음 기록한 시각이 남는다 (CutStore 가 createdAt 을 지킨다)
+                            time: store.cut(on: day)?.recordedTime ?? (day == CutDay.today() ? openedAt : nil)
+                        ),
                         // 새 컷은 왼쪽 아래 작은 날짜 스탬프(date.only) 1개를 올려 둔 채 시작한다
                         initialStamps: StampSelection.newCutDefaults,
                         saveTitle: L10n.s("저장"),

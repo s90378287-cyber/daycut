@@ -19,7 +19,7 @@ enum StoryRenderer {
         render(canvasSize) {
             drawFilled(image, canvasSize: canvasSize)
             StampRenderer.drawStamps(stamps, context: context, canvasSize: canvasSize)
-            if watermark {
+            if watermark && StampRenderer.showsDefaultWatermark(stamps) {
                 StampRenderer.drawWatermark(canvasSize: canvasSize)
             }
         }

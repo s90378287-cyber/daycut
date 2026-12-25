@@ -6,6 +6,8 @@ import SwiftUI
 /// - 붙인 스탬프: 레이어 순서대로 번호 칩 (누르면 선택) · 맨 앞으로 · 삭제 · 모두 지우기
 /// - 선택한 스탬프: 문구 직접 쓰기(한글 · ENGLISH) · 색(8색 + 직접 고르기) · 빠른 위치(네 모서리) · 크기 · 회전 되돌리기
 /// - 상단 고정: 스탬프를 길게 누르거나 [상단 고정] → 그 탭 맨 앞에 (기기에 저장, 모든 컷 공통)
+/// - 프레임(맨 위 줄): 화면 전체 템플릿 3종(에디토리얼 · 스포츠 데이터 · 레트로 필름) 중 하나 또는 없음.
+///   한 컷에 하나, 레이어 맨 앞(맨 아래 겹)에 둔다. PRO 표시만 하고 지금은 누구나 고를 수 있다 (`FeatureFlags.proStampLock`).
 struct StampControls: View {
     @Binding var stamps: [StampSelection]
     @Binding var selectedID: UUID?
@@ -22,9 +24,22 @@ struct StampControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.l) {
+            section(L10n.s("프레임"), detail: L10n.s("화면 전체 템플릿 · 한 컷에 하나")) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: DCSpacing.s) {
+                        frameButton(nil)
+                        ForEach(StampFrame.allCases) { frame in
+                            frameButton(frame)
+                        }
+                    }
+                    .padding(.vertical, DCSpacing.xxs)
+                }
+                .scrollIndicators(.hidden)
+            }
+
             section(L10n.s("스탬프 추가"), detail: addDetail) {
                 HStack(spacing: DCSpacing.s) {
-                    ForEach(StampPreset.Group.allCases) { item in
+                    ForEach(StampPreset.Group.tabs) { item in
                         Button {
                             group = item
                         } label: {
@@ -74,7 +89,7 @@ struct StampControls: View {
             .disabled(selected == nil)
             .opacity(selected == nil ? 0.4 : 1)
 
-            section(L10n.s("빠른 위치"), detail: nil) {
+            section(L10n.s("빠른 위치"), detail: selectedIsFrame ? L10n.s("프레임은 늘 화면 전체예요") : nil) {
                 HStack(spacing: DCSpacing.s) {
                     ForEach(StampSelection.Position.allCases) { position in
                         let isSelected = isAtCorner(position)
@@ -108,8 +123,8 @@ struct StampControls: View {
                     .accessibilityIdentifier("stamp.resetTransform")
                 }
             }
-            .disabled(selected == nil)
-            .opacity(selected == nil ? 0.4 : 1)
+            .disabled(selected == nil || selectedIsFrame)
+            .opacity(selected == nil || selectedIsFrame ? 0.4 : 1)
         }
         .onChange(of: selectedID) { _, _ in
             // 캔버스에서 다른 스티커를 고르면 그 스티커의 묶음을 보여 준다
@@ -154,7 +169,8 @@ struct StampControls: View {
                         .font(DCFont.caption)
                 }
                 .buttonStyle(.bordered)
-                .disabled(selected == nil || stamps.last?.id == selectedID)
+                // 프레임은 늘 맨 아래 겹이라 앞으로 가져오지 않는다
+                .disabled(selected == nil || stamps.last?.id == selectedID || selectedIsFrame)
                 .accessibilityIdentifier("stamp.bringToFront")
 
                 Button(role: .destructive) {
@@ -205,11 +221,13 @@ struct StampControls: View {
         selected.flatMap { StampPreset.preset(id: $0.presetID) }
     }
 
-    private var isFull: Bool { stamps.count >= Self.maxStamps }
+    /// 프레임(화면 전체 템플릿)은 개수에 세지 않는다
+    private var isFull: Bool { stamps.filter { !StampRenderer.isFrame($0) }.count >= Self.maxStamps }
 
     /// 색 칩 옆 안내: 그래픽 스티커는 그림 색은 그대로 테두리만, 두들은 채움 색은 그대로 테두리 선만 바뀐다
     private var colorDetail: String? {
         guard let preset = selectedPreset else { return nil }
+        if preset.frame != nil { return L10n.s("프레임 글자 · 선 색이 바뀌어요 (포인트 색은 그대로)") }
         if case .graphic = preset.content { return L10n.s("그래픽 스티커는 테두리 색만 바뀌어요") }
         if case .doodle(let doodle) = preset.content {
             if doodle.shelf == .blob { return L10n.s("블롭은 색 · 표정이 그대로예요") }
@@ -225,6 +243,95 @@ struct StampControls: View {
             updateSelected { $0.customText = text.isEmpty ? nil : text }
         }
     }
+
+    // MARK: - 프레임
+
+    private var selectedIsFrame: Bool { selectedPreset?.frame != nil }
+
+    /// 지금 컷에 붙은 프레임 (없으면 nil)
+    private var currentFrame: StampFrame? {
+        stamps.lazy.compactMap { StampFrame(presetID: $0.presetID) }.first
+    }
+
+    /// 프레임 바꾸기: 붙어 있던 프레임을 빼고 새 프레임을 레이어 맨 앞(맨 아래 겹)에 넣는다. 색은 이전 프레임을 따른다.
+    /// nil 이면 프레임만 뺀다. 프레임은 스탬프 수 제한(`maxStamps`)과 상관없이 하나 붙일 수 있다.
+    private func applyFrame(_ frame: StampFrame?) {
+        let previous = stamps.first(where: StampRenderer.isFrame)
+        stamps.removeAll(where: StampRenderer.isFrame)
+        guard let frame else {
+            if let previous, previous.id == selectedID { selectedID = stamps.last?.id }
+            return
+        }
+        var stamp = StampSelection(presetID: frame.presetID, tone: .white, position: .topLeading)
+        if let previous { stamp.ink = previous.ink }
+        stamps.insert(stamp, at: 0)
+        selectedID = stamp.id
+    }
+
+    /// 프레임 타일: 9:16 작은 미리보기 + 이름 · 설명 (+ PRO). nil = 프레임 없음.
+    private func frameButton(_ frame: StampFrame?) -> some View {
+        let isSelected = currentFrame == frame
+        return Button {
+            applyFrame(frame)
+        } label: {
+            VStack(spacing: DCSpacing.xxs) {
+                Group {
+                    if let frame {
+                        Image(uiImage: StickerThumbnails.frameImage(frame, context: context, height: Self.frameTileHeight))
+                            .resizable()
+                    } else {
+                        Image(systemName: "rectangle.slash")
+                            .font(DCFont.bodyStrong)
+                            .foregroundStyle(DCColor.textTertiary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(DCColor.background)
+                    }
+                }
+                .frame(width: Self.frameTileHeight * 9 / 16, height: Self.frameTileHeight)
+                .clipShape(RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous))
+                .overlay(alignment: .top) {
+                    if frame?.isPro == true {
+                        Text(verbatim: "PRO")
+                            .font(DCFont.badge)
+                            .foregroundStyle(DCColor.onAccent)
+                            .padding(.horizontal, DCSpacing.xs)
+                            .background(Capsule().fill(DCColor.accent))
+                            .offset(y: -DCSpacing.xs)
+                    }
+                }
+                Text(frame?.title ?? L10n.s("없음"))
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(frame?.detail ?? " ")
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textTertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(width: Self.frameTileWidth)
+            .padding(DCSpacing.s)
+            .background(
+                RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
+                    .fill(DCColor.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
+                    .strokeBorder(isSelected ? DCColor.accent : DCColor.line, lineWidth: isSelected ? 3 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(frame.map { "\($0.title), \($0.detail)" } ?? L10n.s("프레임 없음"))
+        .accessibilityValue(Text(verbatim: frame?.isPro == true ? "PRO" : ""))
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier(frame.map { "stamp.preset.\($0.presetID)" } ?? "stamp.frame.none")
+    }
+
+    // 4칸(없음 + 3종)이 iPhone 세로 화면 한 줄에 다 보이는 크기
+    private static let frameTileHeight: CGFloat = 104
+    private static let frameTileWidth: CGFloat = 64
 
     // MARK: - 상단 고정
 
@@ -502,6 +609,15 @@ enum StickerThumbnails {
         let key = "block|\(preset.id)|\(tone.rawValue)|\(preset.text(for: context))|\(context.category?.rawValue ?? "-")|\(Int(height))" as NSString
         if let cached = cache.object(forKey: key) { return cached }
         guard let image = StampRenderer.blockThumbnail(for: preset, context: context, tone: tone, height: height) else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+
+    /// 프레임 타일 그림 (9:16 작은 카드 위 프레임)
+    static func frameImage(_ frame: StampFrame, context: StampContext, height: CGFloat) -> UIImage {
+        let key = "frame|\(frame.rawValue)|\(context.day.key)|\(context.countInMonth)|\(context.category?.rawValue ?? "-")|\(context.time.map { "\(Int($0.timeIntervalSince1970 / 60))" } ?? "-")|\(Int(height))" as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        let image = StampRenderer.frameThumbnail(frame, context: context, height: height)
         cache.setObject(image, forKey: key)
         return image
     }

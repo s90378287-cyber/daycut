@@ -98,7 +98,7 @@ enum StoryExporter {
                 fileURL: url,
                 duration: cut.media.duration,
                 stamps: cut.stamps,
-                context: StampContext(day: cut.day, countInMonth: count, category: cut.category)
+                context: StampContext(day: cut.day, countInMonth: count, category: cut.category, time: cut.recordedTime)
             )
         }
     }

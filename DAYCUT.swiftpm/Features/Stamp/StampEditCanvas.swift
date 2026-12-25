@@ -9,6 +9,8 @@ import SwiftUI
 /// 스탬프 그림은 `StampRenderer.piece` (저장 · 영상 · 월간 영상과 같은 조각 이미지)를
 /// 같은 중심 · 크기 · 회전으로 얹어서, 여기서 보이는 그대로 저장된다. 배열 뒤쪽이 위 레이어다.
 /// 무료 버전 워터마크는 내보내기와 같은 자리에 맨 위로 고정해 보여 준다 (끌기 · 삭제 대상 아님).
+/// 프레임 스탬프(화면 전체 템플릿)는 사진/영상 바로 위 · 다른 스탬프 아래에 화면 전체로 깔고 손으로 옮기지 않는다
+/// (자체 DAYCUT 표기가 있어 이때는 기본 워터마크를 보이지 않는다 — 내보내기와 같다).
 struct StampEditCanvas: View {
     let media: StampCanvas.Media
     @Binding var stamps: [StampSelection]
@@ -41,16 +43,21 @@ struct StampEditCanvas: View {
         ZStack {
             StampCanvas(media: media, overlay: nil, height: height)
                 .accessibilityHidden(true)
+            if let frameStamp = stamps.first(where: StampRenderer.isFrame) {
+                frameLayer(frameStamp, index: stamps.firstIndex(of: frameStamp) ?? 0, canvasSize: size)
+            }
             ForEach(Array(stamps.enumerated()), id: \.element.id) { index, stamp in
-                piece(stamp, index: index, canvasSize: size)
+                if !StampRenderer.isFrame(stamp) {
+                    piece(stamp, index: index, canvasSize: size)
+                }
             }
             // 내보내기처럼 스탬프 위 겹에 고정 (손가락 입력은 아래 스탬프로 통과)
-            if FeatureFlags.exportWatermark {
+            if FeatureFlags.exportWatermark && StampRenderer.showsDefaultWatermark(stamps) {
                 WatermarkPreviewLayer()
                     .frame(width: size.width, height: size.height)
             }
             // × 는 스탬프 위가 아니라 맨 위에 따로 얹는다 (끌기 제스처와 겹치지 않게)
-            if let selected = stamps.first(where: { $0.id == selectedID }) {
+            if let selected = stamps.first(where: { $0.id == selectedID }), !StampRenderer.isFrame(selected) {
                 deleteButton(for: selected, canvasSize: size)
             }
         }
@@ -62,6 +69,27 @@ struct StampEditCanvas: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.s("9:16 미리보기"))
         .accessibilityIdentifier("stamp.canvas")
+    }
+
+    // MARK: - 프레임 (화면 전체)
+
+    /// 프레임 스탬프: 캔버스 크기 그대로 그린 투명 그림. 손가락 입력은 아래 사진 · 위 스탬프로 통과시킨다.
+    private func frameLayer(_ stamp: StampSelection, index: Int, canvasSize: CGSize) -> some View {
+        let title = StampPreset.preset(id: stamp.presetID)?.text(for: context) ?? stamp.presetID
+        return Group {
+            if let image = StampFrameCache.image(for: stamp, context: context, canvasSize: canvasSize, pixelScale: displayScale) {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: canvasSize.width, height: canvasSize.height)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.f("%lld번 스탬프 %@", index + 1, title))
+        .accessibilityIdentifier("stamp.frame")
     }
 
     // MARK: - 스탬프 하나
@@ -200,7 +228,9 @@ struct StampEditCanvas: View {
         MagnifyGesture()
             .simultaneously(with: RotateGesture())
             .onChanged { value in
-                guard let id = selectedID, let index = stamps.firstIndex(where: { $0.id == id }) else { return }
+                // 프레임은 늘 화면 전체 (크기 · 회전 없음)
+                guard let id = selectedID, let index = stamps.firstIndex(where: { $0.id == id }),
+                      !StampRenderer.isFrame(stamps[index]) else { return }
                 if pinchStart?.id != id {
                     pinchStart = PinchStart(id: id, scale: stamps[index].scale, rotation: stamps[index].rotation)
                     dragStart = nil
@@ -283,5 +313,34 @@ enum StampPieceCache {
         }
         cache.setObject(Box(piece), forKey: key)
         return piece
+    }
+}
+
+/// 편집 캔버스 프레임 그림 캐시 (끌기 · 핀치로 다시 그릴 때마다 화면 전체를 새로 그리지 않는다)
+@MainActor
+enum StampFrameCache {
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 8
+        return cache
+    }()
+
+    static func image(for stamp: StampSelection, context: StampContext, canvasSize: CGSize, pixelScale: CGFloat) -> UIImage? {
+        guard let frame = StampFrame(presetID: stamp.presetID), canvasSize.width > 0, canvasSize.height > 0 else { return nil }
+        let key = [
+            frame.rawValue, stamp.ink.hex, context.category?.rawValue ?? "-", context.day.key, "\(context.countInMonth)",
+            context.time.map { "\(Int($0.timeIntervalSince1970 / 60))" } ?? "-", "\(context.metrics.hashValue)",
+            String(format: "%.1fx%.1f@%.1f", canvasSize.width, canvasSize.height, pixelScale),
+        ].joined(separator: "|") as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = pixelScale
+        format.opaque = false
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(size: canvasSize, format: format).image { _ in
+            StampRenderer.drawFrame(frame, ink: stamp.ink, context: context, canvasSize: canvasSize)
+        }
+        cache.setObject(image, forKey: key)
+        return image
     }
 }

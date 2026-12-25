@@ -55,6 +55,7 @@ enum DebugSelfTest {
             ("doodleStickers", doodleStickerChecks),
             ("theme", themeChecks),
             ("localization", localizationChecks),
+            ("frameStamps", frameStampChecks),
         ]
         for (name, check) in syncChecks {
             record(name, check())
@@ -104,8 +105,8 @@ enum DebugSelfTest {
         let ids = StampPreset.all.map(\.id)
         guard Set(ids).count == ids.count else { return "duplicate preset id" }
         guard StampPreset.korean.count == 10, StampPreset.english.count == 10 else { return "preset counts" }
-        // 편집기 탭 5개: 스티커(그래픽) · 종목 · 날짜 · 한글 · ENGLISH
-        guard StampPreset.Group.allCases.map(\.title) == ["스티커", "종목", "날짜", "한글", "ENGLISH"] else { return "tab titles" }
+        // 편집기 탭 5개: 스티커(그래픽) · 종목 · 날짜 · 한글 · ENGLISH (프레임은 탭이 아니라 맨 위 프레임 줄)
+        guard StampPreset.Group.tabs.map(\.title) == ["스티커", "종목", "날짜", "한글", "ENGLISH"] else { return "tab titles" }
         for group in StampPreset.Group.allCases where StampPreset.listed(in: group, selectedID: nil, category: nil).isEmpty {
             return "empty tab \(group.rawValue)"
         }
@@ -336,6 +337,9 @@ enum DebugSelfTest {
             (L10n.f("%.1f초", 2.5), "2.5s"),
             (WorkoutCategory.homeWorkout.title, "Home workout"),
             (StampPreset.Group.korean.title, "Korean"),
+            (StampFrame.sportsData.title, "Sports Data"),
+            (StampFrame.retroFilm.detail, "Camcorder · Film"),
+            (StampPreset.Group.frame.title, "Frames"),
             (L10n.monthName(12), "December"),
             (L10n.monthDay(day), "December 17"),
             (L10n.monthYear(month), "December 2026"),

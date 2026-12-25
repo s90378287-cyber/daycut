@@ -34,9 +34,11 @@ enum StampRenderer {
 
     /// 내보내기용 9:16 영상 카드 오버레이: 스탬프들 + (켜져 있으면) 워터마크. 그릴 것이 없으면 nil.
     /// 편집 화면 · 상세 미리보기는 워터마크 없는 `overlayImage` 를 쓴다.
+    /// 프레임 스탬프에는 DAYCUT 표기가 들어 있어, 프레임을 붙인 컷에는 기본 워터마크를 얹지 않는다 (`showsDefaultWatermark`).
     static func exportOverlayImage(
         _ stamps: [StampSelection], context: StampContext, watermark: Bool, canvasSize: CGSize
     ) -> UIImage? {
+        let watermark = watermark && showsDefaultWatermark(stamps)
         guard !stamps.isEmpty || watermark else { return nil }
         return renderTransparent(canvasSize) { _ in
             drawStamps(stamps, context: context, canvasSize: canvasSize)
@@ -66,14 +68,23 @@ enum StampRenderer {
     // MARK: - 현재 그래픽 컨텍스트에 그리기
 
     /// 지금 열려 있는 UIKit 그래픽 컨텍스트(캔버스 크기)에 스탬프들을 배열 순서대로 그린다 (뒤가 위).
+    /// 프레임 스탬프(화면 전체)는 순서와 상관없이 맨 아래에 먼저 그린다 (편집 캔버스와 같은 겹 순서).
     static func drawStamps(_ stamps: [StampSelection], context: StampContext, canvasSize: CGSize) {
-        for stamp in stamps {
+        for stamp in stamps where isFrame(stamp) {
+            drawStamp(stamp, context: context, canvasSize: canvasSize)
+        }
+        for stamp in stamps where !isFrame(stamp) {
             drawStamp(stamp, context: context, canvasSize: canvasSize)
         }
     }
 
     /// 지금 열려 있는 UIKit 그래픽 컨텍스트(캔버스 크기)에 스탬프 하나를 그린다 (중심 · 크기 · 회전 반영).
+    /// 프레임 스탬프는 위치 · 크기 · 회전 없이 화면 전체에 그린다.
     static func drawStamp(_ selection: StampSelection, context: StampContext, canvasSize: CGSize) {
+        if let frame = StampFrame(presetID: selection.presetID) {
+            drawFrame(frame, ink: selection.ink, context: context, canvasSize: canvasSize)
+            return
+        }
         let canvasScale = canvasSize.width / referenceSize.width
         // 조각은 2배 이상 촘촘히 그린다 (자유 위치의 소수점 자리 · 회전 · 키운 스탬프도 글자가 흐리지 않게)
         let pixelScale = max(2, ceil(CGFloat(selection.scale) * 2))
@@ -173,7 +184,8 @@ enum StampRenderer {
     }
 
     static func block(for selection: StampSelection, context: StampContext, scale: CGFloat) -> Block? {
-        guard let preset = StampPreset.preset(id: selection.presetID) else { return nil }
+        // 프레임 스탬프는 조각이 아니라 화면 전체 그림 (`drawFrame`)
+        guard let preset = StampPreset.preset(id: selection.presetID), preset.frame == nil else { return nil }
         let ink = selection.ink
         if let artwork = StickerArtwork.artwork(for: preset, context: context, ink: ink) {
             guard let size = artwork.displaySize(scale: scale) else { return nil }
@@ -352,6 +364,8 @@ enum StampRenderer {
                 color: color,
                 scale: scale
             )]
+        case .frame:
+            return []
         case .korean, .english, .sticker, .sport:
             return typographyLines(preset: preset, mainText: mainText, context: context, color: color, scale: scale)
         }

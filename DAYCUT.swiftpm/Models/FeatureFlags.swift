@@ -9,4 +9,7 @@ enum FeatureFlags {
     /// 무료 버전 DAYCUT 워터마크: 9:16 카드 · 월간 영상에 찍히고, 편집 캔버스 · 컷 상세 미리보기에도 같은 자리에 고정 표시(끌기 · 삭제 불가).
     /// 원본 · 앱 안 보관 파일에는 없다. 추후 유료 결제 시 false 로 전환
     static let exportWatermark = true
+    /// Pro(인앱 결제) 스탬프 잠금. 지금은 false — 프레임 스탬프(PRO 표시)를 누구나 미리보고 고를 수 있다.
+    /// StoreKit 연결 단계에서 구매 여부와 함께 켠다 (`StampPreset.isPro`)
+    static let proStampLock = false
 }

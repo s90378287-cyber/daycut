@@ -301,7 +301,7 @@ final class DaycutUITests: XCTestCase {
 
         // 문구 직접 쓰기: no zero day → LEG DAY (캔버스 · 붙인 스탬프 칩에 바로 보인다)
         let customField = element("stamp.customText")
-        tapControl(customField)
+        focusTextField(customField)
         customField.typeText("LEG DAY\n")
         XCTAssertTrue(waitForLabelContaining(element("stamp.item.1"), "LEG DAY", timeout: 15), "직접 쓴 문구가 캔버스에 보이지 않아요: \(element("stamp.item.1").label)")
         XCTAssertTrue(waitForLabelContaining(element("stamp.layer.1"), "LEG DAY", timeout: 15), "붙인 스탬프 칩에 직접 쓴 문구가 없어요")
@@ -344,6 +344,22 @@ final class DaycutUITests: XCTestCase {
         XCTAssertFalse(element("stamp.layer.2").label.contains("방전"), "배터리 스티커가 지워지지 않았어요")
         XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "다른 스탬프를 지웠는데 no zero day 가 바뀌었어요")
         shot("stamp-english")
+
+        // 프레임 스탬프 3종 (화면 전체 템플릿, PRO 표시 · 지금은 누구나 고를 수 있다): 하나씩 얹어 캡처하고 '없음'으로 되돌린다
+        for frame in ["editorial", "sportsData", "retroFilm"] {
+            let tile = element("stamp.preset.frame.\(frame)")
+            tapControl(tile)
+            XCTAssertTrue(waitFor { tile.isSelected }, "프레임(\(frame))이 선택되지 않았어요")
+            XCTAssertEqual(tile.value as? String, "PRO", "프레임(\(frame))에 PRO 표시가 없어요")
+            XCTAssertTrue(element("stamp.frame").waitForExistence(timeout: 15), "캔버스에 프레임(\(frame))이 보이지 않아요")
+            XCTAssertTrue(element("stamp.item.3").exists, "프레임을 얹었더니 다른 스탬프가 사라졌어요")
+            shot("stamp-frame-\(frame)")
+        }
+        tapControl(element("stamp.frame.none"))
+        XCTAssertTrue(waitFor { !self.element("stamp.frame").exists }, "'없음'을 눌러도 프레임이 남아 있어요")
+        XCTAssertFalse(element("stamp.item.4").exists, "프레임을 뺐는데 스탬프 수가 늘었어요")
+        XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "프레임을 넣고 빼는 동안 no zero day 가 바뀌었어요")
+
         let save = element("stamp.save")
         XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")
         save.tap()
@@ -580,8 +596,10 @@ final class DaycutUITests: XCTestCase {
                 return target.isHittable && center.x >= box.minX && center.x <= box.maxX
                     && center.y >= box.minY && center.y <= box.maxY
             }
+            var scrolled = false
             for _ in 0..<25 {
                 if isReachable() { break }
+                scrolled = true
                 let box = controls.frame
                 let frame = target.frame
                 let below = frame.midY > box.midY
@@ -596,8 +614,29 @@ final class DaycutUITests: XCTestCase {
             XCTAssertTrue(isReachable(),
                           "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(target.frame) / \(controls.frame) hittable=\(target.isHittable)",
                           file: file, line: line)
+            // 끈 뒤 아직 미끄러지는 중에 누르면 탭이 스크롤 멈춤으로만 쓰인다 → 자리가 멈출 때까지 기다린다
+            if scrolled {
+                var last = target.frame
+                for _ in 0..<10 {
+                    usleep(400_000)
+                    let now = target.frame
+                    if abs(now.minY - last.minY) < 0.5 { break }
+                    last = now
+                }
+            }
         }
         target.tap()
+    }
+
+    /// 글자 칸을 눌러 키보드 입력을 받을 때까지 맞춘다 (첫 탭이 스크롤 멈춤에 쓰이면 한 번 더 누른다)
+    private func focusTextField(_ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        func hasFocus() -> Bool { (field.value(forKey: "hasKeyboardFocus") as? Bool) == true }
+        tapControl(field, file: file, line: line)
+        for _ in 0..<2 where !hasFocus() {
+            usleep(800_000)
+            if !hasFocus() { field.tap() }
+        }
+        XCTAssertTrue(waitFor { hasFocus() }, "글자 칸에 입력 커서가 들어가지 않았어요: \(field.identifier)", file: file, line: line)
     }
 
     private func deleteFromDetail() {

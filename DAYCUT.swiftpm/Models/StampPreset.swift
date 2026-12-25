@@ -19,8 +19,13 @@ struct StampPreset: Identifiable, Hashable {
         case korean
         /// 영어 미니멀 문구
         case english
+        /// 프레임 (화면 전체 템플릿). 탭이 아니라 편집기 맨 위 프레임 줄에 따로 보인다.
+        case frame
 
         var id: String { rawValue }
+
+        /// 편집기 탭 (프레임은 탭이 아니다)
+        static var tabs: [Group] { allCases.filter { $0 != .frame } }
 
         var title: String {
             switch self {
@@ -29,6 +34,7 @@ struct StampPreset: Identifiable, Hashable {
             case .dateSport: return L10n.s("날짜")
             case .korean: return L10n.s("한글")
             case .english: return "ENGLISH"
+            case .frame: return L10n.s("프레임")
             }
         }
     }
@@ -76,6 +82,8 @@ struct StampPreset: Identifiable, Hashable {
         case doodle(DoodleSticker)
         /// 운동 종목 두들 스티커 (종목 대표 아이템 · 장비 · 소품)
         case sport(SportDoodle)
+        /// 화면 전체 프레임 (에디토리얼 · 스포츠 데이터 · 레트로 필름)
+        case frame(StampFrame)
     }
 
     let id: String
@@ -86,6 +94,9 @@ struct StampPreset: Identifiable, Hashable {
     /// 글자 스탬프 글꼴 · 캡션 (스티커는 쓰지 않는다)
     var typeface: Typeface = .spaced
     var caption: Caption = .number
+    /// Pro(인앱 결제) 전용인지. 지금은 편집기에 PRO 표시만 하고 누구나 미리보고 고를 수 있다.
+    /// 실제 잠금(StoreKit)은 다음 단계에서 `FeatureFlags.proStampLock` 과 함께 연결한다.
+    var isPro = false
 
     /// 직접 쓴 문구로 본문을 바꿀 수 있는 스탬프인지 (한글 · ENGLISH 탭 글자 스탬프)
     var allowsCustomText: Bool { group == .korean || group == .english }
@@ -121,7 +132,15 @@ struct StampPreset: Identifiable, Hashable {
             return sticker.title
         case .sport(let doodle):
             return doodle.title
+        case .frame(let frame):
+            return frame.title
         }
+    }
+
+    /// 프레임 스탬프면 그 종류
+    var frame: StampFrame? {
+        if case .frame(let frame) = content { return frame }
+        return nil
     }
 
     /// 기존 그래픽 스티커 (다이컷 · 컬러 아이콘)
@@ -239,6 +258,10 @@ struct StampContext: Hashable {
     /// 이번 달 몇 번째 기록인지 (그날 기록 포함, 1부터)
     var countInMonth: Int
     var category: WorkoutCategory?
+    /// 기록한 시각 (프레임 스탬프 메타 · 데이터). 모르면 nil → 그 칸은 빠진다
+    var time: Date? = nil
+    /// 운동 데이터 (프레임 스탬프 데이터 행). 지금은 늘 비어 있다 — 추후 HealthKit
+    var metrics: WorkoutMetrics = .empty
 }
 
 extension StampPreset {
@@ -292,7 +315,12 @@ extension StampPreset {
         StampPreset(id: "date.sport", group: .dateSport, content: .dateWithSport),
     ]
 
-    static let all: [StampPreset] = stickers + sports + dateSport + korean + english
+    /// 프레임 (화면 전체 템플릿, 한 컷에 하나). id = `frame.<종류>`
+    static let frames: [StampPreset] = StampFrame.allCases.map {
+        StampPreset(id: $0.presetID, group: .frame, content: .frame($0), isPro: $0.isPro)
+    }
+
+    static let all: [StampPreset] = stickers + sports + dateSport + korean + english + frames
 
     static func preset(id: String) -> StampPreset? {
         all.first { $0.id == id }
