@@ -80,6 +80,8 @@ jobs:
           if [ "$ICON_NAME" != "AppIcon" ]; then echo "::error::CFBundleIconName is not AppIcon"; exit 1; fi
           if ! ls "$APP"/AppIcon*.png > /dev/null 2>&1; then echo "::warning::No AppIcon PNG next to Assets.car (icon only inside Assets.car)"; fi
           echo "App icon OK"
+          # 언어 리소스 (한국어 · 영어 String Catalog → .lproj). 실제로 영어를 찾는지는 자체 점검이 확인한다.
+          echo "Localization resources:"; find "$APP" -path "*.lproj/*" \( -name "*.strings" -o -name "*.stringsdict" \) | sed "s|$APP/||" || true
 
       - name: Launch in iPhone simulator, run self-test and capture screens
         run: |
@@ -155,6 +157,12 @@ jobs:
           shoot 1-home
           shoot 2-add-cut -openAddCut YES
           shoot 3-recap -openRecap YES
+          shoot 4-theme -openTheme YES
+          # 영어 (시스템 언어 = English): 같은 화면을 영어로
+          shoot 5-home-en -AppleLanguages "(en)" -AppleLocale en_US
+          shoot 6-add-cut-en -openAddCut YES -AppleLanguages "(en)" -AppleLocale en_US
+          shoot 7-recap-en -openRecap YES -AppleLanguages "(en)" -AppleLocale en_US
+          shoot 8-theme-en -openTheme YES -AppleLanguages "(en)" -AppleLocale en_US
           xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
           ls -la "$OUT"
           echo "$DEVICE ($RUNTIME)" | tr '_' ' ' > "$OUT/device.txt"
@@ -194,6 +202,7 @@ jobs:
           }
           install_xcodegen
           xcodegen generate --spec ci/project.yml
+          python3 ci/set_known_regions.py ci/DaycutCI.xcodeproj
           UDID=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for v in d.values() for x in v))')
           echo "Booted simulator: $UDID"
           mkdir -p "$RUNNER_TEMP/shots/uitest"
@@ -222,6 +231,13 @@ jobs:
           FAMILY=$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$UIAPP/Info.plist" 2>/dev/null | tr -d ' \n' || true)
           echo "UIDeviceFamily: $FAMILY"
           [ "$FAMILY" = "Array{1}" ] || { echo "::error::iPhone 전용(UIDeviceFamily = [1])이 아니에요: $FAMILY"; BUNDLE_OK=0; }
+          # 한국어 · 영어: String Catalog 가 en.lproj 로 컴파일됐는지 (화면 문자열 · 권한 안내 문구)
+          echo "CFBundleLocalizations: $(/usr/libexec/PlistBuddy -c "Print :CFBundleLocalizations" "$UIAPP/Info.plist" 2>/dev/null | tr -d ' \n' || true)"
+          find "$UIAPP" -maxdepth 2 -path "*.lproj/*" | sed "s|$UIAPP/||" || true
+          for f in en.lproj/Localizable.strings en.lproj/InfoPlist.strings; do
+            if [ -f "$UIAPP/$f" ]; then echo "$f: OK"; else echo "::error::$f 가 앱 번들에 없어요"; BUNDLE_OK=0; fi
+          done
+          plutil -p "$UIAPP/en.lproj/InfoPlist.strings" 2>/dev/null || true
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/uitest.log"
           [ "$BUNDLE_OK" = 1 ]
 
@@ -266,7 +282,10 @@ jobs:
                   out.append("| " + " | ".join(f'<img src="{f}" width="260">' for _, f in chunk) + " |")
                   out.append("")
               return out
-          screens = [("홈 (빈 상태)", "1-home.png"), ("기록 추가", "2-add-cut.png"), ("월간 결산 (빈 상태)", "3-recap.png")]
+          screens = [("홈 (빈 상태)", "1-home.png"), ("기록 추가", "2-add-cut.png"), ("월간 결산 (빈 상태)", "3-recap.png"),
+                     ("테마 · 언어", "4-theme.png"), ("Home (English)", "5-home-en.png"), ("Add cut (English)", "6-add-cut-en.png"),
+                     ("Recap (English)", "7-recap-en.png"), ("Theme · Language (English)", "8-theme-en.png")]
+          screens = [(t, f) for t, f in screens if os.path.exists(f)]
           sheets = [(t, f) for t, f in [("그래픽 · 날짜 스티커", "sheet-1-graphic.png"), ("종목 스티커", "sheet-2-sport.png"),
                                          ("한글 · ENGLISH · 날짜 글자", "sheet-3-text.png")] if os.path.exists(f)]
           names = {"home": "홈", "home-previous-month": "지난달", "add-cut-empty": "기록 추가 · 종목 선택",
@@ -278,6 +297,9 @@ jobs:
                    "home-saved": "저장 후 홈", "home-after-relaunch": "앱 재시작 후",
                    "recap-options": "월간 결산 옵션", "recap-made": "월간 영상 완성",
                    "detail": "상세", "home-deleted": "삭제 후",
+                   "en-home": "영어 홈", "en-add-cut": "영어 기록 추가", "en-theme": "영어 테마 · 언어",
+                   "en-home-korean": "한국어로 바꾼 홈", "en-home-korean-relaunch": "한국어 유지 (재시작)",
+                   "en-home-system": "시스템(영어)으로 되돌림",
                    "zz-fail": "실패 순간"}
           steps = []
           for f in sorted(glob.glob("uitest/*.png")):
@@ -292,14 +314,14 @@ jobs:
               f"- 기기: {device} 시뮬레이터 (GitHub Actions)",
               f"- 시각: {now} (한국 시간)", "",
               "## 화면 (빈 상태)", "",
-              "실제 SwiftUI 실행 화면이에요. 가짜 기록 없이 비어 있는 상태로 캡처해요.", "",
+              "실제 SwiftUI 실행 화면이에요. 가짜 기록 없이 비어 있는 상태로 캡처해요. 5~8 은 시스템 언어를 영어로 켠 같은 화면이에요.", "",
           ] + table(screens) + [
               "## 스티커 · 스탬프 그림 (1080×1920 원본)", "",
               "자체 점검이 `StampRenderer` 로 그린 그대로예요. 화이트 · 블랙을 번갈아 그렸어요.", "",
           ] + (table(sheets) if sheets else ["(없음)", ""]) + [
               "## 자체 점검", "", "```", selftest, "```", "",
               f"## 자동 사용 테스트: {status}", "",
-              "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제, 그리고 테마 바꾸기(라이트 · 코랄) → 재시작 후 유지 → 되돌리기, 마지막으로 시뮬레이터 홈 화면에서 앱 아이콘 확인.",
+              "앱을 사람처럼 조작해요: 홈 → 달 이동 → 기록 추가 → 사진첩에서 고르기 → 스탬프 편집(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 저장 → 앱 재시작 → 월간 영상 만들기 → 상세 → 삭제, 그리고 테마 바꾸기(라이트 · 코랄) → 재시작 후 유지 → 되돌리기, 영어 시스템에서 영어 화면 → 앱 안 언어를 한국어로 → 재시작 후 유지 → 시스템으로 되돌리기, 마지막으로 시뮬레이터 홈 화면에서 앱 아이콘 확인.",
               "사진첩의 사진은 CI 가 넣은 홈 화면 캡처예요. 테스트가 만든 기록은 마지막에 지워요.", "",
           ] + (table(steps, 4) if steps else ["(캡처 없음)"])
           open("README.md", "w").write("\n".join(lines) + "\n")

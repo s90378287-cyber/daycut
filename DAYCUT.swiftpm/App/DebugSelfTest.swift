@@ -28,6 +28,8 @@ enum DebugSelfTest {
 
     /// 모든 점검을 끝까지 돌리고 실패한 것을 모두 모아 돌려준다 (CI 한 번에 실패를 다 보기 위해).
     private static func runAll() async -> String? {
+        // 기존 점검은 한국어 문구로 비교한다 (영어는 localizationChecks 가 잠깐 바꿔 본다)
+        L10n.overrideLanguage = "ko"
         var failures: [String] = []
         func record(_ name: String, _ reason: String?) {
             if let reason {
@@ -52,6 +54,7 @@ enum DebugSelfTest {
             ("stampPins", stampPinChecks),
             ("doodleStickers", doodleStickerChecks),
             ("theme", themeChecks),
+            ("localization", localizationChecks),
         ]
         for (name, check) in syncChecks {
             record(name, check())
@@ -300,6 +303,51 @@ enum DebugSelfTest {
     }
 
     // MARK: - 앱 테마
+
+    /// 한국어 · 영어 문자열 카탈로그(리소스 번들의 ko/en.lproj)와 날짜 표기, 그림에 들어가는 글자는 언어와 상관없는지
+    private static func localizationChecks() -> String? {
+        defer { L10n.overrideLanguage = "ko" }
+        guard L10n.resourceBundle.path(forResource: "en", ofType: "lproj") != nil else {
+            return "no en.lproj in \(L10n.resourceBundle.bundlePath)"
+        }
+        let day = CutDay(year: 2026, month: 12, day: 17)
+        let month = CutMonth(year: 2026, month: 12)
+        let context = StampContext(day: day, countInMonth: 3, category: .homeWorkout)
+        let stampTexts = { ["ko.ounwan", "ko.monthCount", "date.korean", "en.done"].map { StampPreset.preset(id: $0)?.text(for: context) ?? "-" } }
+
+        L10n.overrideLanguage = "ko"
+        let koStamps = stampTexts()
+        let ko: [(String, String)] = [
+            (L10n.s("닫기"), "닫기"),
+            (L10n.f("%lld컷을 9:16 영상으로 잇는 중…", 3), "3컷을 9:16 영상으로 잇는 중…"),
+            (WorkoutCategory.homeWorkout.title, "홈트"),
+            (L10n.monthName(12), "12월"),
+            (L10n.monthDay(day), "12월 17일"),
+            (L10n.monthYear(month), "2026년 12월"),
+        ]
+        for (got, want) in ko where got != want { return "ko \(want) -> \(got)" }
+
+        L10n.overrideLanguage = "en"
+        let en: [(String, String)] = [
+            (L10n.s("닫기"), "Close"),
+            (L10n.s("사진 1장 또는\n짧은 영상 1개"), "1 photo or\n1 short video"),
+            (L10n.f("%lld컷을 9:16 영상으로 잇는 중…", 1), "Joining 1 cut into a 9:16 video…"),
+            (L10n.f("%lld컷을 9:16 영상으로 잇는 중…", 3), "Joining 3 cuts into a 9:16 video…"),
+            (L10n.f("%.1f초", 2.5), "2.5s"),
+            (WorkoutCategory.homeWorkout.title, "Home workout"),
+            (StampPreset.Group.korean.title, "Korean"),
+            (L10n.monthName(12), "December"),
+            (L10n.monthDay(day), "December 17"),
+            (L10n.monthYear(month), "December 2026"),
+        ]
+        for (got, want) in en where got != want { return "en \(want) -> \(got)" }
+        // 스탬프 · 카드에 그려지는 글자는 언어가 바뀌어도 그대로 (한글 스탬프 · 한글 날짜 · ENGLISH)
+        let enStamps = stampTexts()
+        guard koStamps == enStamps, koStamps == ["오운완", "이번 달 3번째", "12월 17일", "done"] else {
+            return "stamp text depends on language: \(koStamps) vs \(enStamps)"
+        }
+        return nil
+    }
 
     private static func themeChecks() -> String? {
         guard ThemeRGB(hex: "#FF7A8C")?.hex == "#FF7A8C", ThemeRGB(hex: "dcff3d")?.hex == "#DCFF3D" else { return "hex round trip" }

@@ -43,18 +43,18 @@ struct AddCutView: View {
             .scrollIndicators(.hidden)
             .background(DCColor.background.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) { nextBar }
-            .navigationTitle(day == CutDay.today() ? "오늘의 컷" : "\(day.month)월 \(day.day)일의 컷")
+            .navigationTitle(day == CutDay.today() ? L10n.s("오늘의 컷") : L10n.f("%@의 컷", L10n.monthDay(day)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(DCColor.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("닫기") { close() }
+                    Button(L10n.s("닫기")) { close() }
                         .accessibilityIdentifier("addCut.close")
                 }
             }
             .overlay {
                 if isLoadingMedia {
-                    DCBusyOverlay(message: "불러오는 중…")
+                    DCBusyOverlay(message: L10n.s("불러오는 중…"))
                 }
             }
             .navigationDestination(isPresented: $showsStampEditor) {
@@ -64,7 +64,7 @@ struct AddCutView: View {
                         context: StampContext(day: day, countInMonth: store.countInMonth(upTo: day), category: category),
                         // 새 컷은 왼쪽 아래 작은 날짜 스탬프(date.only) 1개를 올려 둔 채 시작한다
                         initialStamps: StampSelection.newCutDefaults,
-                        saveTitle: "저장",
+                        saveTitle: L10n.s("저장"),
                         onSave: { stamps in try await save(stamps: stamps) }
                     )
                 }
@@ -99,16 +99,16 @@ struct AddCutView: View {
                 trimPlayer?.restart()
             }
         }
-        .confirmationDialog("이 날의 컷을 바꿀까요?", isPresented: $confirmsReplace, titleVisibility: .visible) {
-            Button("바꾸기", role: .destructive) {
+        .confirmationDialog(L10n.s("이 날의 컷을 바꿀까요?"), isPresented: $confirmsReplace, titleVisibility: .visible) {
+            Button(L10n.s("바꾸기"), role: .destructive) {
                 showsStampEditor = true
             }
-            Button("취소", role: .cancel) {}
+            Button(L10n.s("취소"), role: .cancel) {}
         } message: {
-            Text("이전에 남긴 사진·영상은 지워져요.")
+            Text(L10n.s("이전에 남긴 사진·영상은 지워져요."))
         }
-        .alert("문제가 생겼어요", isPresented: errorBinding) {
-            Button("확인", role: .cancel) {}
+        .alert(L10n.s("문제가 생겼어요"), isPresented: errorBinding) {
+            Button(L10n.s("확인"), role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
         }
@@ -119,17 +119,17 @@ struct AddCutView: View {
     private var dateSection: some View {
         VStack(alignment: .leading, spacing: DCSpacing.s) {
             HStack {
-                Text("날짜")
+                Text(L10n.s("날짜"))
                     .font(DCFont.bodyStrong)
                     .foregroundStyle(DCColor.textPrimary)
                 Spacer()
-                DatePicker("날짜", selection: dateBinding, in: ...Date(), displayedComponents: .date)
+                DatePicker(L10n.s("날짜"), selection: dateBinding, in: ...Date(), displayedComponents: .date)
                     .labelsHidden()
-                    .environment(\.locale, Locale(identifier: "ko_KR"))
+                    .environment(\.locale, L10n.locale)
                     .accessibilityIdentifier("addCut.date")
             }
             if store.cut(on: day) != nil {
-                Text("이 날에는 이미 컷이 있어요. 저장하면 새 컷으로 바뀌어요.")
+                Text(L10n.s("이 날에는 이미 컷이 있어요. 저장하면 새 컷으로 바뀌어요."))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.warning)
                     .accessibilityIdentifier("addCut.replaceNotice")
@@ -155,7 +155,7 @@ struct AddCutView: View {
             case .video(_, let duration):
                 VideoTrimControls(duration: duration, start: $trimStart, length: $trimLength)
             case .photo:
-                Text("사진은 월간 영상에서 약 1.5초 동안 천천히 움직이며 보여요.")
+                Text(L10n.s("사진은 월간 영상에서 약 1.5초 동안 천천히 움직이며 보여요."))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -187,7 +187,7 @@ struct AddCutView: View {
                     VStack(spacing: DCSpacing.s) {
                         Image(systemName: "camera.viewfinder")
                             .font(.system(size: 34, weight: .light))
-                        Text("사진 1장 또는\n짧은 영상 1개")
+                        Text(L10n.s("사진 1장 또는\n짧은 영상 1개"))
                             .font(DCFont.caption)
                             .multilineTextAlignment(.center)
                     }
@@ -212,7 +212,7 @@ struct AddCutView: View {
                     matching: .any(of: [.images, .videos]),
                     preferredItemEncoding: .current
                 ) {
-                    Label(media == nil ? "사진첩에서 고르기" : "다시 고르기", systemImage: "photo.on.rectangle")
+                    Label(media == nil ? L10n.s("사진첩에서 고르기") : L10n.s("다시 고르기"), systemImage: "photo.on.rectangle")
                 }
                 .buttonStyle(DCSecondaryButtonStyle())
                 .accessibilityIdentifier("addCut.pickFromLibrary")
@@ -220,14 +220,14 @@ struct AddCutView: View {
                 Button {
                     showsCamera = true
                 } label: {
-                    Label("카메라로 찍기", systemImage: "camera")
+                    Label(L10n.s("카메라로 찍기"), systemImage: "camera")
                 }
                 .buttonStyle(DCSecondaryButtonStyle())
                 .disabled(!CameraPicker.isAvailable)
                 .accessibilityIdentifier("addCut.camera")
             }
             if !CameraPicker.isAvailable {
-                Text("이 기기에서는 카메라를 쓸 수 없어요. 사진첩에서 골라 주세요.")
+                Text(L10n.s("이 기기에서는 카메라를 쓸 수 없어요. 사진첩에서 골라 주세요."))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textTertiary)
             }
@@ -244,7 +244,7 @@ struct AddCutView: View {
                 showsStampEditor = true
             }
         } label: {
-            Label("다음: 스탬프", systemImage: "arrow.right")
+            Label(L10n.s("다음: 스탬프"), systemImage: "arrow.right")
         }
         .buttonStyle(DCPrimaryButtonStyle())
         .disabled(media == nil || isLoadingMedia || !store.canSave)
@@ -319,7 +319,7 @@ struct AddCutView: View {
             }
         } catch {
             print("[addCut] load failed: \(error)")
-            errorMessage = "사진·영상을 불러오지 못했어요. 다른 것을 골라 주세요."
+            errorMessage = L10n.s("사진·영상을 불러오지 못했어요. 다른 것을 골라 주세요.")
         }
     }
 
@@ -350,7 +350,7 @@ struct AddCutView: View {
         let duration = await AVURLAsset(url: url).durationSeconds()
         guard duration > 0.05 else {
             MediaTempFiles.remove(url)
-            errorMessage = "영상 길이를 읽지 못했어요. 다른 영상을 골라 주세요."
+            errorMessage = L10n.s("영상 길이를 읽지 못했어요. 다른 영상을 골라 주세요.")
             return
         }
         clearMedia()

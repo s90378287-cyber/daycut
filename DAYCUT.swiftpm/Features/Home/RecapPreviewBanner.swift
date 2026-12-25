@@ -22,7 +22,7 @@ struct RecapPreviewBanner: View {
 
                 VStack(alignment: .leading, spacing: DCSpacing.xxs) {
                     HStack(spacing: DCSpacing.s) {
-                        Text(isCurrent ? "이번 달 영상 미리보기" : "\(month.month)월 영상 미리보기")
+                        Text(isCurrent ? L10n.s("이번 달 영상 미리보기") : L10n.f("%@ 영상 미리보기", L10n.monthName(month.month)))
                             .font(DCFont.bodyStrong)
                             .foregroundStyle(isReady ? DCColor.textPrimary : DCColor.textSecondary)
                         if !isReady {
@@ -30,8 +30,8 @@ struct RecapPreviewBanner: View {
                         }
                     }
                     Text(cutCount == 0
-                         ? "컷이 모이면 9:16 영상으로 이어 붙여요."
-                         : "지금까지 모인 \(cutCount)컷을 9:16 영상으로 이어 붙여요.")
+                         ? L10n.s("컷이 모이면 9:16 영상으로 이어 붙여요.")
+                         : L10n.f("지금까지 모인 %lld컷을 9:16 영상으로 이어 붙여요.", cutCount))
                         .font(DCFont.caption)
                         .foregroundStyle(DCColor.textTertiary)
                 }

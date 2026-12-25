@@ -5,6 +5,9 @@
 // - iPad: 파일 앱에서 DAYCUT.swiftpm 을 Swift Playgrounds 로 연다.
 // - Mac: 같은 폴더를 Xcode 로 연다.
 // - 앱 아이콘: Resources/Assets.xcassets 의 AppIcon (asset catalog 는 SwiftPM 이 자동으로 리소스로 처리한다).
+// - 언어: 한국어(기본, defaultLocalization) + 영어. 화면 문자열은 Resources/Localizable.xcstrings,
+//   권한 안내 문구 번역은 Resources/InfoPlist.xcstrings (App Store 빌드 = ci/project.yml 이 앱 번들에 넣는다).
+//   Playgrounds 가 이 파일을 다시 쓰면 defaultLocalization · resources 줄이 남아 있는지 확인한다.
 // - Swift Playgrounds 의 "앱 설정"에서 이름·아이콘·권한을 바꾸면 이 파일이 자동으로 다시 쓰인다.
 //   그 경우 바뀐 Package.swift 를 그대로 GitHub 에 올리면 된다.
 //
@@ -15,6 +18,7 @@ import AppleProductTypes
 
 let package = Package(
     name: "DAYCUT",
+    defaultLocalization: "ko",
     platforms: [
         .iOS("17.0")
     ],
@@ -47,7 +51,11 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "AppModule",
-            path: "."
+            path: ".",
+            resources: [
+                .process("Resources/Localizable.xcstrings"),
+                .process("Resources/InfoPlist.xcstrings")
+            ]
         )
     ]
 )

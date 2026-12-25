@@ -24,7 +24,7 @@ struct DCBadge: View {
 /// 아직 만들지 않은 기능 표시
 struct DCComingSoonBadge: View {
     var body: some View {
-        DCBadge(text: "준비 중", filled: false)
+        DCBadge(text: L10n.s("준비 중"), filled: false)
     }
 }
 

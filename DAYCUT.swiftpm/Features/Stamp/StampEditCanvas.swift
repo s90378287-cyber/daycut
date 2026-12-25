@@ -60,7 +60,7 @@ struct StampEditCanvas: View {
         .contentShape(Rectangle())
         .simultaneousGesture(pinchAndRotate)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("9:16 미리보기")
+        .accessibilityLabel(L10n.s("9:16 미리보기"))
         .accessibilityIdentifier("stamp.canvas")
     }
 
@@ -106,7 +106,7 @@ struct StampEditCanvas: View {
             }
             .frame(width: imageSize.width, height: imageSize.height)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(index + 1)번 스탬프 \(title)")
+            .accessibilityLabel(L10n.f("%lld번 스탬프 %@", index + 1, title))
             .accessibilityValue(Self.describe(stamp))
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityIdentifier("stamp.item.\(index)")
@@ -167,7 +167,7 @@ struct StampEditCanvas: View {
             x: min(max(corner.x, 22), canvasSize.width - 22),
             y: min(max(corner.y, 22), canvasSize.height - 22)
         )
-        .accessibilityLabel("선택한 스탬프 삭제")
+        .accessibilityLabel(L10n.s("선택한 스탬프 삭제"))
         .accessibilityIdentifier("stamp.delete")
     }
 
@@ -252,7 +252,7 @@ struct StampEditCanvas: View {
         let y = Int(((stamp.y ?? 0.5) * 100).rounded())
         let scale = Int((stamp.scale * 100).rounded())
         let degrees = Int((stamp.rotation * 180 / .pi).rounded())
-        return "가로 \(x)% · 세로 \(y)% · 크기 \(scale)% · 회전 \(degrees)°"
+        return L10n.f("가로 %lld%% · 세로 %lld%% · 크기 %lld%% · 회전 %lld°", x, y, scale, degrees)
     }
 }
 

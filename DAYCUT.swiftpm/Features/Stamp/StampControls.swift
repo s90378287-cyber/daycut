@@ -22,7 +22,7 @@ struct StampControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.l) {
-            section("스탬프 추가", detail: addDetail) {
+            section(L10n.s("스탬프 추가"), detail: addDetail) {
                 HStack(spacing: DCSpacing.s) {
                     ForEach(StampPreset.Group.allCases) { item in
                         Button {
@@ -38,7 +38,7 @@ struct StampControls: View {
 
                 if group == .sticker {
                     // 상단 고정(모든 묶음 공통) → 묶음 칩(기분 · 효과 · 데코) → 고른 묶음 (기존 그래픽 스티커가 앞)
-                    stickerGrid(presets.filter { isPinned($0) }, title: "고정")
+                    stickerGrid(presets.filter { isPinned($0) }, title: L10n.s("고정"))
                     shelfPicker
                     stickerGrid(presets.filter { !isPinned($0) && $0.shelf == shelf }, title: nil)
                 } else if group == .sport {
@@ -56,17 +56,17 @@ struct StampControls: View {
                 }
             }
 
-            section("붙인 스탬프 \(stamps.count)개", detail: stamps.isEmpty ? nil : "미리보기에서 끌어 옮기고, 두 손가락으로 크기 · 각도를 바꿔요") {
+            section(L10n.f("붙인 스탬프 %lld개", stamps.count), detail: stamps.isEmpty ? nil : L10n.s("미리보기에서 끌어 옮기고, 두 손가락으로 크기 · 각도를 바꿔요")) {
                 layersRow
             }
 
             if let preset = selectedPreset, preset.allowsCustomText {
-                section("문구", detail: "최대 \(StampSelection.customTextLimit)자 · 비우면 기본 문구예요") {
+                section(L10n.s("문구"), detail: L10n.f("최대 %lld자 · 비우면 기본 문구예요", StampSelection.customTextLimit)) {
                     StampCustomTextField(placeholder: preset.text(for: context), text: customTextBinding)
                 }
             }
 
-            section("색", detail: colorDetail) {
+            section(L10n.s("색"), detail: colorDetail) {
                 StampColorRow(ink: selected?.ink) { ink in
                     updateSelected { $0.ink = ink }
                 }
@@ -74,7 +74,7 @@ struct StampControls: View {
             .disabled(selected == nil)
             .opacity(selected == nil ? 0.4 : 1)
 
-            section("빠른 위치", detail: nil) {
+            section(L10n.s("빠른 위치"), detail: nil) {
                 HStack(spacing: DCSpacing.s) {
                     ForEach(StampSelection.Position.allCases) { position in
                         let isSelected = isAtCorner(position)
@@ -102,7 +102,7 @@ struct StampControls: View {
                             $0.rotation = 0
                         }
                     } label: {
-                        DCChip(title: "크기 · 회전 처음대로", isSelected: false)
+                        DCChip(title: L10n.s("크기 · 회전 처음대로"), isSelected: false)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("stamp.resetTransform")
@@ -122,7 +122,7 @@ struct StampControls: View {
     private var layersRow: some View {
         VStack(alignment: .leading, spacing: DCSpacing.s) {
             if stamps.isEmpty {
-                Text("아직 붙인 스탬프가 없어요. 위에서 골라 붙여 주세요")
+                Text(L10n.s("아직 붙인 스탬프가 없어요. 위에서 골라 붙여 주세요"))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textTertiary)
                     .accessibilityIdentifier("stamp.emptyHint")
@@ -150,7 +150,7 @@ struct StampControls: View {
                 Button {
                     bringSelectedToFront()
                 } label: {
-                    Label("맨 앞으로", systemImage: "square.3.layers.3d.top.filled")
+                    Label(L10n.s("맨 앞으로"), systemImage: "square.3.layers.3d.top.filled")
                         .font(DCFont.caption)
                 }
                 .buttonStyle(.bordered)
@@ -160,7 +160,7 @@ struct StampControls: View {
                 Button(role: .destructive) {
                     removeSelected()
                 } label: {
-                    Label("선택 삭제", systemImage: "trash")
+                    Label(L10n.s("선택 삭제"), systemImage: "trash")
                         .font(DCFont.caption)
                 }
                 .buttonStyle(.bordered)
@@ -171,7 +171,7 @@ struct StampControls: View {
                     stamps.removeAll()
                     selectedID = nil
                 } label: {
-                    Text("모두 지우기")
+                    Text(L10n.s("모두 지우기"))
                         .font(DCFont.caption)
                 }
                 .buttonStyle(.bordered)
@@ -185,7 +185,7 @@ struct StampControls: View {
                 if let preset = selectedPreset { togglePin(preset) }
             } label: {
                 let pinned = selectedPreset.map { isPinned($0) } ?? false
-                Label(pinned ? "탭 상단 고정 해제" : "탭 상단에 고정", systemImage: pinned ? "pin.slash" : "pin")
+                Label(pinned ? L10n.s("탭 상단 고정 해제") : L10n.s("탭 상단에 고정"), systemImage: pinned ? "pin.slash" : "pin")
                     .font(DCFont.caption)
             }
             .buttonStyle(.bordered)
@@ -210,10 +210,10 @@ struct StampControls: View {
     /// 색 칩 옆 안내: 그래픽 스티커는 그림 색은 그대로 테두리만, 두들은 채움 색은 그대로 테두리 선만 바뀐다
     private var colorDetail: String? {
         guard let preset = selectedPreset else { return nil }
-        if case .graphic = preset.content { return "그래픽 스티커는 테두리 색만 바뀌어요" }
+        if case .graphic = preset.content { return L10n.s("그래픽 스티커는 테두리 색만 바뀌어요") }
         if case .doodle(let doodle) = preset.content {
-            if doodle.shelf == .blob { return "블롭은 색 · 표정이 그대로예요" }
-            if doodle.isListed { return "채움 색은 그대로, 테두리 색이 바뀌어요" }
+            if doodle.shelf == .blob { return L10n.s("블롭은 색 · 표정이 그대로예요") }
+            if doodle.isListed { return L10n.s("채움 색은 그대로, 테두리 색이 바뀌어요") }
         }
         return nil
     }
@@ -256,8 +256,8 @@ struct StampControls: View {
     }
 
     private var addDetail: String {
-        if replacesSelectedDate { return "고른 날짜 스탬프가 누른 양식으로 바뀌어요" }
-        return isFull ? "최대 \(Self.maxStamps)개까지 붙일 수 있어요" : "누를 때마다 하나씩 더 붙어요"
+        if replacesSelectedDate { return L10n.s("고른 날짜 스탬프가 누른 양식으로 바뀌어요") }
+        return isFull ? L10n.f("최대 %lld개까지 붙일 수 있어요", Self.maxStamps) : L10n.s("누를 때마다 하나씩 더 붙어요")
     }
 
     /// 스탬프를 붙인다. 색 · 글자 정렬은 지금 고른 스탬프를 따르고, 자리는 가운데(0.5, 0.42)부터
@@ -342,7 +342,7 @@ struct StampControls: View {
                 StickerTile(
                     image: StickerThumbnails.blockImage(for: preset, context: context, tone: thumbnailTone, height: thumbnailHeight),
                     height: thumbnailHeight,
-                    caption: preset.showsSportIcon ? "날짜 + 종목" : "날짜만",
+                    caption: preset.showsSportIcon ? L10n.s("날짜 + 종목") : L10n.s("날짜만"),
                     isSelected: isSelected
                 )
             } else {
@@ -364,13 +364,13 @@ struct StampControls: View {
             Button {
                 togglePin(preset)
             } label: {
-                Label(pinned ? "고정 해제" : "상단 고정", systemImage: pinned ? "pin.slash" : "pin")
+                Label(pinned ? L10n.s("고정 해제") : L10n.s("상단 고정"), systemImage: pinned ? "pin.slash" : "pin")
             }
         }
         .disabled(isFull && !(replacesSelectedDate && preset.group == .dateSport))
         .accessibilityLabel(title)
-        .accessibilityValue(pinned ? "상단 고정" : "")
-        .accessibilityHint("눌러서 붙이기")
+        .accessibilityValue(pinned ? L10n.s("상단 고정") : "")
+        .accessibilityHint(L10n.s("눌러서 붙이기"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("stamp.preset.\(preset.id)")
     }
@@ -435,10 +435,10 @@ struct StampControls: View {
 
     private func label(for position: StampSelection.Position) -> String {
         switch position {
-        case .topLeading: return "왼쪽 위"
-        case .topTrailing: return "오른쪽 위"
-        case .bottomLeading: return "왼쪽 아래"
-        case .bottomTrailing: return "오른쪽 아래"
+        case .topLeading: return L10n.s("왼쪽 위")
+        case .topTrailing: return L10n.s("오른쪽 위")
+        case .bottomLeading: return L10n.s("왼쪽 아래")
+        case .bottomTrailing: return L10n.s("오른쪽 아래")
         }
     }
 }

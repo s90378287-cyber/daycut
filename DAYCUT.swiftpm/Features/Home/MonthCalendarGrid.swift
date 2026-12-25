@@ -56,9 +56,9 @@ struct MonthCalendarGrid: View {
     }
 
     private func accessibilityLabel(day: CutDay, hasCut: Bool, isToday: Bool) -> String {
-        var parts = ["\(day.month)월 \(day.day)일"]
-        if isToday { parts.append("오늘") }
-        parts.append(hasCut ? "기록 있음" : "기록 없음")
+        var parts = [L10n.monthDay(day)]
+        if isToday { parts.append(L10n.s("오늘")) }
+        parts.append(hasCut ? L10n.s("기록 있음") : L10n.s("기록 없음"))
         return parts.joined(separator: ", ")
     }
 }

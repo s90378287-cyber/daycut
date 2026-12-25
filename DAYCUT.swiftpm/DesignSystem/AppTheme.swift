@@ -83,8 +83,8 @@ struct AppTheme: Equatable {
 
         var title: String {
             switch self {
-            case .dark: return "다크"
-            case .light: return "라이트"
+            case .dark: return L10n.s("다크")
+            case .light: return L10n.s("라이트")
             }
         }
     }
@@ -104,12 +104,12 @@ struct AppTheme: Equatable {
 
         var title: String {
             switch self {
-            case .lime: return "네온 라임"
-            case .coral: return "코랄 핑크"
-            case .sky: return "스카이 블루"
-            case .lavender: return "라벤더"
-            case .orange: return "웜 오렌지"
-            case .custom: return "직접 고른 색"
+            case .lime: return L10n.s("네온 라임")
+            case .coral: return L10n.s("코랄 핑크")
+            case .sky: return L10n.s("스카이 블루")
+            case .lavender: return L10n.s("라벤더")
+            case .orange: return L10n.s("웜 오렌지")
+            case .custom: return L10n.s("직접 고른 색")
             }
         }
 

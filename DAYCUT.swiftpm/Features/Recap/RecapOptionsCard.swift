@@ -11,17 +11,17 @@ struct RecapOptionsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.l) {
             Toggle(isOn: $includeIntro) {
-                optionTitle("인트로 타이틀 카드", detail: "월 · 컷 수 · DAYCUT.")
+                optionTitle(L10n.s("인트로 타이틀 카드"), detail: L10n.s("월 · 컷 수 · DAYCUT."))
             }
             .accessibilityIdentifier("recap.includeIntro")
 
             Toggle(isOn: $showStamps) {
-                optionTitle("붙였던 스티커 그대로 표시", detail: "날짜마다 붙인 스탬프 · 스티커를 위치 · 크기 · 회전 · 색 그대로")
+                optionTitle(L10n.s("붙였던 스티커 그대로 표시"), detail: L10n.s("날짜마다 붙인 스탬프 · 스티커를 위치 · 크기 · 회전 · 색 그대로"))
             }
             .accessibilityIdentifier("recap.showStamps")
 
             VStack(alignment: .leading, spacing: DCSpacing.s) {
-                optionTitle("전환", detail: nil)
+                optionTitle(L10n.s("전환"), detail: nil)
                 choiceRow(
                     StoryComposer.Transition.allCases.map { ($0.rawValue, $0.title) },
                     selection: $transitionRaw,
@@ -30,7 +30,7 @@ struct RecapOptionsCard: View {
             }
 
             VStack(alignment: .leading, spacing: DCSpacing.s) {
-                optionTitle("오디오", detail: "배경음악은 릴스 · 쇼츠에 올릴 때 넣어 주세요")
+                optionTitle(L10n.s("오디오"), detail: L10n.s("배경음악은 릴스 · 쇼츠에 올릴 때 넣어 주세요"))
                 choiceRow(
                     RecapAudioMode.allCases.map { ($0.rawValue, $0.title) },
                     selection: $audioRaw,

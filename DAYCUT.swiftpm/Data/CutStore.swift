@@ -33,7 +33,7 @@ final class CutStore {
     init(repository: CutRepository?, openError: Error? = nil) {
         self.repository = repository
         guard let repository else {
-            storageProblem = "기기 저장 공간을 열지 못해서 기록을 저장할 수 없어요."
+            storageProblem = L10n.s("기기 저장 공간을 열지 못해서 기록을 저장할 수 없어요.")
             if let openError { print("[store] open failed: \(openError)") }
             return
         }
@@ -41,7 +41,7 @@ final class CutStore {
             cuts = try repository.loadAll().sorted { $0.day < $1.day }
         } catch {
             print("[store] load failed: \(error)")
-            storageProblem = "기록 파일을 읽지 못했어요. 기존 기록을 지키려고 새 기록 저장을 멈췄어요."
+            storageProblem = L10n.s("기록 파일을 읽지 못했어요. 기존 기록을 지키려고 새 기록 저장을 멈췄어요.")
         }
     }
 
@@ -84,8 +84,8 @@ final class CutStore {
 
         var errorDescription: String? {
             switch self {
-            case .storageUnavailable: return "지금은 기록을 저장할 수 없어요."
-            case .futureDay: return "아직 오지 않은 날에는 남길 수 없어요."
+            case .storageUnavailable: return L10n.s("지금은 기록을 저장할 수 없어요.")
+            case .futureDay: return L10n.s("아직 오지 않은 날에는 남길 수 없어요.")
             }
         }
     }

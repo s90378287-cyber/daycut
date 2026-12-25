@@ -104,8 +104,8 @@ enum RecapAudioMode: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .original: return "원본 현장 소리"
-        case .muted: return "무음"
+        case .original: return L10n.s("원본 현장 소리")
+        case .muted: return L10n.s("무음")
         }
     }
 }

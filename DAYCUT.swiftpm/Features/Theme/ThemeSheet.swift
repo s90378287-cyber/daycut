@@ -4,9 +4,13 @@ import SwiftUI
 ///
 /// 배경(다크 · 라이트)과 포인트 색(프리셋 5종 · 직접 고르기)을 고르면 뒤의 홈 화면까지 바로 바뀐다.
 /// 포인트 색이 밝으면 버튼 글자는 검정, 어두우면 흰색으로 자동으로 맞춘다.
+/// 언어(시스템 따라가기 · 한국어 · English)는 시트를 닫을 때 적용한다 — 언어가 바뀌면 화면 전체를 다시 그리기 때문.
 struct ThemeSheet: View {
     @Environment(\.dismiss) private var dismiss
     private let store = ThemeStore.shared
+    @AppStorage(AppLanguage.storageKey) private var languageRaw = AppLanguage.system.rawValue
+    /// 이 시트에서 고른 언어 (닫을 때 `languageRaw` 에 저장)
+    @State private var pendingLanguage = AppLanguage.stored
 
     var body: some View {
         let theme = store.theme
@@ -16,7 +20,7 @@ struct ThemeSheet: View {
                 VStack(alignment: .leading, spacing: DCSpacing.xl) {
                     ThemePreviewCard()
 
-                    section("배경") {
+                    section(L10n.s("배경")) {
                         HStack(spacing: DCSpacing.s) {
                             ForEach(AppTheme.Mode.allCases) { mode in
                                 Button {
@@ -35,7 +39,7 @@ struct ThemeSheet: View {
                         }
                     }
 
-                    section("포인트 색") {
+                    section(L10n.s("포인트 색")) {
                         LazyVGrid(
                             columns: [GridItem(.adaptive(minimum: 96), spacing: DCSpacing.s)],
                             alignment: .leading,
@@ -59,11 +63,11 @@ struct ThemeSheet: View {
                                     .fill(Color(theme.customRGB))
                                     .frame(width: 22, height: 22)
                                     .overlay(Circle().strokeBorder(DCColor.line, lineWidth: 1))
-                                Text("직접 고르기")
+                                Text(L10n.s("직접 고르기"))
                                     .font(DCFont.bodyStrong)
                                     .foregroundStyle(DCColor.textPrimary)
                                 if theme.accent == .custom {
-                                    Text("사용 중")
+                                    Text(L10n.s("사용 중"))
                                         .font(DCFont.caption)
                                         .foregroundStyle(DCColor.textSecondary)
                                 }
@@ -83,7 +87,9 @@ struct ThemeSheet: View {
                         .accessibilityIdentifier("theme.custom")
                     }
 
-                    Button("기본 테마로 되돌리기") {
+                    languageSection
+
+                    Button(L10n.s("기본 테마로 되돌리기")) {
                         store.reset()
                     }
                     .font(DCFont.bodyStrong)
@@ -96,18 +102,56 @@ struct ThemeSheet: View {
             }
             .scrollIndicators(.hidden)
             .background(DCColor.background.ignoresSafeArea())
-            .navigationTitle("테마")
+            .navigationTitle(L10n.s("테마 · 언어"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(DCColor.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("완료") { dismiss() }
+                    Button(L10n.s("완료")) { dismiss() }
                         .accessibilityIdentifier("theme.done")
                 }
             }
         }
         .preferredColorScheme(DCColor.colorScheme)
         .tint(DCColor.accentInk)
+        .onDisappear {
+            if pendingLanguage.rawValue != languageRaw { languageRaw = pendingLanguage.rawValue }
+        }
+    }
+
+    /// 언어 / Language: 잘못 골라도 찾을 수 있게 제목은 두 언어로 쓴다
+    private var languageSection: some View {
+        VStack(alignment: .leading, spacing: DCSpacing.s) {
+            Text(verbatim: "언어 / Language")
+                .font(DCFont.bodyStrong)
+                .foregroundStyle(DCColor.textPrimary)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: DCSpacing.s) { languageChips }
+                VStack(alignment: .leading, spacing: DCSpacing.s) { languageChips }
+            }
+            Text(pendingLanguage.rawValue == languageRaw ? L10n.s("날짜 · 월 표기도 이 언어를 따라요") : L10n.s("닫으면 고른 언어로 바뀌어요"))
+                .font(DCFont.caption)
+                .foregroundStyle(DCColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("theme.language.hint")
+        }
+    }
+
+    @ViewBuilder private var languageChips: some View {
+        ForEach(AppLanguage.allCases) { language in
+            Button {
+                pendingLanguage = language
+            } label: {
+                DCChip(
+                    title: language.title,
+                    symbolName: language == .system ? "globe" : nil,
+                    isSelected: pendingLanguage == language
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(pendingLanguage == language ? .isSelected : [])
+            .accessibilityIdentifier("theme.language.\(language.rawValue)")
+        }
     }
 
     private var customColor: Binding<Color> {
@@ -176,7 +220,7 @@ private struct ThemePreviewCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.m) {
             HStack {
-                Text("미리보기")
+                Text(L10n.s("미리보기"))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textSecondary)
                 Spacer()
@@ -202,10 +246,10 @@ private struct ThemePreviewCard: View {
             }
             .frame(maxHeight: 72)
             HStack(spacing: DCSpacing.s) {
-                DCChip(title: "러닝", symbolName: "figure.run", isSelected: true)
-                DCChip(title: "테니스", symbolName: "tennisball", isSelected: false)
+                DCChip(title: L10n.s("러닝"), symbolName: "figure.run", isSelected: true)
+                DCChip(title: L10n.s("테니스"), symbolName: "tennisball", isSelected: false)
             }
-            Label("오늘의 컷 남기기", systemImage: "plus")
+            Label(L10n.s("오늘의 컷 남기기"), systemImage: "plus")
                 .font(DCFont.button)
                 .foregroundStyle(DCColor.onAccent)
                 .frame(maxWidth: .infinity)
@@ -225,7 +269,7 @@ private struct ThemePreviewCard: View {
                 .strokeBorder(DCColor.line, lineWidth: 1)
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("테마 미리보기")
+        .accessibilityLabel(L10n.s("테마 미리보기"))
         .accessibilityIdentifier("theme.preview")
     }
 }

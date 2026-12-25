@@ -35,8 +35,8 @@ enum StoryComposer {
 
         var title: String {
             switch self {
-            case .cut: return "컷"
-            case .crossfade: return "크로스디졸브"
+            case .cut: return L10n.s("컷")
+            case .crossfade: return L10n.s("크로스디졸브")
             }
         }
 
@@ -58,7 +58,7 @@ enum StoryComposer {
 
     struct ComposeError: LocalizedError, CustomStringConvertible {
         let reason: String
-        var errorDescription: String? { "영상을 만들지 못했어요. (\(reason))" }
+        var errorDescription: String? { L10n.f("영상을 만들지 못했어요. (%@)", reason) }
         var description: String { "ComposeError(\(reason))" }
     }
 

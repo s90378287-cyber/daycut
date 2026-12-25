@@ -70,6 +70,12 @@ docs/             개발 지침 원본, 검증 기록
 - 색 · 글꼴 · 간격은 반드시 `DCColor`, `DCFont`, `DCSpacing`, `DCRadius`, `DCLayout` 토큰을 쓴다. 하드코딩 금지.
 - View 는 저장소 구현을 직접 알지 않는다. `@Environment(CutStore.self)` 만 쓴다.
 - 사용자에게 보이는 문구: 한국어 해요체. 브랜드 · 스탬프 글자(`DONE.`, `14 CUTS` 등)는 영어 대문자 미니멀.
+- 다국어(한국어 기본 + 영어): 화면 문구는 모두 `L10n.s("한국어 원문")` / 숫자가 들어가면 `L10n.f("…%lld…", n)` (`DesignSystem/L10n.swift`)로 쓰고, 같은 키의 영어를 `Resources/Localizable.xcstrings` 에 넣는다 (`Text("…")` · `String(localized:)` 는 앱 안 언어 설정을 따르지 않아 쓰지 않는다). 키가 빠지면 한국어가 그대로 보인다.
+  - 날짜 · 월 표기는 `L10n.monthDay` · `monthName` · `monthYear` (12월 17일 ↔ December 17). `CutMonth.title`(2026.12) 숫자 제목은 두 언어 공통.
+  - 언어 설정: 테마 · 언어 시트의 `AppLanguage`(시스템 따라가기 · 한국어 · English, UserDefaults `app.language`, 기본 시스템). 시트를 닫을 때 적용되고 `ThemedRoot` 가 화면 전체를 다시 그린다.
+  - **번역하지 않는 것**: 스탬프 · 카드 · 영상에 그려지는 글자(한글 탭 문구, `이번 달 N번째`, `12월 17일` 한글 날짜 스티커, ENGLISH · 날짜 · 종목 배지, `1 CUT` · `DAYCUT.`), `DAYCUT` 브랜드 · 워터마크. 저장된 컷은 언어와 상관없이 같은 그림이어야 한다 (자체 점검 `localization` 이 확인).
+  - 권한 안내 문구 영어는 `Resources/InfoPlist.xcstrings` (App Store 빌드 = `ci/project.yml`). 지원 언어(knownRegions)는 `ci/set_known_regions.py` 가 xcodegen 뒤에 넣는다.
+  - UI 테스트 A~E 는 `-AppleLanguages (ko) -app.language system` 으로 한국어 고정, F 가 영어 스모크.
 - 날짜: 앱 안 계산은 `Calendar.daycut`(그레고리력, 일요일 시작, 기기 시간대). 스탬프 날짜는 `2026.12.17 THU` 형식(`StampFormat`).
 - 영상은 회전 메타데이터(`preferredTransform`)와 가로/세로 비율을 반드시 반영한다 (눕거나 찌그러지지 않게). 9:16 합성은 `StoryComposer` 하나로 한다.
 - 스탬프는 `StampRenderer` 한 곳에서만 그린다. 스탬프 하나를 조각 이미지(`StampRenderer.piece`)로 그린 뒤 중심 · 크기 · 회전대로 얹고, 편집 캔버스(`Features/Stamp/StampEditCanvas.swift`) · 사진 카드 · 영상 오버레이 · 월간 영상이 모두 같은 조각 · 같은 계산을 쓴다. 1080×1920 기준 픽셀로 그리고, 모서리 빠른 위치는 인스타 스토리 위 · 아래 UI 자리(위 170 · 아래 250)를 비운다.
