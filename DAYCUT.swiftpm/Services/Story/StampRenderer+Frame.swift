@@ -229,10 +229,11 @@ private struct FramePainter {
     let shadowUnit: CGFloat
 
     private func applyShadow() {
+        // 밝은 화면 위 흰 글자도 읽히게 좁고 진한 그림자 (작은 메타 글자 테두리)
         if ink.isLight {
-            cg.setShadow(offset: .zero, blur: 16 * shadowUnit, color: UIColor.black.withAlphaComponent(0.45).cgColor)
+            cg.setShadow(offset: CGSize(width: 0, height: 2 * shadowUnit), blur: 10 * shadowUnit, color: UIColor.black.withAlphaComponent(0.6).cgColor)
         } else {
-            cg.setShadow(offset: .zero, blur: 14 * shadowUnit, color: UIColor.white.withAlphaComponent(0.4).cgColor)
+            cg.setShadow(offset: .zero, blur: 10 * shadowUnit, color: UIColor.white.withAlphaComponent(0.5).cgColor)
         }
     }
 
@@ -315,13 +316,29 @@ enum FrameFont {
         return UIFont(descriptor: descriptor, size: size)
     }
 
-    /// 기울임 산세리프 (숫자 고정폭 선택)
+    /// 기울임 산세리프 (숫자 고정폭 선택). 기울임만 붙이면 굵기가 보통으로 돌아가서 굵기를 다시 넣는다.
     static func italic(_ size: CGFloat, weight: UIFont.Weight, monospacedDigits: Bool = false) -> UIFont {
         let base = monospacedDigits
             ? UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
             : UIFont.systemFont(ofSize: size, weight: weight)
-        guard let descriptor = base.fontDescriptor.withSymbolicTraits(.traitItalic) else { return base }
-        return UIFont(descriptor: descriptor, size: size)
+        let symbolic = base.fontDescriptor.symbolicTraits.union(.traitItalic)
+        let descriptor = base.fontDescriptor.addingAttributes([
+            .traits: [
+                UIFontDescriptor.TraitKey.weight: weight.rawValue,
+                UIFontDescriptor.TraitKey.symbolic: symbolic.rawValue,
+            ] as [UIFontDescriptor.TraitKey: Any],
+        ])
+        let font = UIFont(descriptor: descriptor, size: size)
+        // 기울임이 안 붙었으면(글꼴이 무시한 경우) 예전 방식으로 기울임만이라도
+        if font.fontDescriptor.symbolicTraits.contains(.traitItalic) { return font }
+        guard let fallback = base.fontDescriptor.withSymbolicTraits(symbolic) else { return base }
+        return UIFont(descriptor: fallback, size: size)
+    }
+
+    /// 글꼴 굵기 (점검용)
+    static func weight(of font: UIFont) -> CGFloat {
+        let traits = font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any]
+        return (traits?[.weight] as? NSNumber).map { CGFloat(truncating: $0) } ?? 0
     }
 }
 

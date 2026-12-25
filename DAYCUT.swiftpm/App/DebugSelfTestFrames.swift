@@ -47,6 +47,12 @@ extension DebugSelfTest {
         let titles = StampFrame.allCases.map(\.title)
         guard titles == ["에디토리얼", "스포츠 데이터", "레트로 필름"] else { return "frame titles \(titles)" }
 
+        // 스포츠 데이터 숫자 · 종목은 굵은 기울임 (기울임을 붙여도 굵기가 남는다)
+        let number = FrameFont.italic(200, weight: .black)
+        guard number.fontDescriptor.symbolicTraits.contains(.traitItalic), FrameFont.weight(of: number) > UIFont.Weight.bold.rawValue else {
+            return "sports number font not heavy italic: weight \(FrameFont.weight(of: number))"
+        }
+
         // 그림 속 글자 형식 (화면 언어와 상관없이 영어 · 숫자)
         guard FrameFormat.editorialDate(frameDay) == "DEC 25, 2026" else { return "editorial date \(FrameFormat.editorialDate(frameDay))" }
         guard FrameFormat.filmDate(frameDay) == "'26 12 25" else { return "film date \(FrameFormat.filmDate(frameDay))" }
