@@ -1,0 +1,16 @@
+Test Case '-[DaycutUITests.DaycutUITests testAEmptyHomeAndMonthNavigation]' started (Iteration 1 of 2).
+Test Case '-[DaycutUITests.DaycutUITests testAEmptyHomeAndMonthNavigation]' passed (26.080 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testBAddCutScreenOpensAndCloses]' started (Iteration 1 of 2).
+Test Case '-[DaycutUITests.DaycutUITests testBAddCutScreenOpensAndCloses]' passed (43.150 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testCPickPhotoSaveRelaunchAndDelete]' started (Iteration 1 of 2).
+/Users/runner/work/daycut/daycut/ci/UITests/DaycutUITests.swift:396: error: -[DaycutUITests.DaycutUITests testCPickPhotoSaveRelaunchAndDelete] : Failed to get matching snapshots: Timed out while evaluating UI query.
+Test Case '-[DaycutUITests.DaycutUITests testCPickPhotoSaveRelaunchAndDelete]' failed (1903.065 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testCPickPhotoSaveRelaunchAndDelete]' started (Iteration 2 of 2).
+Test Case '-[DaycutUITests.DaycutUITests testCPickPhotoSaveRelaunchAndDelete]' passed (3660.856 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testDThemeChangesAndPersists]' started (Iteration 1 of 2).
+Test Case '-[DaycutUITests.DaycutUITests testDThemeChangesAndPersists]' passed (89.921 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testEAppIconOnHomeScreen]' started (Iteration 1 of 2).
+Test Case '-[DaycutUITests.DaycutUITests testEAppIconOnHomeScreen]' passed (28.546 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testFEnglishLanguageSmoke]' started (Iteration 1 of 2).
+Test Case '-[DaycutUITests.DaycutUITests testFEnglishLanguageSmoke]' passed (88.869 seconds).
+** TEST SUCCEEDED **

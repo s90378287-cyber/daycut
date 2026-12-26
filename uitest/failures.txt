@@ -1,0 +1,1 @@
+/Users/runner/work/daycut/daycut/ci/UITests/DaycutUITests.swift:396: error: -[DaycutUITests.DaycutUITests testCPickPhotoSaveRelaunchAndDelete] : Failed to get matching snapshots: Timed out while evaluating UI query.

@@ -1,0 +1,43 @@
+[selftest] dates ok
+[selftest] stamps ok
+[selftest] multiStampModel ok
+[selftest] trim ok
+[selftest] stampRender ok
+[selftest] exported sheet-1-graphic.png
+[selftest] exported sheet-5-doodles.png
+[selftest] exported sheet-6-blobs.png
+[selftest] exported sheet-2-sport.png
+[selftest] exported sheet-3-text.png
+[selftest] exported sheet-4-colors.png
+[selftest] stickerRender ok
+[selftest] multiStampRender ok
+[selftest] watermark ok
+[selftest] stampColors ok
+[selftest] stampCustomText ok
+[selftest] stampPins ok
+[selftest] doodleStickers ok
+[selftest] theme ok
+[selftest] localization ok
+[selftest] exported frame-editorial-dark.png
+[selftest] exported frame-editorial-bright.png
+[selftest] exported frame-editorial-bright-black.png
+[selftest] exported frame-sportsData-dark.png
+[selftest] exported frame-sportsData-bright.png
+[selftest] exported frame-sportsData-bright-black.png
+[selftest] exported frame-retroFilm-dark.png
+[selftest] exported frame-retroFilm-bright.png
+[selftest] exported frame-retroFilm-bright-black.png
+[selftest] exported frame-editorial-sample-metrics.png
+[selftest] exported frame-sportsData-sample-metrics.png
+[selftest] frameStamps ok
+[selftest] photo ok
+[selftest] video clips 2.00s, 3.00s
+[selftest] video ok
+[selftest] corrupt ok
+[selftest] stampUpdate ok
+[selftest] photoCard ok
+[selftest] emptyStampCard ok
+[selftest] videoCard ok
+[selftest] recap 6.10s, cut-only 5.50s
+[selftest] recap ok
+SELFTEST PASS
