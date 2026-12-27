@@ -12,6 +12,8 @@ App Store Connect API 로 임시 배포 인증서(IOS_DISTRIBUTION)와 번들 ID
           App ID 마다 App Groups 기능을 켜고, 만든 프로파일에 그 그룹이 들어 있는지 확인한다.
           App Group 자체(group.com.hanwool.daycut)를 만들거나 App ID 에 연결하는 것은 App Store Connect API 에 없다
           → 프로파일에 그룹이 없으면 개발자 포털에서 한 번 등록하라고 안내하고 멈춘다(종료 코드 3).
+          --healthkit-for ID 가 있으면 그 App ID 에 HealthKit 기능(HEALTHKIT)을 켜고, 그 프로파일에
+          com.apple.developer.healthkit 이 들어 있는지 확인한다 (없으면 포털 안내 · 종료 코드 3).
   cleanup --out DIR   state.json 의 프로파일 · 인증서를 지운다 (없으면 아무것도 안 함). App ID 는 지우지 않는다.
 
 API 키는 환경 변수로만 받는다: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH(.p8 경로).
@@ -110,22 +112,22 @@ def find_or_create_bundle_id(identifier: str, name: str) -> str:
     return result["data"]["id"]
 
 
-def ensure_app_groups_capability(bundle_id: str, identifier: str) -> None:
-    """App ID 에 App Groups 기능을 켠다 (이미 켜져 있으면 그대로)."""
+def ensure_capability(bundle_id: str, identifier: str, capability: str) -> None:
+    """App ID 에 기능(APP_GROUPS · HEALTHKIT …)을 켠다 (이미 켜져 있으면 그대로)."""
     status, result = call("GET", f"/bundleIds/{bundle_id}/bundleIdCapabilities?limit=200")
     if status != 200:
         sys.exit(f"{identifier} 기능 조회 실패 ({status}): {describe(result)}")
-    if any(c["attributes"].get("capabilityType") == "APP_GROUPS" for c in result.get("data", [])):
-        print(f"{identifier}: App Groups already enabled")
+    if any(c["attributes"].get("capabilityType") == capability for c in result.get("data", [])):
+        print(f"{identifier}: {capability} already enabled")
         return
     status, result = call("POST", "/bundleIdCapabilities", {"data": {
         "type": "bundleIdCapabilities",
-        "attributes": {"capabilityType": "APP_GROUPS"},
+        "attributes": {"capabilityType": capability},
         "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle_id}}},
     }})
     if status not in (200, 201):
-        sys.exit(f"{identifier} 에 App Groups 기능을 켜지 못했어요 ({status}): {describe(result)}")
-    print(f"{identifier}: App Groups enabled")
+        sys.exit(f"{identifier} 에 {capability} 기능을 켜지 못했어요 ({status}): {describe(result)}")
+    print(f"{identifier}: {capability} enabled")
 
 
 def profile_entitlements(profile_content: bytes) -> dict:
@@ -140,7 +142,7 @@ def profile_entitlements(profile_content: bytes) -> dict:
         return {}
 
 
-def create(out: str, bundle_identifiers: list, name: str, app_group: str) -> None:
+def create(out: str, bundle_identifiers: list, name: str, app_group: str, healthkit_for: list) -> None:
     os.makedirs(out, exist_ok=True)
     state: dict = {"profiles": []}
     save_state(out, state)
@@ -151,7 +153,9 @@ def create(out: str, bundle_identifiers: list, name: str, app_group: str) -> Non
         label = "DAYCUT Widget" if identifier.endswith(".widget") else "DAYCUT"
         bundle_ids[identifier] = find_or_create_bundle_id(identifier, label)
         if app_group:
-            ensure_app_groups_capability(bundle_ids[identifier], identifier)
+            ensure_capability(bundle_ids[identifier], identifier, "APP_GROUPS")
+        if identifier in healthkit_for:
+            ensure_capability(bundle_ids[identifier], identifier, "HEALTHKIT")
 
     # 2) 키 · CSR → 배포 인증서
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -196,6 +200,7 @@ def create(out: str, bundle_identifiers: list, name: str, app_group: str) -> Non
 
     # 3) 번들 ID 마다 App Store 프로파일
     missing_group = []
+    missing_healthkit = []
     for identifier, bundle_id in bundle_ids.items():
         suffix = "widget" if identifier.endswith(".widget") else "app"
         status, result = call("POST", "/profiles", {"data": {
@@ -222,16 +227,23 @@ def create(out: str, bundle_identifiers: list, name: str, app_group: str) -> Non
         })
         save_state(out, state)
         print(f"profile created: {profile['id']} ({profile['attributes']['name']}) for {identifier}")
+        entitlements = profile_entitlements(content)
         if app_group:
-            groups = profile_entitlements(content).get("com.apple.security.application-groups", [])
+            groups = entitlements.get("com.apple.security.application-groups", [])
             if app_group not in groups:
                 missing_group.append(identifier)
+        if identifier in healthkit_for and not entitlements.get("com.apple.developer.healthkit"):
+            missing_healthkit.append(identifier)
 
+    if missing_healthkit:
+        print(f"::error::프로파일에 HealthKit 이 없어요: {', '.join(missing_healthkit)}")
+        print("개발자 포털 → Identifiers → App IDs → 위 App ID → HealthKit 체크 → Save 한 뒤 다시 실행해 주세요.")
     if missing_group:
         print(f"::error::프로파일에 App Group {app_group} 이 없어요: {', '.join(missing_group)}")
         print("App Store Connect API 로는 App Group 을 만들거나 App ID 에 연결할 수 없어요. 개발자 포털에서 한 번만 해 주세요:")
         print(f"  1) Certificates, Identifiers & Profiles → Identifiers → App Groups → + → {app_group} 등록")
         print(f"  2) Identifiers → App IDs → {', '.join(bundle_identifiers)} 각각 App Groups 체크 → Configure → {app_group} 선택 → Save")
+    if missing_group or missing_healthkit:
         sys.exit(3)
 
 
@@ -266,10 +278,12 @@ def main() -> None:
     parser.add_argument("--bundle-id", action="append", dest="bundle_ids",
                         help="여러 번 줄 수 있다 (앱 · 위젯 확장). 없으면 com.hanwool.daycut")
     parser.add_argument("--app-group", default="", help="예: group.com.hanwool.daycut")
+    parser.add_argument("--healthkit-for", action="append", default=[],
+                        help="HealthKit 기능을 켤 번들 ID (앱만, 여러 번 줄 수 있다)")
     parser.add_argument("--name", default="DAYCUT CI")
     args = parser.parse_args()
     if args.command == "create":
-        create(args.out, args.bundle_ids or ["com.hanwool.daycut"], args.name, args.app_group)
+        create(args.out, args.bundle_ids or ["com.hanwool.daycut"], args.name, args.app_group, args.healthkit_for)
     else:
         cleanup(args.out)
 
