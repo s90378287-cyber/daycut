@@ -14,6 +14,7 @@
   - 컷의 스탬프는 `stamps` 배열(순서 = 레이어, 뒤가 위)이다. 예전 파일의 단일 `stamp` 키는 읽을 때 1개짜리 배열로 바꾸고(`WorkoutCut.init(from:)`), 쓸 때는 `stamps` 만 쓴다. `StampSelection` 의 `x` · `y`(0~1 비율 중심) · `scale` · `rotation`(라디안) 이 없으면 예전 모서리(`position`) 자리 · 배율 1 · 회전 0 으로 그린다.
   - 스탬프 색: `tone`(white · black rawValue 그대로)은 남기고, 그 밖의 색(8색 칩 · 직접 고른 색)은 `StampSelection.color`("#RRGGBB")에 넣는다. 이때 `tone` 은 가까운 밝기로 맞춘다(예전 앱 대비). 화이트 · 블랙을 고르면 `color` 를 비운다. 그리는 쪽은 `selection.ink`(`StampInk`) 하나만 쓴다.
   - `StampSelection.customText`(한글 · ENGLISH 스탬프 직접 쓴 문구, 없으면 nil = 기본 문구). 그리기는 `StampPreset.text(for:custom:)` 로만 해서 캔버스 · 카드 · 영상이 같은 글자를 쓴다.
+  - `WorkoutCut.metrics`(1.2, Apple 건강 운동 데이터 `WorkoutMetrics` — 운동 시간 · 활동 칼로리 · 평균 심박, 없으면 nil · `decodeIfPresent` / `encodeIfPresent`, 0 이하 값과 빈 칸은 쓰지 않는다): 저장은 `CutStore.updateHealthMetrics` 로만. 같은 날 다시 남겨도 남긴다. 스탬프에는 `cut.stampMetrics` 로 넘긴다(`StampContext` 를 만드는 곳 — 컷 상세 · 월간 영상 — 에서 빠뜨리지 않는다). `WorkoutMetrics` 속성 이름 · 타입은 바꾸지 않는다.
   - `WorkoutCut.memo`(1.1, 한 줄 메모, 없으면 nil · `decodeIfPresent` / `encodeIfPresent`): 저장은 `CutStore.updateMemo` 로만(앞뒤 공백 정리 · 80자 · 빈 글자는 nil). 같은 날 다시 남겨도 메모는 남긴다. 컷 상세(`CutMemoCard`)에만 보이고 카드 · 월간 영상에는 그리지 않는다.
   - 탭 상단 고정(즐겨찾기)은 컷 파일이 아니라 기기 UserDefaults(`StampPins.storageKey`)에 둔다.
   - `index.json` 을 읽지 못하면 덮어쓰지 않고 저장을 막는다 (`CutStore.storageProblem`). 이 보호를 없애지 않는다.
@@ -25,7 +26,7 @@
 - **Mac 없음.** 클라우드/Windows 에서 Claude Code 로 코드 작성 → GitHub → GitHub Actions(macOS) 로 컴파일 · 시뮬레이터 검사.
 - `.github/workflows/ios-build.yml` (`macos-26-intel`, 작업 150분): `main` push · PR · 수동 실행 때
   1) `DAYCUT.swiftpm` 시뮬레이터 빌드 2) 자체 점검(`-runSelfTest YES`) 3) 화면 캡처 4) UI 테스트 5) `screenshots` 브랜치에 결과 게시.
-- 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, `DebugSelfTestFrames.swift`, `DebugSelfTestHabits.swift`, `DebugSelfTestWidget.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
+- 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, `DebugSelfTestFrames.swift`, `DebugSelfTestHabits.swift`, `DebugSelfTestWidget.swift`, `DebugSelfTestHealth.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
 - UI 테스트: `ci/project.yml`(XcodeGen, CI 전용)이 같은 앱 소스 + `ci/UITests` 로 Xcode 프로젝트를 만든다.
   **`DAYCUT.swiftpm` 에 새 최상위 폴더를 만들면 `ci/project.yml` sources 에도 추가한다.** UI 테스트가 찾는 accessibilityIdentifier 를 지우거나 바꾸지 않는다.
 - 러너가 느려서 UI 테스트는 최소 15초 폴링(`waitFor`, `waitForLabelContaining`)을 쓰고, 실패한 테스트는 1번 다시 돌린다.
@@ -33,7 +34,7 @@
 - 화면을 바꾸면 push 후 `screenshots` 브랜치 이미지를 직접 확인한다 (`git fetch origin screenshots`).
 - 문서만 바꾼 push 는 커밋 메시지에 CI 건너뛰기 표시를 넣는다. 코드가 바뀐 커밋 메시지에는 그 표시를 (설명으로라도) 쓰지 않는다 — 메시지 어디에 있어도 CI 가 건너뛰어진다.
 - 캡처용 실행 인자는 `App/LaunchOptions.swift` (DEBUG 전용).
-- TestFlight 업로드는 `.github/workflows/testflight.yml` (수동 실행 전용, `ci/project.yml` 의 `DAYCUT` 스킴 · `ci/ExportOptions.plist`). PR · push 트리거를 붙이지 않는다. 시크릿 값을 로그에 찍지 않는다. 아카이브는 서명 없이(`CODE_SIGNING_ALLOWED=NO`) 만들고 서명은 내보내기에서 한다 (팀에 등록 기기가 없어 Development 프로파일을 만들 수 없다). 대체 수동 서명은 `ci/asc_signing.py`(앱 · 위젯 번들 ID 마다 프로파일, 위젯 App ID 가 없으면 만들고 App Groups 기능을 켠다). 서명 없는 아카이브에는 entitlements 가 없어서 내보내기 전에 `ci/Generated/*.entitlements` 로 ad-hoc 서명해 App Group 을 다시 넣는다 — 이 단계를 없애지 않는다. App Group `group.com.hanwool.daycut` 등록 · App ID 연결은 App Store Connect API 에 없어 개발자 포털에서 한다.
+- TestFlight 업로드는 `.github/workflows/testflight.yml` (수동 실행 전용, `ci/project.yml` 의 `DAYCUT` 스킴 · `ci/ExportOptions.plist`). PR · push 트리거를 붙이지 않는다. 시크릿 값을 로그에 찍지 않는다. 아카이브는 서명 없이(`CODE_SIGNING_ALLOWED=NO`) 만들고 서명은 내보내기에서 한다 (팀에 등록 기기가 없어 Development 프로파일을 만들 수 없다). 대체 수동 서명은 `ci/asc_signing.py`(앱 · 위젯 번들 ID 마다 프로파일, 위젯 App ID 가 없으면 만들고 App Groups 기능을 켠다). 서명 없는 아카이브에는 entitlements 가 없어서 내보내기 전에 `ci/Generated/*.entitlements` 로 ad-hoc 서명해 App Group 을 다시 넣는다 — 이 단계를 없애지 않는다. App Group `group.com.hanwool.daycut` 등록 · App ID 연결은 App Store Connect API 에 없어 개발자 포털에서 한다. HealthKit(1.2)은 앱 번들에만 넣는다(위젯은 HealthKit 을 쓰지 않는다) — ad-hoc 서명 단계가 앱에 있고 위젯에 없는지 확인하고, `asc_signing.py --healthkit-for com.hanwool.daycut` 이 App ID 에 HEALTHKIT 기능을 켠다.
 - App Store 제출용 앱(`ci/project.yml`)은 **iPhone 전용**(`TARGETED_DEVICE_FAMILY: "1"`)이다. `Package.swift` 의 `.pad` 는 iPad Swift Playgrounds 실행용이라 그대로 둔다.
   개인정보 매니페스트 `Resources/PrivacyInfo.xcprivacy`: 추적 없음 · 수집 데이터 없음 · 이유가 필요한 API 는 UserDefaults(CA92.1, 앱 자기 설정)만.
   파일 시각(creationDate · modificationDate) · 디스크 여유 공간 · 부팅 시각(systemUptime) · 키보드 목록 API 를 새로 쓰면 매니페스트에 이유를 더한다.
@@ -51,7 +52,7 @@
 ## 구조
 ```
 DAYCUT.swiftpm/   Swift Playgrounds 앱 패키지 (iPad Playgrounds · Mac Xcode 둘 다 이 폴더를 연다)
-  Package.swift   앱 이름 · 번들 ID · 아이콘 · 권한(카메라 · 마이크 · 사진 추가)
+  Package.swift   앱 이름 · 번들 ID · 아이콘 · 권한(카메라 · 마이크 · 사진 추가). Apple 건강 권한 문구는 Playgrounds capabilities 에 없어 `ci/project.yml` 에만 있다
   App/            앱 진입점, 실행 인자(LaunchOptions), 자체 점검(DebugSelfTest)
   DesignSystem/   색 · 글꼴 · 간격 토큰(DCColor, DCFont, DCSpacing, DCRadius, DCLayout) + 공통 컴포넌트(접두사 DC)
   Models/         CutDay/CutMonth, WorkoutCut, WorkoutCategory, StampPreset, SportDoodle(종목 스티커 목록: 운동 소품 · 장비 두들), FeatureFlags
@@ -90,6 +91,7 @@ docs/             개발 지침 원본, 검증 기록
   - `StampPreset.isPro`(프레임 3종 true) + `FeatureFlags.proStampLock`(false): 지금은 누구나 고를 수 있고 PRO 같은 유료 표시는 화면 · 접근성에 넣지 않는다(1.2, 결제가 없으므로). 데이터는 StoreKit 잠금 단계에서 쓰니 지우지 않는다.
 - 연속 기록(`Models/Streak.swift`, `StreakCalculator`): 오늘 기록이 있으면 오늘부터, 없으면 어제부터 센다. 홈 `home.streak`(0이면 숨김).
 - 위젯(1.1, `DAYCUTWidget/`): 홈 화면 작은 크기(오늘 썸네일 · 종목 · 연속 / 아직이면 "오늘의 컷 남기기") · 잠금 화면 원형(연속 일수, 0이면 빈 링) · 사각. 위젯은 컷 파일을 열지 않고 App Group(`group.com.hanwool.daycut`)의 요약 JSON(`WidgetSnapshot`, UserDefaults 키 `widget.snapshot`)과 `today-thumb.jpg`(긴 변 600px · 100KB 이하)만 읽는다. 앱은 `WidgetSyncModifier`(`Services/WidgetSync.swift`)로 컷 목록 · 테마 · 언어 · 날짜가 바뀔 때와 앱 활성화 때 요약을 다시 쓰고 `WidgetCenter.reloadAllTimelines()` 한다. 위젯은 자정에 `WidgetSnapshot.adjusted(to:)` 로 "오늘 아직" · 연속을 맞춘다. 위젯 확장이 함께 컴파일하는 앱 파일은 `ci/project.yml` 의 DAYCUTWidget sources 에 하나씩 적혀 있다(`WidgetSnapshot` · `CutDay` · `WorkoutCategory` · `DCTokens` · `AppTheme` · `L10n`) — 그 파일에 앱 전용 타입(CutStore 등)을 쓰지 않는다. 위젯 색은 `DCPalette(theme:)`(앱 `DCColor` 와 같은 토큰)로만 쓴다. 위젯 주소 `daycut://add`(오늘의 컷 남기기) · `daycut://today`(오늘 컷 상세, 없으면 남기기)는 `DaycutLink` · `HomeView.onOpenURL` 에서 받는다(URL scheme 은 `ci/project.yml` Info.plist).
+- Apple 건강(1.2, `Services/HealthWorkoutImporter.swift` · 컷 상세 `Features/CutDetail/CutHealthCard.swift`): 읽기만(운동 · 활동 칼로리 · 심박), 쓰기 권한 · `NSHealthUpdateUsageDescription` 은 넣지 않는다. [Apple 건강에서 운동 불러오기](`detail.healthImport`)를 누르기 전에는 `HKHealthStore` 를 만들지도 권한을 묻지도 않는다. entitlement · `NSHealthShareUsageDescription` 이 없는 빌드(Swift Playgrounds · SwiftPM)는 `isAvailable == false` → 안내만. 그날(기기 시간대) 시작한 운동을 컷 시각에 가까운 순으로 보여 주고, 평균 심박 = 운동 구간 heartRate 평균, 칼로리 = `workout.statistics(for: activeEnergyBurned)` 합(없으면 nil). 운동 종류 → 종목은 `WorkoutCategory(healthActivity:)`, 컷에 종목이 없을 때만 채운다. 읽기 거부는 알 수 없어 빈 목록이면 기록 없음 + 건강 앱 권한을 함께 안내한다. 시뮬레이터 UI 테스트는 버튼이 보이는지만 보고 누르지 않는다. 데이터는 기기 안 컷 파일에만 저장한다.
 - 오늘의 컷 알림(`Services/ReminderScheduler.swift`, 설정 시트 `Features/Settings/SettingsSheet.swift` · 홈 톱니 `home.settings`): 기본 꺼짐 · 20:00(UserDefaults `reminder.enabled` · `reminder.hour` · `reminder.minute`). 알림 권한은 토글을 켤 때만 묻고, 거부되면 토글을 끄고 설정 앱 열기를 안내한다. 앞으로 7일치를 `daycut.daily-reminder.<yyyy-MM-dd>` 로 예약하되 컷이 있는 날 · 지난 시각은 건너뛰고, 앱 활성화 · 컷 저장/삭제 · 설정 변경 때 `reschedule` 로 다시 맞춘다. 권한이 없으면 예약을 지우기만 한다.
 - 무료 버전 워터마크(`FeatureFlags.exportWatermark`)는 `StampRenderer+Watermark.swift` 의 `drawWatermark` 하나로 내보내기(사진 · 영상 · 월간)와 편집 캔버스 · 컷 상세 미리보기에 같은 자리로 그린다. 자리는 `Watermark.right` · `Watermark.bottom`(스탬프 여백 `Insets` 와 별개).
 - 영상 오버레이는 캔버스 전체 크기 레이어로 얹는다 (`AVVideoCompositionCoreAnimationTool` 좌표 뒤집힘을 피하려고). 위치를 바꾸면 자체 점검의 픽셀 확인이 통과하는지 본다.

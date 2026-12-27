@@ -58,6 +58,7 @@ enum DebugSelfTest {
             ("frameStamps", frameStampChecks),
             ("habits", habitChecks),
             ("widget", widgetChecks),
+            ("health", healthChecks),
         ]
         for (name, check) in syncChecks {
             record(name, check())

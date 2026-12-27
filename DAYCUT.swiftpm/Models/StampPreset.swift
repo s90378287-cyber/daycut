@@ -260,7 +260,7 @@ struct StampContext: Hashable {
     var category: WorkoutCategory?
     /// 기록한 시각 (프레임 스탬프 메타 · 데이터). 모르면 nil → 그 칸은 빠진다
     var time: Date? = nil
-    /// 운동 데이터 (프레임 스탬프 데이터 행). 지금은 늘 비어 있다 — 추후 HealthKit
+    /// 운동 데이터 (프레임 스탬프 데이터 행). 컷에 Apple 건강 값을 불러왔을 때만 채워진다
     var metrics: WorkoutMetrics = .empty
 }
 

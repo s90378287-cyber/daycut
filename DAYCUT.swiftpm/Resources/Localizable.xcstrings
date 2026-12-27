@@ -34,6 +34,17 @@
         }
       }
     },
+    "%@ 운동": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workouts on %@"
+          }
+        }
+      }
+    },
     "%@의 컷": {
       "extractionState": "manual",
       "localizations": {
@@ -41,6 +52,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cut for %@"
+          }
+        }
+      }
+    },
+    "%lld kcal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld kcal"
           }
         }
       }
@@ -174,6 +196,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Making the 9:16 card…"
+          }
+        }
+      }
+    },
+    "Apple 건강": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Health"
+          }
+        }
+      }
+    },
+    "Apple 건강에 접근하지 못했어요. 건강 앱에서 DAYCUT 읽기 권한을 확인해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't access Apple Health. Please check DAYCUT's read access in the Health app."
+          }
+        }
+      }
+    },
+    "Apple 건강에서 운동 불러오기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import workout from Apple Health"
           }
         }
       }
@@ -486,6 +541,17 @@
         }
       }
     },
+    "기타 운동": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other workout"
+          }
+        }
+      }
+    },
     "길쭉 물방울": {
       "extractionState": "manual",
       "localizations": {
@@ -713,6 +779,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exclamation"
+          }
+        }
+      }
+    },
+    "다른 운동 불러오기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import another workout"
           }
         }
       }
@@ -2697,6 +2774,17 @@
         }
       }
     },
+    "운동 데이터를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save the workout data. Please try again in a moment."
+          }
+        }
+      }
+    },
     "울상": {
       "extractionState": "manual",
       "localizations": {
@@ -2851,6 +2939,17 @@
         }
       }
     },
+    "이 기기에서는 Apple 건강을 쓸 수 없어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Health isn't available on this device."
+          }
+        }
+      }
+    },
     "이 기기에서는 카메라를 쓸 수 없어요. 사진첩에서 골라 주세요.": {
       "extractionState": "manual",
       "localizations": {
@@ -2858,6 +2957,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "The camera isn't available on this device. Please choose from Photos."
+          }
+        }
+      }
+    },
+    "이 날 Apple 건강에 운동 기록이 없어요. 건강 앱에서 DAYCUT 읽기 권한을 허용했는지도 확인해 주세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No workouts in Apple Health for this day. Please also check that DAYCUT has read access in the Health app."
           }
         }
       }
@@ -2913,6 +3023,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This video can't be trimmed."
+          }
+        }
+      }
+    },
+    "이 운동에는 시간 · 칼로리 · 심박 기록이 없어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This workout has no duration, calorie, or heart rate data."
           }
         }
       }
@@ -3156,6 +3277,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Records can't be saved right now."
+          }
+        }
+      }
+    },
+    "지우기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
           }
         }
       }
@@ -3630,6 +3762,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trophy"
+          }
+        }
+      }
+    },
+    "평균 %lld BPM": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "avg %lld BPM"
           }
         }
       }

@@ -19,6 +19,9 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
     /// 한 줄 메모 (컷 상세에서 쓴다, 선택). 1.1 에서 추가 — 예전 파일에는 없고 그대로 읽힌다.
     /// 카드 · 월간 영상에는 그리지 않는다. 저장은 `CutStore.updateMemo` 로만 (다듬기 · 길이 제한).
     var memo: String?
+    /// Apple 건강에서 불러온 운동 데이터 (운동 시간 · 활동 칼로리 · 평균 심박, 선택). 1.2 에서 추가 — 예전 파일에는 없고 그대로 읽힌다.
+    /// 프레임 스탬프(스포츠 데이터)와 컷 상세 한 줄에 쓴다. 저장은 `CutStore.updateHealthMetrics` 로만.
+    var metrics: WorkoutMetrics?
     var createdAt: Date
     var updatedAt: Date
 
@@ -40,6 +43,7 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         category: WorkoutCategory? = nil,
         stamps: [StampSelection] = [],
         memo: String? = nil,
+        metrics: WorkoutMetrics? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -49,12 +53,13 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         self.category = category
         self.stamps = stamps
         self.memo = memo
+        self.metrics = metrics
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, day, media, category, stamps, memo, createdAt, updatedAt
+        case id, day, media, category, stamps, memo, metrics, createdAt, updatedAt
         /// 예전 단일 스탬프 (읽기 전용)
         case stamp
     }
@@ -74,6 +79,8 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         }
         // 1.1 이전 파일에는 없다. 모르는 형식이면 메모만 비우고 컷은 읽는다.
         memo = (try? container.decodeIfPresent(String.self, forKey: .memo)).flatMap { $0 }
+        // 1.2 이전 파일에는 없다. 모르는 형식이면 운동 데이터만 비우고 컷은 읽는다.
+        metrics = (try? container.decodeIfPresent(WorkoutMetrics.self, forKey: .metrics)).flatMap { $0 }?.cleaned
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
@@ -86,6 +93,7 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         try container.encodeIfPresent(category, forKey: .category)
         try container.encode(stamps, forKey: .stamps)
         try container.encodeIfPresent(memo, forKey: .memo)
+        try container.encodeIfPresent(metrics?.cleaned, forKey: .metrics)
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
     }

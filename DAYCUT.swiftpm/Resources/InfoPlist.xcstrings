@@ -35,6 +35,23 @@
         }
       }
     },
+    "NSHealthShareUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads the duration, calories, and heart rate of today's workouts from Apple Health to show them on your stamp."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오늘 한 운동의 시간 · 칼로리 · 심박을 스탬프에 표시하려고 Apple 건강에서 운동 데이터를 읽어요."
+          }
+        }
+      }
+    },
     "NSMicrophoneUsageDescription": {
       "extractionState": "manual",
       "localizations": {
