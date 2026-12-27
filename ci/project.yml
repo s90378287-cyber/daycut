@@ -61,6 +61,8 @@ targets:
         NSCameraUsageDescription: 운동한 순간을 바로 찍어 남기려면 카메라 권한이 필요해요.
         NSMicrophoneUsageDescription: 영상을 찍을 때 현장 소리를 함께 남기려면 마이크 권한이 필요해요.
         NSPhotoLibraryAddUsageDescription: DAYCUT 카드와 월간 영상을 사진 앱에 저장하려면 사진 추가 권한이 필요해요.
+        # Apple 건강 읽기 전용 (1.2): 컷 상세에서 "Apple 건강에서 운동 불러오기"를 눌렀을 때만 권한을 묻는다. 쓰기 권한 문구(NSHealthUpdateUsageDescription)는 없다.
+        NSHealthShareUsageDescription: 오늘 한 운동의 시간 · 칼로리 · 심박을 스탬프에 표시하려고 Apple 건강에서 운동 데이터를 읽어요.
         UILaunchScreen: {}
         # 위젯이 여는 주소: daycut://add (오늘의 컷 남기기) · daycut://today (오늘 컷 상세)
         CFBundleURLTypes:
@@ -77,11 +79,13 @@ targets:
         # TestFlight 수출 규정(암호화) 질문 생략: 표준 HTTPS 외 자체 암호화를 쓰지 않는다
         ITSAppUsesNonExemptEncryption: false
     # App Group: 앱이 위젯 요약(WidgetSnapshot) · 오늘 썸네일을 써 두고 위젯이 읽는다 (기기 안에서만)
+    # HealthKit (1.2): 앱만 — 운동 데이터를 읽는 것은 앱이고, 위젯은 HealthKit 을 쓰지 않는다
     entitlements:
       path: Generated/DAYCUT.entitlements
       properties:
         com.apple.security.application-groups:
           - group.com.hanwool.daycut
+        com.apple.developer.healthkit: true
     dependencies:
       # 위젯 확장을 앱 안(PlugIns)에 넣는다
       - target: DAYCUTWidget
