@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 캘린더에서 기록이 있는 날을 누르면 보이는 화면:
-/// 그날의 9:16 컷(스탬프 포함), 종목, 한 줄 메모, 스탬프 바꾸기, 9:16 저장/공유, 다시 남기기, 삭제
+/// 그날의 9:16 컷(스탬프 포함), 종목, 한 줄 메모, Apple 건강 운동 데이터, 스탬프 바꾸기, 9:16 저장/공유, 다시 남기기, 삭제
 struct CutDetailView: View {
     @Environment(CutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -27,8 +27,14 @@ struct CutDetailView: View {
     private var stampContext: StampContext {
         StampContext(
             day: current.day, countInMonth: store.countInMonth(upTo: current.day), category: current.category,
-            time: current.recordedTime
+            time: current.recordedTime, metrics: current.stampMetrics
         )
+    }
+
+    /// 미리보기 오버레이를 다시 그릴 조건 (스탬프 · 불러온 운동 데이터 · 종목)
+    private struct OverlayKey: Equatable {
+        let stamps: [StampSelection]
+        let context: StampContext
     }
 
     var body: some View {
@@ -42,6 +48,15 @@ struct CutDetailView: View {
                     CutMemoCard(memo: current.memo) { text in
                         try store.updateMemo(text, for: current)
                     }
+                    CutHealthCard(
+                        cut: current,
+                        onImport: { candidate in
+                            try store.updateHealthMetrics(candidate.metrics, category: candidate.category, for: current)
+                        },
+                        onClear: {
+                            try store.updateHealthMetrics(nil, for: current)
+                        }
+                    )
                     actions
                 }
                 .padding(.horizontal, DCSpacing.screen)
@@ -97,7 +112,7 @@ struct CutDetailView: View {
                 .ignoresSafeArea()
         }
         .task(id: cut.id) { await loadMedia() }
-        .task(id: current.stamps) {
+        .task(id: OverlayKey(stamps: current.stamps, context: stampContext)) {
             // 내보내기와 같은 그림: 스탬프들 + (무료 버전) 오른쪽 아래 워터마크
             overlay = StampRenderer.exportOverlayImage(
                 current.stamps, context: stampContext,

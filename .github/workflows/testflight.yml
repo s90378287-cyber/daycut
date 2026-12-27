@@ -14,6 +14,7 @@
 #   group.com.hanwool.daycut 을 쓴다. 서명 없는 아카이브에는 entitlements 가 남지 않으므로 내보내기 전에
 #   ci/Generated/*.entitlements 로 임시(ad-hoc) 서명을 해 App Group 을 다시 넣는다 → 내보내기가 배포 서명으로 바꾼다.
 #   App Group 은 개발자 포털에서 한 번 등록하고 두 App ID 에 연결해 두어야 한다 (App Store Connect API 로는 안 된다).
+# HealthKit(1.2, 읽기만)은 앱(com.hanwool.daycut)에만 켠다. App ID 의 HealthKit 기능은 API 로 켤 수 있다(대체 서명 스크립트).
 # 빌드 번호(CFBundleVersion) = 이 워크플로의 실행 번호(github.run_number) → 실행할 때마다 1씩 오른다.
 
 name: TestFlight upload
@@ -170,7 +171,7 @@ jobs:
           # 서명 검사는 하지 않는다: 이 아카이브는 일부러 서명 없이 만들었고, 서명은 내보내기 단계에서 한다.
           exit $FAIL
 
-      - name: Restore App Group entitlements (ad-hoc signature)
+      - name: Restore entitlements (App Group · HealthKit, ad-hoc signature)
         run: |
           # 서명 없는 아카이브에는 entitlements 가 없다 → 그대로 내보내면 App Group 이 빠진다.
           # XcodeGen 이 만든 entitlements 로 임시(ad-hoc, 인증서 없음) 서명을 해 두면 내보내기가 이 값을 이어받아 배포 서명한다.
@@ -185,6 +186,15 @@ jobs:
             echo "$(basename "$b"): $(echo "$ENT" | tr -d '\n\t ' | grep -o "$APP_GROUP" | head -1)"
             echo "$ENT" | grep -q "$APP_GROUP" || { echo "::error::$(basename "$b") 에 App Group $APP_GROUP entitlement 를 넣지 못했어요"; FAIL=1; }
           done
+          # HealthKit: 앱에만 있고 위젯에는 없어야 한다
+          codesign -d --entitlements :- "$APP" 2>/dev/null | grep -q "com.apple.developer.healthkit" \
+            && echo "DAYCUT.app: HealthKit entitlement OK" \
+            || { echo "::error::앱에 HealthKit entitlement 를 넣지 못했어요"; FAIL=1; }
+          if codesign -d --entitlements :- "$APP/PlugIns/DAYCUTWidget.appex" 2>/dev/null | grep -q "com.apple.developer.healthkit"; then
+            echo "::error::위젯에는 HealthKit entitlement 가 없어야 해요"; FAIL=1
+          fi
+          /usr/libexec/PlistBuddy -c 'Print :NSHealthShareUsageDescription' "$APP/Info.plist" > /dev/null \
+            || { echo "::error::NSHealthShareUsageDescription 이 Info.plist 에 없어요"; FAIL=1; }
           exit $FAIL
 
       - name: Export and upload (automatic Apple Distribution signing)
@@ -238,11 +248,11 @@ jobs:
           set +e
           ASC_KEY_PATH="$KEY_PATH" "$RUNNER_TEMP/venv/bin/python" ci/asc_signing.py create \
             --out "$SIGN_DIR" --bundle-id "$APP_BUNDLE_ID" --bundle-id "$WIDGET_BUNDLE_ID" \
-            --app-group "$APP_GROUP" --name "DAYCUT CI $GITHUB_RUN_ID"
+            --app-group "$APP_GROUP" --healthkit-for "$APP_BUNDLE_ID" --name "DAYCUT CI $GITHUB_RUN_ID"
           CREATE_STATUS=$?
           set -e
           if [ "$CREATE_STATUS" = 3 ]; then
-            echo "::error::개발자 포털에서 App Group $APP_GROUP 을 등록하고 $APP_BUNDLE_ID · $WIDGET_BUNDLE_ID 에 연결한 뒤 다시 실행해 주세요 (위 안내 참고)"
+            echo "::error::개발자 포털 작업이 필요해요 (App Group $APP_GROUP 등록 · 연결 또는 HealthKit). 위 안내대로 한 뒤 다시 실행해 주세요"
             exit 1
           fi
           [ "$CREATE_STATUS" = 0 ] || exit "$CREATE_STATUS"

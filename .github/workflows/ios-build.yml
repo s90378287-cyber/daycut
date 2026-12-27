@@ -253,6 +253,13 @@ jobs:
           SCHEME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:0:CFBundleURLSchemes:0" "$UIAPP/Info.plist" 2>/dev/null || true)
           echo "URL scheme: $SCHEME"
           [ "$SCHEME" = "daycut" ] || { echo "::error::URL scheme daycut 이 Info.plist 에 없어요"; BUNDLE_OK=0; }
+          # Apple 건강 (1.2, 읽기만): 읽기 권한 문구는 있고 쓰기 권한 문구는 없어야 한다
+          /usr/libexec/PlistBuddy -c 'Print :NSHealthShareUsageDescription' "$UIAPP/Info.plist" > /dev/null 2>&1 \
+            && echo "NSHealthShareUsageDescription: OK" \
+            || { echo "::error::NSHealthShareUsageDescription 이 Info.plist 에 없어요"; BUNDLE_OK=0; }
+          if /usr/libexec/PlistBuddy -c 'Print :NSHealthUpdateUsageDescription' "$UIAPP/Info.plist" > /dev/null 2>&1; then
+            echo "::error::HealthKit 쓰기 권한 문구(NSHealthUpdateUsageDescription)는 넣지 않아요"; BUNDLE_OK=0
+          fi
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/uitest.log"
           [ "$BUNDLE_OK" = 1 ]
 

@@ -615,7 +615,7 @@ enum StickerThumbnails {
 
     /// 프레임 타일 그림 (9:16 작은 카드 위 프레임)
     static func frameImage(_ frame: StampFrame, context: StampContext, height: CGFloat) -> UIImage {
-        let key = "frame|\(frame.rawValue)|\(context.day.key)|\(context.countInMonth)|\(context.category?.rawValue ?? "-")|\(context.time.map { "\(Int($0.timeIntervalSince1970 / 60))" } ?? "-")|\(Int(height))" as NSString
+        let key = "frame|\(frame.rawValue)|\(context.day.key)|\(context.countInMonth)|\(context.category?.rawValue ?? "-")|\(context.time.map { "\(Int($0.timeIntervalSince1970 / 60))" } ?? "-")|\(context.metrics.hashValue)|\(Int(height))" as NSString
         if let cached = cache.object(forKey: key) { return cached }
         let image = StampRenderer.frameThumbnail(frame, context: context, height: height)
         cache.setObject(image, forKey: key)

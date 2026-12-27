@@ -118,6 +118,8 @@ final class CutStore {
             stamps: draft.stamps,
             // 같은 날 다시 남겨도 그날의 한 줄 메모는 남긴다 (사진 · 영상만 바뀐다)
             memo: previous?.memo,
+            // Apple 건강에서 불러온 그날 운동 데이터도 남긴다
+            metrics: previous?.metrics,
             createdAt: previous?.createdAt ?? now,
             updatedAt: now
         )
@@ -157,6 +159,22 @@ final class CutStore {
         guard cuts[index].memo != cleaned else { return }
         var updated = cuts
         updated[index].memo = cleaned
+        updated[index].updatedAt = Date()
+        try repository.saveAll(updated)
+        cuts = updated
+    }
+
+    /// Apple 건강에서 고른 운동 데이터를 컷에 저장한다 (nil · 빈 값이면 지운다).
+    /// 종목을 아직 고르지 않은 컷이면 건강 운동 종류로 맞춘 종목(`category`)도 채운다 — 이미 고른 종목은 바꾸지 않는다.
+    func updateHealthMetrics(_ metrics: WorkoutMetrics?, category: WorkoutCategory? = nil, for cut: WorkoutCut) throws {
+        guard canSave, let repository else { throw StoreError.storageUnavailable }
+        guard let index = cuts.firstIndex(where: { $0.id == cut.id }) else { return }
+        let cleaned = metrics?.cleaned
+        let newCategory = cuts[index].category ?? category
+        guard cuts[index].metrics != cleaned || cuts[index].category != newCategory else { return }
+        var updated = cuts
+        updated[index].metrics = cleaned
+        updated[index].category = newCategory
         updated[index].updatedAt = Date()
         try repository.saveAll(updated)
         cuts = updated
