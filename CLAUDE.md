@@ -25,7 +25,7 @@
 - **Mac 없음.** 클라우드/Windows 에서 Claude Code 로 코드 작성 → GitHub → GitHub Actions(macOS) 로 컴파일 · 시뮬레이터 검사.
 - `.github/workflows/ios-build.yml` (`macos-26-intel`, 작업 150분): `main` push · PR · 수동 실행 때
   1) `DAYCUT.swiftpm` 시뮬레이터 빌드 2) 자체 점검(`-runSelfTest YES`) 3) 화면 캡처 4) UI 테스트 5) `screenshots` 브랜치에 결과 게시.
-- 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, `DebugSelfTestFrames.swift`, `DebugSelfTestHabits.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
+- 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, `DebugSelfTestFrames.swift`, `DebugSelfTestHabits.swift`, `DebugSelfTestWidget.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
 - UI 테스트: `ci/project.yml`(XcodeGen, CI 전용)이 같은 앱 소스 + `ci/UITests` 로 Xcode 프로젝트를 만든다.
   **`DAYCUT.swiftpm` 에 새 최상위 폴더를 만들면 `ci/project.yml` sources 에도 추가한다.** UI 테스트가 찾는 accessibilityIdentifier 를 지우거나 바꾸지 않는다.
 - 러너가 느려서 UI 테스트는 최소 15초 폴링(`waitFor`, `waitForLabelContaining`)을 쓰고, 실패한 테스트는 1번 다시 돌린다.
@@ -33,7 +33,7 @@
 - 화면을 바꾸면 push 후 `screenshots` 브랜치 이미지를 직접 확인한다 (`git fetch origin screenshots`).
 - 문서만 바꾼 push 는 커밋 메시지에 CI 건너뛰기 표시를 넣는다. 코드가 바뀐 커밋 메시지에는 그 표시를 (설명으로라도) 쓰지 않는다 — 메시지 어디에 있어도 CI 가 건너뛰어진다.
 - 캡처용 실행 인자는 `App/LaunchOptions.swift` (DEBUG 전용).
-- TestFlight 업로드는 `.github/workflows/testflight.yml` (수동 실행 전용, `ci/project.yml` 의 `DAYCUT` 스킴 · `ci/ExportOptions.plist`). PR · push 트리거를 붙이지 않는다. 시크릿 값을 로그에 찍지 않는다. 아카이브는 서명 없이(`CODE_SIGNING_ALLOWED=NO`) 만들고 서명은 내보내기에서 한다 (팀에 등록 기기가 없어 Development 프로파일을 만들 수 없다). 대체 수동 서명은 `ci/asc_signing.py`.
+- TestFlight 업로드는 `.github/workflows/testflight.yml` (수동 실행 전용, `ci/project.yml` 의 `DAYCUT` 스킴 · `ci/ExportOptions.plist`). PR · push 트리거를 붙이지 않는다. 시크릿 값을 로그에 찍지 않는다. 아카이브는 서명 없이(`CODE_SIGNING_ALLOWED=NO`) 만들고 서명은 내보내기에서 한다 (팀에 등록 기기가 없어 Development 프로파일을 만들 수 없다). 대체 수동 서명은 `ci/asc_signing.py`(앱 · 위젯 번들 ID 마다 프로파일, 위젯 App ID 가 없으면 만들고 App Groups 기능을 켠다). 서명 없는 아카이브에는 entitlements 가 없어서 내보내기 전에 `ci/Generated/*.entitlements` 로 ad-hoc 서명해 App Group 을 다시 넣는다 — 이 단계를 없애지 않는다. App Group `group.com.hanwool.daycut` 등록 · App ID 연결은 App Store Connect API 에 없어 개발자 포털에서 한다.
 - App Store 제출용 앱(`ci/project.yml`)은 **iPhone 전용**(`TARGETED_DEVICE_FAMILY: "1"`)이다. `Package.swift` 의 `.pad` 는 iPad Swift Playgrounds 실행용이라 그대로 둔다.
   개인정보 매니페스트 `Resources/PrivacyInfo.xcprivacy`: 추적 없음 · 수집 데이터 없음 · 이유가 필요한 API 는 UserDefaults(CA92.1, 앱 자기 설정)만.
   파일 시각(creationDate · modificationDate) · 디스크 여유 공간 · 부팅 시각(systemUptime) · 키보드 목록 API 를 새로 쓰면 매니페스트에 이유를 더한다.
@@ -60,6 +60,7 @@ DAYCUT.swiftpm/   Swift Playgrounds 앱 패키지 (iPad Playgrounds · Mac Xcode
   Resources/      Assets.xcassets — 앱 아이콘 AppIcon (1024px 한 장, 원본 docs/DAYCUT-AppIcon-1024.png)
                   PrivacyInfo.xcprivacy — App Store 개인정보 매니페스트 (ci/project.yml 이 앱 번들 맨 위에 복사)
   Services/       Story(StampRenderer · StoryRenderer · StillClipWriter · StoryComposer · StoryExporter), PhotoLibrarySaver
+DAYCUTWidget/     위젯 확장 DAYCUTWidget(WidgetKit, com.hanwool.daycut.widget) 코드 — ci/project.yml 에서만 빌드 (Swift Playgrounds 는 위젯을 만들 수 없다)
 ci/               XcodeGen 설정 + UI 테스트 (CI 전용)
 tools/sport-stickers/  종목 스티커(운동 소품 · 장비 손그림 두들 74종, 사람 그림 없음) 원본 design.py → SportStickerArt.swift 자동 생성 (생성 파일은 직접 고치지 않는다)
 tools/doodle-stickers/ 스티커 탭 두들 83종(기분 15 · 블롭 표정 23 · 효과 20 · 데코 25) 원본 design.py → DoodleStickerArt.swift 자동 생성 (`python3 -I tools/doodle-stickers/generate_swift.py DAYCUT.swiftpm/Services/Story/DoodleStickerArt.swift`, 직접 고치지 않는다). 프리셋 id `st.<DoodleSticker rawValue>` 는 저장 파일에 들어가므로 바꾸지 않고, `GraphicSticker` rawValue 와 겹치면 안 된다. 모든 두들은 고정 포인트 색 채움 + 스탬프 색 테두리, 채움 위 눈 · 입 같은 디테일은 고정 진한 색(`inner`). 목록에서 뺄 두들은 case 를 지우지 말고 `isListed` 로 숨긴다. 블롭(`blob*`, 묶음 `StickerShelf.blob`)은 외곽선 없는 단색 덩어리 + 고정 차콜 표정이라 스탬프 색을 쓰지 않는다
@@ -88,6 +89,7 @@ docs/             개발 지침 원본, 검증 기록
   - 그림 속 글자(`DEC 25, 2026` · `DAY 11` · `TIME` …)는 `FrameFormat` 고정 영어 형식(화면 언어와 무관). 값이 없으면 그 칸은 빠진다. 기록 시각은 `StampContext.time`(그날 남긴 컷의 `createdAt`, `WorkoutCut.recordedTime`), 운동 데이터는 `StampContext.metrics`(`WorkoutMetrics` — 지금은 늘 비어 있음, 추후 HealthKit). 스포츠 데이터 행은 TIME · CALORIES · BPM 중 값 있는 칸만, 셋 다 없으면 DATE · START.
   - `StampPreset.isPro`(프레임 3종 true) + `FeatureFlags.proStampLock`(false): 지금은 PRO 표시만 하고 누구나 고를 수 있다. StoreKit 잠금은 다음 단계.
 - 연속 기록(`Models/Streak.swift`, `StreakCalculator`): 오늘 기록이 있으면 오늘부터, 없으면 어제부터 센다. 홈 `home.streak`(0이면 숨김).
+- 위젯(1.1, `DAYCUTWidget/`): 홈 화면 작은 크기(오늘 썸네일 · 종목 · 연속 / 아직이면 "오늘의 컷 남기기") · 잠금 화면 원형(연속 일수, 0이면 빈 링) · 사각. 위젯은 컷 파일을 열지 않고 App Group(`group.com.hanwool.daycut`)의 요약 JSON(`WidgetSnapshot`, UserDefaults 키 `widget.snapshot`)과 `today-thumb.jpg`(긴 변 600px · 100KB 이하)만 읽는다. 앱은 `WidgetSyncModifier`(`Services/WidgetSync.swift`)로 컷 목록 · 테마 · 언어 · 날짜가 바뀔 때와 앱 활성화 때 요약을 다시 쓰고 `WidgetCenter.reloadAllTimelines()` 한다. 위젯은 자정에 `WidgetSnapshot.adjusted(to:)` 로 "오늘 아직" · 연속을 맞춘다. 위젯 확장이 함께 컴파일하는 앱 파일은 `ci/project.yml` 의 DAYCUTWidget sources 에 하나씩 적혀 있다(`WidgetSnapshot` · `CutDay` · `WorkoutCategory` · `DCTokens` · `AppTheme` · `L10n`) — 그 파일에 앱 전용 타입(CutStore 등)을 쓰지 않는다. 위젯 색은 `DCPalette(theme:)`(앱 `DCColor` 와 같은 토큰)로만 쓴다. 위젯 주소 `daycut://add`(오늘의 컷 남기기) · `daycut://today`(오늘 컷 상세, 없으면 남기기)는 `DaycutLink` · `HomeView.onOpenURL` 에서 받는다(URL scheme 은 `ci/project.yml` Info.plist).
 - 오늘의 컷 알림(`Services/ReminderScheduler.swift`, 설정 시트 `Features/Settings/SettingsSheet.swift` · 홈 톱니 `home.settings`): 기본 꺼짐 · 20:00(UserDefaults `reminder.enabled` · `reminder.hour` · `reminder.minute`). 알림 권한은 토글을 켤 때만 묻고, 거부되면 토글을 끄고 설정 앱 열기를 안내한다. 앞으로 7일치를 `daycut.daily-reminder.<yyyy-MM-dd>` 로 예약하되 컷이 있는 날 · 지난 시각은 건너뛰고, 앱 활성화 · 컷 저장/삭제 · 설정 변경 때 `reschedule` 로 다시 맞춘다. 권한이 없으면 예약을 지우기만 한다.
 - 무료 버전 워터마크(`FeatureFlags.exportWatermark`)는 `StampRenderer+Watermark.swift` 의 `drawWatermark` 하나로 내보내기(사진 · 영상 · 월간)와 편집 캔버스 · 컷 상세 미리보기에 같은 자리로 그린다. 자리는 `Watermark.right` · `Watermark.bottom`(스탬프 여백 `Insets` 와 별개).
 - 영상 오버레이는 캔버스 전체 크기 레이어로 얹는다 (`AVVideoCompositionCoreAnimationTool` 좌표 뒤집힘을 피하려고). 위치를 바꾸면 자체 점검의 픽셀 확인이 통과하는지 본다.

@@ -115,6 +115,11 @@ struct HomeView: View {
             guard phase == .active else { return }
             Task { await ReminderScheduler.reschedule(recordedDays: recordedDays) }
         }
+        // 위젯이 여는 주소: daycut://add (오늘의 컷 남기기) · daycut://today (오늘 컷 상세, 없으면 남기기)
+        .onOpenURL { url in
+            guard let link = DaycutLink(url: url) else { return }
+            openLink(link)
+        }
         .task {
             guard !handledLaunchOptions else { return }
             handledLaunchOptions = true
@@ -129,6 +134,37 @@ struct HomeView: View {
                 isThemeOpen = true
             } else if LaunchOptions.opensSettings {
                 isSettingsOpen = true
+            }
+        }
+    }
+}
+
+extension HomeView {
+    /// 위젯 주소로 화면을 연다. 다른 화면이 떠 있으면 닫고 나서 연다 (이미 남기기 화면이면 그대로 둔다).
+    private func openLink(_ link: DaycutLink) {
+        guard addTarget == nil else { return }
+        let today = CutDay.today()
+        let wasPresenting = detailCut != nil || recapMonth != nil || isThemeOpen || isSettingsOpen
+        detailCut = nil
+        recapMonth = nil
+        isThemeOpen = false
+        isSettingsOpen = false
+        pendingRetake = nil
+        month = today.cutMonth
+        Task { @MainActor in
+            // 닫는 애니메이션 · 앱을 막 켠 첫 화면이 끝난 뒤에 띄운다 (겹치면 새 화면이 무시될 수 있다)
+            try? await Task.sleep(nanoseconds: wasPresenting ? 700_000_000 : 400_000_000)
+            guard addTarget == nil else { return }
+            switch link {
+            case .today:
+                if let cut = store.cut(on: today) {
+                    detailCut = cut
+                    return
+                }
+                fallthrough
+            case .add:
+                guard store.canSave else { return }
+                addTarget = today
             }
         }
     }

@@ -10,6 +10,10 @@
 #   2) 1)이 서명 단계에서 실패하면 ci/asc_signing.py 가 API 로 임시 배포 인증서(IOS_DISTRIBUTION)와
 #      App Store 프로파일(IOS_APP_STORE)을 만들어 수동 서명 후 업로드하고, 끝나면 둘 다 지운다
 #   Secrets: ASC_KEY_ID · ASC_ISSUER_ID · ASC_KEY_P8(.p8 파일 전체 텍스트, Admin 권한)
+# 위젯 확장(DAYCUTWidget, com.hanwool.daycut.widget)이 앱 안 PlugIns 에 함께 들어간다. 앱 · 위젯 모두 App Group
+#   group.com.hanwool.daycut 을 쓴다. 서명 없는 아카이브에는 entitlements 가 남지 않으므로 내보내기 전에
+#   ci/Generated/*.entitlements 로 임시(ad-hoc) 서명을 해 App Group 을 다시 넣는다 → 내보내기가 배포 서명으로 바꾼다.
+#   App Group 은 개발자 포털에서 한 번 등록하고 두 App ID 에 연결해 두어야 한다 (App Store Connect API 로는 안 된다).
 # 빌드 번호(CFBundleVersion) = 이 워크플로의 실행 번호(github.run_number) → 실행할 때마다 1씩 오른다.
 
 name: TestFlight upload
@@ -36,6 +40,9 @@ jobs:
 
     env:
       TEAM_ID: 93KA7V67F7
+      APP_BUNDLE_ID: com.hanwool.daycut
+      WIDGET_BUNDLE_ID: com.hanwool.daycut.widget
+      APP_GROUP: group.com.hanwool.daycut
       MARKETING_VERSION_INPUT: ${{ inputs.marketing_version || '0.1.0' }}
       BUILD_NUMBER: ${{ github.run_number }}
 
@@ -112,7 +119,7 @@ jobs:
             exit 1
           fi
 
-      - name: Check archive (version · app icon)
+      - name: Check archive (version · app icon · widget)
         run: |
           APP="$ARCHIVE_PATH/Products/Applications/DAYCUT.app"
           if [ ! -d "$APP" ]; then echo "::error::No DAYCUT.app in the archive"; ls -R "$ARCHIVE_PATH/Products" | head -20; exit 1; fi
@@ -144,7 +151,40 @@ jobs:
             [ -f "$APP/$f" ] || { echo "::error::$f 가 앱 번들에 없어요"; FAIL=1; }
           done
           [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")" = "$BUILD_NUMBER" ] || { echo "::error::빌드 번호가 실행 번호와 달라요"; FAIL=1; }
+          # 위젯 확장: 앱 안 PlugIns 에 들어가고, 번들 ID · 버전 · 빌드 번호가 앱과 맞아야 한다
+          WIDGET="$APP/PlugIns/DAYCUTWidget.appex"
+          if [ -d "$WIDGET" ]; then
+            WPLIST="$WIDGET/Info.plist"
+            WIDGET_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WPLIST")
+            echo "Widget CFBundleIdentifier: $WIDGET_ID"
+            echo "Widget NSExtensionPointIdentifier: $(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$WPLIST" 2>/dev/null || echo missing)"
+            [ "$WIDGET_ID" = "$WIDGET_BUNDLE_ID" ] || { echo "::error::위젯 번들 ID 가 $WIDGET_BUNDLE_ID 가 아니에요"; FAIL=1; }
+            [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WPLIST")" = "$MARKETING_VERSION_INPUT" ] || { echo "::error::위젯 버전이 앱과 달라요"; FAIL=1; }
+            [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$WPLIST")" = "$BUILD_NUMBER" ] || { echo "::error::위젯 빌드 번호가 실행 번호와 달라요"; FAIL=1; }
+          else
+            echo "::error::PlugIns/DAYCUTWidget.appex 가 없어요"; ls -la "$APP/PlugIns" 2>/dev/null || true; FAIL=1
+          fi
+          # 위젯이 여는 주소 daycut://
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$PLIST" | grep -qx daycut \
+            || { echo "::error::URL scheme daycut 이 Info.plist 에 없어요"; FAIL=1; }
           # 서명 검사는 하지 않는다: 이 아카이브는 일부러 서명 없이 만들었고, 서명은 내보내기 단계에서 한다.
+          exit $FAIL
+
+      - name: Restore App Group entitlements (ad-hoc signature)
+        run: |
+          # 서명 없는 아카이브에는 entitlements 가 없다 → 그대로 내보내면 App Group 이 빠진다.
+          # XcodeGen 이 만든 entitlements 로 임시(ad-hoc, 인증서 없음) 서명을 해 두면 내보내기가 이 값을 이어받아 배포 서명한다.
+          APP="$ARCHIVE_PATH/Products/Applications/DAYCUT.app"
+          codesign --force --sign - --timestamp=none --generate-entitlement-der \
+            --entitlements ci/Generated/DAYCUTWidget.entitlements "$APP/PlugIns/DAYCUTWidget.appex"
+          codesign --force --sign - --timestamp=none --generate-entitlement-der \
+            --entitlements ci/Generated/DAYCUT.entitlements "$APP"
+          FAIL=0
+          for b in "$APP/PlugIns/DAYCUTWidget.appex" "$APP"; do
+            ENT=$(codesign -d --entitlements :- "$b" 2>/dev/null || true)
+            echo "$(basename "$b"): $(echo "$ENT" | tr -d '\n\t ' | grep -o "$APP_GROUP" | head -1)"
+            echo "$ENT" | grep -q "$APP_GROUP" || { echo "::error::$(basename "$b") 에 App Group $APP_GROUP entitlement 를 넣지 못했어요"; FAIL=1; }
+          done
           exit $FAIL
 
       - name: Export and upload (automatic Apple Distribution signing)
@@ -192,13 +232,23 @@ jobs:
           P12_PASSWORD=$(openssl rand -hex 24); echo "::add-mask::$P12_PASSWORD"; export P12_PASSWORD
           KEYCHAIN_PASSWORD=$(openssl rand -hex 24); echo "::add-mask::$KEYCHAIN_PASSWORD"
 
-          # 1) 임시 배포 인증서(IOS_DISTRIBUTION) + App Store 프로파일(IOS_APP_STORE)
+          # 1) 임시 배포 인증서(IOS_DISTRIBUTION) + 앱 · 위젯 App Store 프로파일(IOS_APP_STORE) 2개
+          #    위젯 App ID 가 없으면 만들고, 두 App ID 에 App Groups 기능을 켠다.
+          #    프로파일에 App Group 이 없으면(포털에서 그룹 등록 · 연결 전) 종료 코드 3 으로 멈춘다.
+          set +e
           ASC_KEY_PATH="$KEY_PATH" "$RUNNER_TEMP/venv/bin/python" ci/asc_signing.py create \
-            --out "$SIGN_DIR" --bundle-id com.hanwool.daycut --name "DAYCUT CI $GITHUB_RUN_ID"
+            --out "$SIGN_DIR" --bundle-id "$APP_BUNDLE_ID" --bundle-id "$WIDGET_BUNDLE_ID" \
+            --app-group "$APP_GROUP" --name "DAYCUT CI $GITHUB_RUN_ID"
+          CREATE_STATUS=$?
+          set -e
+          if [ "$CREATE_STATUS" = 3 ]; then
+            echo "::error::개발자 포털에서 App Group $APP_GROUP 을 등록하고 $APP_BUNDLE_ID · $WIDGET_BUNDLE_ID 에 연결한 뒤 다시 실행해 주세요 (위 안내 참고)"
+            exit 1
+          fi
+          [ "$CREATE_STATUS" = 0 ] || exit "$CREATE_STATUS"
           STATE="$SIGN_DIR/state.json"
           CERT_SHA1=$("$RUNNER_TEMP/venv/bin/python" -c 'import json,sys; print(json.load(open(sys.argv[1]))["certificate_sha1"])' "$STATE")
-          PROFILE_UUID=$(security cms -D -i "$SIGN_DIR/profile.mobileprovision" | plutil -extract UUID raw -o - -)
-          echo "certificate SHA-1 $CERT_SHA1 · profile $PROFILE_UUID"
+          echo "certificate SHA-1 $CERT_SHA1"
 
           # 2) 임시 키체인에 인증서 · 키 넣기
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$SIGN_KEYCHAIN"
@@ -213,19 +263,32 @@ jobs:
           security list-keychains -d user -s "$SIGN_KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           security find-identity -v -p codesigning "$SIGN_KEYCHAIN"
 
-          # 3) 프로파일 설치
-          for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
-            mkdir -p "$d"
-            cp "$SIGN_DIR/profile.mobileprovision" "$d/$PROFILE_UUID.mobileprovision"
-          done
-          echo "$PROFILE_UUID" > "$SIGN_DIR/installed_profile_uuid"
+          # 3) 프로파일 설치 (앱 · 위젯) + 번들 ID → 프로파일 UUID 표
+          PROFILES_JSON="{"
+          while IFS=$'\t' read -r BUNDLE FILE; do
+            UUID=$(security cms -D -i "$SIGN_DIR/$FILE" | plutil -extract UUID raw -o - -)
+            for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+              mkdir -p "$d"
+              cp "$SIGN_DIR/$FILE" "$d/$UUID.mobileprovision"
+            done
+            echo "$UUID" >> "$SIGN_DIR/installed_profile_uuids"
+            echo "profile $BUNDLE → $UUID"
+            [ "$PROFILES_JSON" = "{" ] || PROFILES_JSON="$PROFILES_JSON,"
+            PROFILES_JSON="$PROFILES_JSON\"$BUNDLE\":\"$UUID\""
+          done < <("$RUNNER_TEMP/venv/bin/python" -c '
+          import json, sys
+          for p in json.load(open(sys.argv[1]))["profiles"]:
+              print(p["bundle_identifier"] + "\t" + p["file"])
+          ' "$STATE")
+          PROFILES_JSON="$PROFILES_JSON}"
+          echo "$PROFILES_JSON" | grep -q "\"$WIDGET_BUNDLE_ID\"" || { echo "::error::위젯 프로파일이 없어요"; exit 1; }
 
           # 4) 수동 서명 ExportOptions (나머지는 ci/ExportOptions.plist 와 같다)
           PLIST="$RUNNER_TEMP/ExportOptions-manual.plist"
           cp ci/ExportOptions.plist "$PLIST"
           plutil -replace signingStyle -string manual "$PLIST"
           plutil -replace signingCertificate -string "$CERT_SHA1" "$PLIST"
-          plutil -replace provisioningProfiles -json "{\"com.hanwool.daycut\":\"$PROFILE_UUID\"}" "$PLIST"
+          plutil -replace provisioningProfiles -json "$PROFILES_JSON" "$PLIST"
           plutil -p "$PLIST"
 
           # 5) 내보내기 + 업로드
@@ -259,10 +322,13 @@ jobs:
             ASC_KEY_PATH="$KEY_PATH" "$RUNNER_TEMP/venv/bin/python" ci/asc_signing.py cleanup --out "$SIGN_DIR" \
               || echo "::warning::임시 인증서 · 프로파일을 지우지 못했어요. Certificates, Identifiers & Profiles 에서 'DAYCUT CI $GITHUB_RUN_ID' 를 직접 지워 주세요"
           fi
-          if [ -f "$SIGN_DIR/installed_profile_uuid" ]; then
-            UUID=$(cat "$SIGN_DIR/installed_profile_uuid")
-            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision" \
-                  "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
+          # 설치한 프로파일(앱 · 위젯) 모두 지운다
+          if [ -f "$SIGN_DIR/installed_profile_uuids" ]; then
+            while read -r UUID; do
+              [ -n "$UUID" ] || continue
+              rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision" \
+                    "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
+            done < "$SIGN_DIR/installed_profile_uuids"
           fi
           if [ -f "$SIGN_KEYCHAIN" ]; then security delete-keychain "$SIGN_KEYCHAIN" || true; fi
           rm -rf "$SIGN_DIR"

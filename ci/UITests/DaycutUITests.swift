@@ -98,6 +98,16 @@ final class DaycutUITests: XCTestCase {
 
         element("addCut.close").tap()
         XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 15), "닫아도 홈으로 돌아오지 않았어요")
+
+        // 위젯이 여는 주소 daycut://add → 오늘의 컷 남기기 화면 (위젯 화면 자체는 시뮬레이터에서 검사하지 않는다)
+        app.open(URL(string: "daycut://add")!)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let openButton = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["열기", "Open"])).firstMatch
+        if openButton.waitForExistence(timeout: 3) { openButton.tap() }
+        XCTAssertTrue(element("addCut.pickFromLibrary").waitForExistence(timeout: 20), "daycut://add 로 기록 추가 화면이 열리지 않았어요")
+        shot("deeplink-add")
+        element("addCut.close").tap()
+        XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 15), "주소로 연 화면을 닫아도 홈으로 돌아오지 않았어요")
     }
 
     // MARK: - 사진 기록 저장 · 유지 · 삭제
