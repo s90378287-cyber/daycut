@@ -3,7 +3,7 @@ import UIKit
 #if DEBUG
 /// 자체 점검 (DEBUG 전용) — 프레임 스탬프 3종 (에디토리얼 · 스포츠 데이터 · 레트로 필름).
 ///
-/// 모델(프리셋 id · PRO 표시 · 탭 제외) · 글자 형식 · 빈 값 생략 · 워터마크 대신 표기 · 자리(픽셀)를 확인하고,
+/// 모델(프리셋 id · 탭 제외 · 잠금 꺼짐) · 글자 형식 · 빈 값 생략 · 워터마크 대신 표기 · 자리(픽셀)를 확인하고,
 /// 밝은 · 어두운 점검용 화면 위에 그린 1080×1920 PNG 를 남긴다 (CI 가 DAYCUT_EXPORT_DIR 를 줄 때만).
 /// 점검용 배경은 코드로 그린 추상 그림이고, 운동 데이터(TIME · CALORIES · BPM)는 예시 값이다 — 앱 실행 경로에서는 쓰지 않는다.
 extension DebugSelfTest {
@@ -33,12 +33,11 @@ extension DebugSelfTest {
     }
 
     static func frameStampChecks() -> String? {
-        // 모델: 프리셋 id(저장 파일에 들어간다) · PRO 표시 · 탭에서 빠짐 · 잠금은 아직 꺼짐
+        // 모델: 프리셋 id(저장 파일에 들어간다) · 프레임 묶음 · 탭에서 빠짐 · 잠금은 아직 꺼짐
         guard StampPreset.frames.map(\.id) == ["frame.editorial", "frame.sportsData", "frame.retroFilm"] else {
             return "frame preset ids \(StampPreset.frames.map(\.id))"
         }
-        guard StampPreset.frames.allSatisfy({ $0.isPro && $0.group == .frame && $0.frame != nil }) else { return "frame presets not pro/frame" }
-        guard StampPreset.all.filter(\.isPro).map(\.id) == StampPreset.frames.map(\.id) else { return "only frames should be pro" }
+        guard StampPreset.frames.allSatisfy({ $0.group == .frame && $0.frame != nil }) else { return "frame presets not frame" }
         guard !FeatureFlags.proStampLock else { return "pro lock should be off until StoreKit" }
         guard !StampPreset.Group.tabs.contains(.frame), StampPreset.Group.tabs.count == 5 else { return "frame should not be a tab" }
         guard StampFrame(presetID: "frame.retroFilm") == .retroFilm, StampFrame(presetID: "en.done") == nil,

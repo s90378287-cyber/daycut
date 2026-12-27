@@ -94,7 +94,7 @@ struct StampPreset: Identifiable, Hashable {
     /// 글자 스탬프 글꼴 · 캡션 (스티커는 쓰지 않는다)
     var typeface: Typeface = .spaced
     var caption: Caption = .number
-    /// Pro(인앱 결제) 전용인지. 지금은 편집기에 PRO 표시만 하고 누구나 미리보고 고를 수 있다.
+    /// Pro(인앱 결제) 전용인지. 지금은 화면 · 접근성에 표시하지 않고 누구나 미리보고 고를 수 있다 (나중 Pro 잠금 때 쓴다).
     /// 실제 잠금(StoreKit)은 다음 단계에서 `FeatureFlags.proStampLock` 과 함께 연결한다.
     var isPro = false
 
