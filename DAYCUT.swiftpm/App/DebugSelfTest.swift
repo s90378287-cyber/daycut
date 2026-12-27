@@ -54,6 +54,7 @@ enum DebugSelfTest {
             ("stampPins", stampPinChecks),
             ("doodleStickers", doodleStickerChecks),
             ("theme", themeChecks),
+            ("recapPeriod", recapPeriodChecks),
             ("localization", localizationChecks),
             ("frameStamps", frameStampChecks),
             ("habits", habitChecks),

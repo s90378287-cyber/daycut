@@ -12,4 +12,7 @@ enum FeatureFlags {
     /// Pro(인앱 결제) 스탬프 잠금. 지금은 false — 프레임 스탬프(PRO 표시)를 누구나 미리보고 고를 수 있다.
     /// StoreKit 연결 단계에서 구매 여부와 함께 켠다 (`StampPreset.isPro`)
     static let proStampLock = false
+    /// 자동 리캡의 2주 · 매월 주기 (1.2). 지금은 false — 무료는 매주만 열고, 2주 · 매월은 잠금 + 안내 문구로 보인다.
+    /// 결제(Pro) 단계에서 구매 여부와 함께 켠다 (`RecapCadence.isUnlocked`)
+    static let autoRecapExtendedCadence = false
 }

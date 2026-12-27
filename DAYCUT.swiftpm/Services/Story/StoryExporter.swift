@@ -117,10 +117,18 @@ enum StoryExporter {
         month: CutMonth, items: [RecapItem], settings: RecapSettings,
         watermark: Bool = FeatureFlags.exportWatermark
     ) -> [StoryComposer.Segment] {
+        recapSegments(period: RecapPeriod(month: month), items: items, settings: settings, watermark: watermark)
+    }
+
+    /// 기간 리캡(월간 · 주간 · 2주) 재료. 인트로 제목만 기간에 따라 다르고 나머지(스탬프 · 워터마크 · 전환)는 월간과 같다.
+    static func recapSegments(
+        period: RecapPeriod, items: [RecapItem], settings: RecapSettings,
+        watermark: Bool = FeatureFlags.exportWatermark
+    ) -> [StoryComposer.Segment] {
         var segments: [StoryComposer.Segment] = []
         if settings.includeIntro {
             segments.append(StoryComposer.Segment(
-                media: .still(StoryRenderer.titleCard(month: month, cutCount: items.count), duration: introSeconds)
+                media: .still(StoryRenderer.titleCard(title: period.title, cutCount: items.count), duration: introSeconds)
             ))
         }
         for item in items {
@@ -149,9 +157,17 @@ enum StoryExporter {
         month: CutMonth, items: [RecapItem], settings: RecapSettings,
         watermark: Bool = FeatureFlags.exportWatermark
     ) async throws -> Output {
-        let segments = recapSegments(month: month, items: items, settings: settings, watermark: watermark)
+        try await exportRecap(period: RecapPeriod(month: month), items: items, settings: settings, watermark: watermark)
+    }
+
+    /// 기간 리캡 영상. 파일 이름: 월간 "DAYCUT-2026-12.mp4", 주간 · 2주 "DAYCUT-2026-12-21_2026-12-27.mp4"
+    static func exportRecap(
+        period: RecapPeriod, items: [RecapItem], settings: RecapSettings,
+        watermark: Bool = FeatureFlags.exportWatermark
+    ) async throws -> Output {
+        let segments = recapSegments(period: period, items: items, settings: settings, watermark: watermark)
         guard !segments.isEmpty else { throw StoryComposer.ComposeError(reason: "no cuts") }
-        let output = namedTemporaryURL("DAYCUT-\(month.key)", extension: "mp4")
+        let output = namedTemporaryURL("DAYCUT-\(period.fileKey)", extension: "mp4")
         try await StoryComposer.export(
             segments,
             options: StoryComposer.Options(transition: settings.transition, audio: settings.audio),

@@ -1,16 +1,31 @@
 import AVKit
 import SwiftUI
 
-/// 화면 4. 월간 결산 (MONTHLY RECAP)
+/// 화면 4. 월간 결산 (MONTHLY RECAP) · 자동 리캡 (WEEKLY / 2-WEEK RECAP, 1.2)
 ///
-/// 그달의 컷을 날짜순으로 이어 1080×1920 MP4 를 만들고 바로 재생해 본다.
+/// 기간(`RecapPeriod`: 그달 · 지난주 · 지난 2주)의 컷을 날짜순으로 이어 1080×1920 MP4 를 만들고 바로 재생해 본다.
+/// 월간은 홈 배너에서 `init(month:)` 로 열고(화면 · 접근성 ID 그대로), 자동 리캡은 알림 · 설정에서 `init(period:autoMake: true)` 로 연다
+/// — 열자마자 영상을 만들고, 그 기간을 "마지막으로 본 기간"으로 남긴다(같은 기간을 다시 알리지 않게).
+/// 옵션(`recap.*` 저장 값)은 월간 · 자동 리캡이 같이 쓴다.
 /// 옵션: 인트로 타이틀 카드 · 붙였던 스티커 그대로 표시(기본 켬, 각 컷의 스탬프 배열 · 위치 · 크기 · 회전 · 색) · 컷마다 날짜 스탬프 · 전환(컷/크로스디졸브) · 오디오(원본 현장 소리/무음).
 /// 월말을 기다리지 않고 지금까지 모인 컷으로 언제든 만들 수 있다.
 struct RecapView: View {
     @Environment(CutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    let month: CutMonth
+    let period: RecapPeriod
+    /// 열자마자 영상을 만든다 (자동 리캡 알림 · 설정에서 연 경우). 이때 그 기간을 "본 기간"으로 남긴다.
+    let autoMake: Bool
+
+    init(month: CutMonth) {
+        self.period = RecapPeriod(month: month)
+        self.autoMake = false
+    }
+
+    init(period: RecapPeriod, autoMake: Bool = false) {
+        self.period = period
+        self.autoMake = autoMake
+    }
 
     @AppStorage("recap.includeIntro") private var includeIntro = true
     @AppStorage("recap.showStamps") private var showStamps = true
@@ -23,6 +38,8 @@ struct RecapView: View {
     @State private var errorMessage: String?
     @State private var noticeMessage: String?
     @State private var shareOutput: StoryExporter.Output?
+    /// 자동으로 한 번만 만든다
+    @State private var didAutoMake = false
 
     private var settings: StoryExporter.RecapSettings {
         StoryExporter.RecapSettings(
@@ -34,7 +51,8 @@ struct RecapView: View {
     }
 
     private var items: [StoryExporter.RecapItem] {
-        StoryExporter.recapItems(for: store.cuts(in: month)) { store.fileURL($0) }
+        let cuts = period.month.map { store.cuts(in: $0) } ?? store.cuts.filter { period.contains($0.day) }
+        return StoryExporter.recapItems(for: cuts) { store.fileURL($0) }
     }
 
     var body: some View {
@@ -45,6 +63,7 @@ struct RecapView: View {
                     preview
                         .frame(maxWidth: .infinity)
                     RecapOptionsCard(
+                        introDetail: period.month == nil ? L10n.s("기간 · 컷 수 · DAYCUT.") : L10n.s("월 · 컷 수 · DAYCUT."),
                         includeIntro: $includeIntro,
                         showStamps: $showStamps,
                         transitionRaw: $transitionRaw,
@@ -57,7 +76,7 @@ struct RecapView: View {
             .scrollIndicators(.hidden)
             .background(DCColor.background.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) { bottomBar }
-            .navigationTitle("MONTHLY RECAP")
+            .navigationTitle(period.navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(DCColor.background, for: .navigationBar)
             .toolbar {
@@ -78,6 +97,15 @@ struct RecapView: View {
         .onChange(of: showStamps) { _, _ in discardResult() }
         .onChange(of: transitionRaw) { _, _ in discardResult() }
         .onChange(of: audioRaw) { _, _ in discardResult() }
+        .task {
+            guard autoMake, !didAutoMake else { return }
+            didAutoMake = true
+            AutoRecapSettings.markSeen(period)
+            await AutoRecapScheduler.reschedule(recordedDays: Set(store.cuts.map(\.day)))
+            // 화면이 다 뜬 뒤에 만든다
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if result == nil, busyMessage == nil { await make() }
+        }
         .sheet(item: $shareOutput) { output in
             DCShareSheet(items: [output.url])
                 .ignoresSafeArea()
@@ -104,19 +132,39 @@ struct RecapView: View {
         let count = items.count
         let seconds = StoryExporter.estimatedSeconds(items, settings: settings)
         return VStack(alignment: .leading, spacing: DCSpacing.s) {
-            Text(month.title)
-                .font(DCFont.monthTitle)
-                .foregroundStyle(DCColor.textPrimary)
-                .accessibilityValue(L10n.monthYear(month))
-                .accessibilityIdentifier("recap.month")
+            if let month = period.month {
+                Text(month.title)
+                    .font(DCFont.monthTitle)
+                    .foregroundStyle(DCColor.textPrimary)
+                    .accessibilityValue(L10n.monthYear(month))
+                    .accessibilityIdentifier("recap.month")
+            } else {
+                Text(period.title)
+                    .font(DCFont.monthTitle)
+                    .foregroundStyle(DCColor.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .accessibilityIdentifier("recap.period")
+            }
             HStack(spacing: DCSpacing.s) {
                 DCBadge(text: count == 1 ? "1 CUT" : "\(count) CUTS")
                 DCBadge(text: L10n.f("약 %.0f초 · 9:16", seconds.rounded(.up)), filled: false)
             }
-            if month == CutMonth.current() {
-                Text(L10n.s("지금까지 모인 컷으로 만들어요. 월말에 다시 만들면 새 컷까지 들어가요."))
+            if let month = period.month {
+                if month == CutMonth.current() {
+                    Text(L10n.s("지금까지 모인 컷으로 만들어요. 월말에 다시 만들면 새 컷까지 들어가요."))
+                        .font(DCFont.caption)
+                        .foregroundStyle(DCColor.textTertiary)
+                }
+            } else if period.contains(CutDay.today()) {
+                Text(L10n.s("지금까지 모인 컷으로 만들어요. 기간이 끝난 뒤 다시 만들면 새 컷까지 들어가요."))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textTertiary)
+            } else if count == 0 {
+                Text(L10n.s("이 기간에는 남긴 컷이 없어요."))
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textTertiary)
+                    .accessibilityIdentifier("recap.emptyPeriod")
             }
         }
     }
@@ -194,7 +242,7 @@ struct RecapView: View {
         discardResult()
         busyMessage = L10n.f("%lld컷을 9:16 영상으로 잇는 중…", items.count)
         do {
-            let output = try await StoryExporter.exportRecap(month: month, items: items, settings: settings)
+            let output = try await StoryExporter.exportRecap(period: period, items: items, settings: settings)
             result = output
             let looping = LoopingPlayer(url: output.url)
             player = looping
