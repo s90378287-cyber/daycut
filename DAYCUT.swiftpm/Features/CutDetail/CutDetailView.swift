@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 캘린더에서 기록이 있는 날을 누르면 보이는 화면:
-/// 그날의 9:16 컷(스탬프 포함), 종목, 스탬프 바꾸기, 9:16 저장/공유, 다시 남기기, 삭제
+/// 그날의 9:16 컷(스탬프 포함), 종목, 한 줄 메모, 스탬프 바꾸기, 9:16 저장/공유, 다시 남기기, 삭제
 struct CutDetailView: View {
     @Environment(CutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -39,6 +39,9 @@ struct CutDetailView: View {
                         .accessibilityIdentifier("detail.canvas")
 
                     info
+                    CutMemoCard(memo: current.memo) { text in
+                        try store.updateMemo(text, for: current)
+                    }
                     actions
                 }
                 .padding(.horizontal, DCSpacing.screen)

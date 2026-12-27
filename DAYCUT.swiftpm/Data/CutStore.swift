@@ -116,6 +116,8 @@ final class CutStore {
             media: media,
             category: draft.category,
             stamps: draft.stamps,
+            // 같은 날 다시 남겨도 그날의 한 줄 메모는 남긴다 (사진 · 영상만 바뀐다)
+            memo: previous?.memo,
             createdAt: previous?.createdAt ?? now,
             updatedAt: now
         )
@@ -142,6 +144,19 @@ final class CutStore {
         guard let index = cuts.firstIndex(where: { $0.id == cut.id }) else { return }
         var updated = cuts
         updated[index].stamps = stamps
+        updated[index].updatedAt = Date()
+        try repository.saveAll(updated)
+        cuts = updated
+    }
+
+    /// 이미 남긴 컷의 한 줄 메모만 바꾼다. 앞뒤 공백을 지우고 80자까지 남기며, 빈 글자면 메모를 지운다.
+    func updateMemo(_ memo: String?, for cut: WorkoutCut) throws {
+        guard canSave, let repository else { throw StoreError.storageUnavailable }
+        guard let index = cuts.firstIndex(where: { $0.id == cut.id }) else { return }
+        let cleaned = WorkoutCut.cleanedMemo(memo)
+        guard cuts[index].memo != cleaned else { return }
+        var updated = cuts
+        updated[index].memo = cleaned
         updated[index].updatedAt = Date()
         try repository.saveAll(updated)
         cuts = updated

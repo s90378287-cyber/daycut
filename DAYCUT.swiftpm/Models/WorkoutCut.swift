@@ -16,8 +16,22 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
     ///
     /// 예전 파일은 `stamp`(1개)로 저장돼 있다 → 읽을 때 1개짜리 배열로 바꾼다. 새로 쓸 때는 `stamps` 만 쓴다.
     var stamps: [StampSelection]
+    /// 한 줄 메모 (컷 상세에서 쓴다, 선택). 1.1 에서 추가 — 예전 파일에는 없고 그대로 읽힌다.
+    /// 카드 · 월간 영상에는 그리지 않는다. 저장은 `CutStore.updateMemo` 로만 (다듬기 · 길이 제한).
+    var memo: String?
     var createdAt: Date
     var updatedAt: Date
+
+    /// 한 줄 메모 최대 글자 수
+    static let memoLimit = 80
+
+    /// 메모를 앞뒤 공백 없이 · 최대 글자 수까지로 다듬는다. 남는 글자가 없으면 nil.
+    static func cleanedMemo(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return String(trimmed.prefix(memoLimit)).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     init(
         id: UUID = UUID(),
@@ -25,6 +39,7 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         media: CutMedia,
         category: WorkoutCategory? = nil,
         stamps: [StampSelection] = [],
+        memo: String? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -33,12 +48,13 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         self.media = media
         self.category = category
         self.stamps = stamps
+        self.memo = memo
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, day, media, category, stamps, createdAt, updatedAt
+        case id, day, media, category, stamps, memo, createdAt, updatedAt
         /// 예전 단일 스탬프 (읽기 전용)
         case stamp
     }
@@ -56,6 +72,8 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         } else {
             stamps = []
         }
+        // 1.1 이전 파일에는 없다. 모르는 형식이면 메모만 비우고 컷은 읽는다.
+        memo = (try? container.decodeIfPresent(String.self, forKey: .memo)).flatMap { $0 }
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
@@ -67,6 +85,7 @@ struct WorkoutCut: Identifiable, Codable, Hashable {
         try container.encode(media, forKey: .media)
         try container.encodeIfPresent(category, forKey: .category)
         try container.encode(stamps, forKey: .stamps)
+        try container.encodeIfPresent(memo, forKey: .memo)
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
     }
