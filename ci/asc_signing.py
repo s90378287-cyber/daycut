@@ -114,7 +114,7 @@ def find_or_create_bundle_id(identifier: str, name: str) -> str:
 
 def ensure_capability(bundle_id: str, identifier: str, capability: str) -> None:
     """App ID 에 기능(APP_GROUPS · HEALTHKIT …)을 켠다 (이미 켜져 있으면 그대로)."""
-    status, result = call("GET", f"/bundleIds/{bundle_id}/bundleIdCapabilities?limit=200")
+    status, result = call("GET", f"/bundleIds/{bundle_id}/bundleIdCapabilities")
     if status != 200:
         sys.exit(f"{identifier} 기능 조회 실패 ({status}): {describe(result)}")
     if any(c["attributes"].get("capabilityType") == capability for c in result.get("data", [])):
