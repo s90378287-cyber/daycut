@@ -1,39 +1,68 @@
 import SwiftUI
 
+/// 테마 하나의 색 토큰 묶음. 앱 화면은 지금 테마로 만든 `DCColor`, 위젯은 앱이 넘긴 테마(`WidgetSnapshot.theme`)로 만든다.
+/// 위젯 확장도 이 파일을 컴파일한다 → 앱 전용 타입을 쓰지 않는다.
+struct DCPalette {
+    let theme: AppTheme
+    private var palette: AppTheme.Palette { theme.palette }
+
+    /// 앱 바탕
+    var background: Color { Color(palette.background) }
+    /// 카드 · 빈 날짜 칸
+    var surface: Color { Color(palette.surface) }
+    /// 한 단계 다른 면 (꺼진 버튼 바탕 등)
+    var surfaceRaised: Color { Color(palette.surfaceRaised) }
+    /// 구분선
+    var line: Color { Color(palette.textPrimary).opacity(palette.lineOpacity) }
+    /// 기본 글자
+    var textPrimary: Color { Color(palette.textPrimary) }
+    /// 보조 글자
+    var textSecondary: Color { Color(palette.textPrimary).opacity(palette.textSecondaryOpacity) }
+    /// 흐린 글자 (아직 오지 않은 날 등)
+    var textTertiary: Color { Color(palette.textPrimary).opacity(palette.textTertiaryOpacity) }
+    /// 포인트 — 주요 버튼 · 오늘 표시 · 배지 · 선택된 칩 (바탕으로 쓴다)
+    var accent: Color { Color(theme.accentRGB) }
+    /// 포인트 위 글자 (포인트 밝기에 따라 검정 · 흰색 자동)
+    var onAccent: Color { Color(theme.onAccentRGB) }
+    /// 바탕 위 글자 · 아이콘으로 쓰는 포인트 (라이트 바탕에서 밝은 포인트는 어둡게 보정)
+    var accentInk: Color { Color(theme.accentInkRGB) }
+    /// SwiftUI 색 모드 (다크 · 라이트)
+    var colorScheme: ColorScheme { theme.mode == .dark ? .dark : .light }
+}
+
 /// DAYCUT 색 토큰. 바탕 · 글자는 배경 모드(다크 · 라이트), 포인트 색은 사용자가 고른 테마(`ThemeStore`)를 따른다.
 /// 화면 코드에서 색을 직접 쓰지 않고 이 토큰만 쓴다.
 /// 화면 body 에서 읽으면 테마가 바뀔 때 (Observation) 바로 다시 그려진다.
 enum DCColor {
-    private static var theme: AppTheme { ThemeStore.shared.theme }
-    private static var palette: AppTheme.Palette { theme.palette }
+    private static var current: DCPalette { DCPalette(theme: ThemeStore.shared.theme) }
 
     /// 앱 바탕
-    static var background: Color { Color(palette.background) }
+    static var background: Color { current.background }
     /// 카드 · 빈 날짜 칸
-    static var surface: Color { Color(palette.surface) }
+    static var surface: Color { current.surface }
     /// 한 단계 다른 면 (꺼진 버튼 바탕 등)
-    static var surfaceRaised: Color { Color(palette.surfaceRaised) }
+    static var surfaceRaised: Color { current.surfaceRaised }
     /// 구분선
-    static var line: Color { Color(palette.textPrimary).opacity(palette.lineOpacity) }
+    static var line: Color { current.line }
     /// 기본 글자
-    static var textPrimary: Color { Color(palette.textPrimary) }
+    static var textPrimary: Color { current.textPrimary }
     /// 보조 글자
-    static var textSecondary: Color { Color(palette.textPrimary).opacity(palette.textSecondaryOpacity) }
+    static var textSecondary: Color { current.textSecondary }
     /// 흐린 글자 (아직 오지 않은 날 등)
-    static var textTertiary: Color { Color(palette.textPrimary).opacity(palette.textTertiaryOpacity) }
+    static var textTertiary: Color { current.textTertiary }
     /// 포인트 — 주요 버튼 · 오늘 표시 · 배지 · 선택된 칩 (바탕으로 쓴다)
-    static var accent: Color { Color(theme.accentRGB) }
+    static var accent: Color { current.accent }
     /// 포인트 위 글자 (포인트 밝기에 따라 검정 · 흰색 자동)
-    static var onAccent: Color { Color(theme.onAccentRGB) }
+    static var onAccent: Color { current.onAccent }
     /// 바탕 위 글자 · 아이콘으로 쓰는 포인트 (라이트 바탕에서 밝은 포인트는 어둡게 보정)
-    static var accentInk: Color { Color(theme.accentInkRGB) }
+    static var accentInk: Color { current.accentInk }
     /// 경고 · 오류 안내
     static let warning = Color(red: 1.0, green: 0.42, blue: 0.29)
     /// 스탬프 흰색 · 검정
     static let stampWhite = Color.white
     static let stampBlack = Color(red: 0.04, green: 0.04, blue: 0.04)
     /// SwiftUI 색 모드 (다크 · 라이트)
-    static var colorScheme: ColorScheme { theme.mode == .dark ? .dark : .light }
+    static var colorScheme: ColorScheme { current.colorScheme }
 }
 
 extension Color {

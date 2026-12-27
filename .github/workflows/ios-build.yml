@@ -240,6 +240,19 @@ jobs:
             if [ -f "$UIAPP/$f" ]; then echo "$f: OK"; else echo "::error::$f 가 앱 번들에 없어요"; BUNDLE_OK=0; fi
           done
           plutil -p "$UIAPP/en.lproj/InfoPlist.strings" 2>/dev/null || true
+          # 위젯 확장(DAYCUTWidget): 앱 안 PlugIns 에 컴파일되어 들어갔는지 · 번들 ID · URL scheme daycut (위젯 화면 자체는 시뮬레이터에서 검사하지 않는다)
+          WIDGET="$UIAPP/PlugIns/DAYCUTWidget.appex"
+          if [ -d "$WIDGET" ]; then
+            WIDGET_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$WIDGET/Info.plist" 2>/dev/null || true)
+            echo "Widget: $WIDGET_ID · $(/usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$WIDGET/Info.plist" 2>/dev/null || echo 'no NSExtension')"
+            [ "$WIDGET_ID" = "com.hanwool.daycut.widget" ] || { echo "::error::위젯 번들 ID 가 com.hanwool.daycut.widget 이 아니에요: $WIDGET_ID"; BUNDLE_OK=0; }
+            ls "$WIDGET"/*.lproj 2>/dev/null | head -4 || true
+          else
+            echo "::error::PlugIns/DAYCUTWidget.appex 가 UI 테스트 앱 번들에 없어요"; ls -la "$UIAPP/PlugIns" 2>/dev/null || true; BUNDLE_OK=0
+          fi
+          SCHEME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:0:CFBundleURLSchemes:0" "$UIAPP/Info.plist" 2>/dev/null || true)
+          echo "URL scheme: $SCHEME"
+          [ "$SCHEME" = "daycut" ] || { echo "::error::URL scheme daycut 이 Info.plist 에 없어요"; BUNDLE_OK=0; }
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/uitest.log"
           [ "$BUNDLE_OK" = 1 ]
 
@@ -312,7 +325,7 @@ jobs:
                    "stamp-frame-editorial": "프레임 · 에디토리얼", "stamp-frame-sportsData": "프레임 · 스포츠 데이터",
                    "stamp-frame-retroFilm": "프레임 · 레트로 필름",
                    "detail-memo-edit": "한 줄 메모 쓰기", "settings": "설정 시트", "settings-permission": "알림 권한 묻기",
-                   "settings-denied": "권한 거부 안내",
+                   "settings-denied": "권한 거부 안내", "deeplink-add": "위젯 주소 daycut://add → 기록 추가",
                    "zz-fail": "실패 순간"}
           steps = []
           for f in sorted(glob.glob("uitest/*.png")):

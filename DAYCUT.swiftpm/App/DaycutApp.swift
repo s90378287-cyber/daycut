@@ -20,6 +20,8 @@ struct DaycutApp: App {
         WindowGroup {
             ThemedRoot {
                 HomeView()
+                    // 위젯 요약(App Group): 컷이 바뀔 때 · 앱 활성화 · 날짜 변경 · 테마/언어 변경 때 다시 쓴다
+                    .modifier(WidgetSyncModifier())
             }
             .environment(store)
         }

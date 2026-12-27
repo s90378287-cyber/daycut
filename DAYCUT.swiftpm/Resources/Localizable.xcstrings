@@ -189,6 +189,17 @@
         }
       }
     },
+    "DAYCUT · %lld일 연속": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DAYCUT · %lld DAY STREAK"
+          }
+        }
+      }
+    },
     "DAYCUT 워터마크": {
       "extractionState": "manual",
       "localizations": {
@@ -2323,6 +2334,28 @@
         }
       }
     },
+    "연속": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "STREAK"
+          }
+        }
+      }
+    },
+    "연속 기록 없음": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No streak yet"
+          }
+        }
+      }
+    },
     "영상 길이를 읽지 못했어요. 다른 영상을 골라 주세요.": {
       "extractionState": "manual",
       "localizations": {
@@ -2422,6 +2455,39 @@
         }
       }
     },
+    "오늘 남긴 컷과 연속 기록을 보여 줘요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows today's cut and your streak."
+          }
+        }
+      }
+    },
+    "오늘 아직 안 남겼어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not recorded today"
+          }
+        }
+      }
+    },
+    "오늘 완료": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done today"
+          }
+        }
+      }
+    },
     "오늘 운동 한 줄 (선택)": {
       "extractionState": "manual",
       "localizations": {
@@ -2461,7 +2527,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today's cut"
+            "value": "Today's Cut"
           }
         }
       }
