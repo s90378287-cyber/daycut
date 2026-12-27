@@ -56,6 +56,7 @@ enum DebugSelfTest {
             ("theme", themeChecks),
             ("localization", localizationChecks),
             ("frameStamps", frameStampChecks),
+            ("habits", habitChecks),
         ]
         for (name, check) in syncChecks {
             record(name, check())

@@ -52,7 +52,9 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(recap.exists, "이번 달 영상 미리보기 배너가 없어요")
         if cutCount() == 0 {
             XCTAssertFalse(recap.isEnabled, "컷이 없는데 결산 배너가 눌려요")
+            XCTAssertFalse(element("home.streak").exists, "기록이 없는데 연속 기록 배지가 보여요")
         }
+        XCTAssertTrue(element("home.settings").exists, "홈에 설정(톱니) 버튼이 없어요")
 
         XCTAssertFalse(element("home.nextMonth").isEnabled, "이번 달에서 다음 달로 갈 수 있어요")
         XCTAssertTrue(element("calendar.day.\(Self.todayKey())").exists, "캘린더에 오늘 칸이 없어요")
@@ -367,6 +369,8 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("home.addCutButton").waitForExistence(timeout: 60), "저장 후 홈으로 돌아오지 않았어요")
         XCTAssertTrue(waitForLabelContaining(todayCell, "기록 있음", timeout: 60), "오늘 칸에 기록이 없어요: \(todayCell.label)")
         XCTAssertEqual(cutCount(), startCount + 1, "컷 수가 1 늘지 않았어요")
+        // 오늘 남겼으니 연속 기록이 보인다 (오늘부터 센다)
+        XCTAssertTrue(waitForLabelContaining(element("home.streak"), "일 연속", timeout: 15), "저장 후 연속 기록 배지가 없어요")
         shot("home-saved")
 
         // 앱을 완전히 껐다 켜도 남아 있는지
@@ -422,11 +426,59 @@ final class DaycutUITests: XCTestCase {
         element("stamp.back").tap()
         XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "스탬프 화면에서 상세로 돌아오지 않았어요")
         XCTAssertFalse(app.alerts["저장하지 않고 나갈까요?"].exists, "바꾼 것이 없는데 나가기 확인이 떴어요")
+        // 한 줄 메모: 눌러서 쓰고 저장하면 상세에 보인다 (카드 · 영상에는 그리지 않는다)
+        let memo = element("detail.memo")
+        XCTAssertTrue(memo.waitForExistence(timeout: 15), "상세에 한 줄 메모 칸이 없어요")
+        memo.tap()
+        let memoField = element("detail.memoField")
+        XCTAssertTrue(memoField.waitForExistence(timeout: 15), "메모 입력칸이 열리지 않았어요")
+        if (memoField.value(forKey: "hasKeyboardFocus") as? Bool) != true { memoField.tap() }
+        memoField.typeText("하체 끝")
+        shot("detail-memo-edit")
+        element("detail.memoSave").tap()
+        XCTAssertTrue(waitForLabelContaining(memo, "하체 끝", timeout: 15), "저장한 메모가 상세에 보이지 않아요: \(memo.label)")
         shot("detail")
         deleteFromDetail()
         XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 없음", timeout: 15), "삭제해도 오늘 칸에 기록이 남아 있어요")
         XCTAssertEqual(cutCount(), startCount, "삭제 후 컷 수가 그대로예요")
         shot("home-deleted")
+    }
+
+    // MARK: - 설정 (오늘의 컷 알림)
+
+    func testGSettingsReminder() throws {
+        app.launch()
+        let settings = element("home.settings")
+        XCTAssertTrue(settings.waitForExistence(timeout: 30), "홈에 설정 버튼이 없어요")
+        settings.tap()
+        let toggle = element("settings.reminderToggle")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "설정 시트가 열리지 않았어요")
+        // 기본은 꺼짐 · 20:00, 켜기 전에는 권한을 묻지 않는다
+        XCTAssertEqual(toggle.value as? String, "0", "오늘의 컷 알림이 기본으로 켜져 있어요")
+        XCTAssertTrue(element("settings.reminderTime").exists, "알림 시각 선택이 없어요")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "켜지도 않았는데 알림 권한을 물어요")
+        shot("settings")
+
+        // 켜면 권한을 묻는다 → [허용 안 함] 이면 꺼진 채로 돌아오고 설정 앱 안내가 보인다
+        // SwiftUI 토글은 글자 쪽을 눌러도 바뀌지 않을 수 있어 스위치(오른쪽 끝)를 누른다
+        let innerSwitch = toggle.switches.firstMatch
+        if innerSwitch.exists {
+            innerSwitch.tap()
+        } else {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deny = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["허용 안 함", "Don’t Allow", "Don't Allow"])).firstMatch
+        if deny.waitForExistence(timeout: 20) {
+            shot("settings-permission")
+            deny.tap()
+        }
+        XCTAssertTrue(element("settings.deniedNotice").waitForExistence(timeout: 20), "권한을 거부했는데 안내가 없어요")
+        XCTAssertTrue(waitFor { (toggle.value as? String) == "0" }, "권한을 거부했는데 알림이 켜져 있어요")
+        XCTAssertTrue(element("settings.openSystemSettings").exists, "설정 열기 버튼이 없어요")
+        shot("settings-denied")
+        element("settings.done").tap()
+        XCTAssertTrue(waitFor { !toggle.exists }, "설정 시트가 닫히지 않았어요")
     }
 
     // MARK: - 앱 테마

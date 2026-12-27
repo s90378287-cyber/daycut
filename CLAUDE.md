@@ -14,6 +14,7 @@
   - 컷의 스탬프는 `stamps` 배열(순서 = 레이어, 뒤가 위)이다. 예전 파일의 단일 `stamp` 키는 읽을 때 1개짜리 배열로 바꾸고(`WorkoutCut.init(from:)`), 쓸 때는 `stamps` 만 쓴다. `StampSelection` 의 `x` · `y`(0~1 비율 중심) · `scale` · `rotation`(라디안) 이 없으면 예전 모서리(`position`) 자리 · 배율 1 · 회전 0 으로 그린다.
   - 스탬프 색: `tone`(white · black rawValue 그대로)은 남기고, 그 밖의 색(8색 칩 · 직접 고른 색)은 `StampSelection.color`("#RRGGBB")에 넣는다. 이때 `tone` 은 가까운 밝기로 맞춘다(예전 앱 대비). 화이트 · 블랙을 고르면 `color` 를 비운다. 그리는 쪽은 `selection.ink`(`StampInk`) 하나만 쓴다.
   - `StampSelection.customText`(한글 · ENGLISH 스탬프 직접 쓴 문구, 없으면 nil = 기본 문구). 그리기는 `StampPreset.text(for:custom:)` 로만 해서 캔버스 · 카드 · 영상이 같은 글자를 쓴다.
+  - `WorkoutCut.memo`(1.1, 한 줄 메모, 없으면 nil · `decodeIfPresent` / `encodeIfPresent`): 저장은 `CutStore.updateMemo` 로만(앞뒤 공백 정리 · 80자 · 빈 글자는 nil). 같은 날 다시 남겨도 메모는 남긴다. 컷 상세(`CutMemoCard`)에만 보이고 카드 · 월간 영상에는 그리지 않는다.
   - 탭 상단 고정(즐겨찾기)은 컷 파일이 아니라 기기 UserDefaults(`StampPins.storageKey`)에 둔다.
   - `index.json` 을 읽지 못하면 덮어쓰지 않고 저장을 막는다 (`CutStore.storageProblem`). 이 보호를 없애지 않는다.
 - 하루에 한 컷. 같은 날 다시 남기면 확인 후 바꾸고 이전 파일은 지운다.
@@ -24,7 +25,7 @@
 - **Mac 없음.** 클라우드/Windows 에서 Claude Code 로 코드 작성 → GitHub → GitHub Actions(macOS) 로 컴파일 · 시뮬레이터 검사.
 - `.github/workflows/ios-build.yml` (`macos-26-intel`, 작업 150분): `main` push · PR · 수동 실행 때
   1) `DAYCUT.swiftpm` 시뮬레이터 빌드 2) 자체 점검(`-runSelfTest YES`) 3) 화면 캡처 4) UI 테스트 5) `screenshots` 브랜치에 결과 게시.
-- 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, `DebugSelfTestFrames.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
+- 자체 점검(`App/DebugSelfTest.swift`, `DebugSelfTestStory.swift`, `DebugSelfTestFrames.swift`, `DebugSelfTestHabits.swift`, DEBUG 전용)은 임시 폴더에서 날짜 · 스탬프 글자 · 구간 계산, 사진 저장/다시 열기/바꾸기/삭제, 영상 1~3초 자르기(회전 메타데이터 포함), 깨진 기록 파일 보호, 스탬프 그림 위치, 9:16 사진/영상 카드, 월간 결산 영상(길이 · 꽉 채움 · 오버레이 방향)을 픽셀까지 확인한다. 저장 · 영상 처리 코드를 바꾸면 여기에 점검을 더한다.
 - UI 테스트: `ci/project.yml`(XcodeGen, CI 전용)이 같은 앱 소스 + `ci/UITests` 로 Xcode 프로젝트를 만든다.
   **`DAYCUT.swiftpm` 에 새 최상위 폴더를 만들면 `ci/project.yml` sources 에도 추가한다.** UI 테스트가 찾는 accessibilityIdentifier 를 지우거나 바꾸지 않는다.
 - 러너가 느려서 UI 테스트는 최소 15초 폴링(`waitFor`, `waitForLabelContaining`)을 쓰고, 실패한 테스트는 1번 다시 돌린다.
@@ -86,6 +87,8 @@ docs/             개발 지침 원본, 검증 기록
   - 프레임마다 DAYCUT 표기가 있어, 프레임을 붙인 컷에는 기본 워터마크를 얹지 않는다(`StampRenderer.showsDefaultWatermark` — 카드 · 영상 오버레이 · 월간 · 편집 캔버스 공통).
   - 그림 속 글자(`DEC 25, 2026` · `DAY 11` · `TIME` …)는 `FrameFormat` 고정 영어 형식(화면 언어와 무관). 값이 없으면 그 칸은 빠진다. 기록 시각은 `StampContext.time`(그날 남긴 컷의 `createdAt`, `WorkoutCut.recordedTime`), 운동 데이터는 `StampContext.metrics`(`WorkoutMetrics` — 지금은 늘 비어 있음, 추후 HealthKit). 스포츠 데이터 행은 TIME · CALORIES · BPM 중 값 있는 칸만, 셋 다 없으면 DATE · START.
   - `StampPreset.isPro`(프레임 3종 true) + `FeatureFlags.proStampLock`(false): 지금은 PRO 표시만 하고 누구나 고를 수 있다. StoreKit 잠금은 다음 단계.
+- 연속 기록(`Models/Streak.swift`, `StreakCalculator`): 오늘 기록이 있으면 오늘부터, 없으면 어제부터 센다. 홈 `home.streak`(0이면 숨김).
+- 오늘의 컷 알림(`Services/ReminderScheduler.swift`, 설정 시트 `Features/Settings/SettingsSheet.swift` · 홈 톱니 `home.settings`): 기본 꺼짐 · 20:00(UserDefaults `reminder.enabled` · `reminder.hour` · `reminder.minute`). 알림 권한은 토글을 켤 때만 묻고, 거부되면 토글을 끄고 설정 앱 열기를 안내한다. 앞으로 7일치를 `daycut.daily-reminder.<yyyy-MM-dd>` 로 예약하되 컷이 있는 날 · 지난 시각은 건너뛰고, 앱 활성화 · 컷 저장/삭제 · 설정 변경 때 `reschedule` 로 다시 맞춘다. 권한이 없으면 예약을 지우기만 한다.
 - 무료 버전 워터마크(`FeatureFlags.exportWatermark`)는 `StampRenderer+Watermark.swift` 의 `drawWatermark` 하나로 내보내기(사진 · 영상 · 월간)와 편집 캔버스 · 컷 상세 미리보기에 같은 자리로 그린다. 자리는 `Watermark.right` · `Watermark.bottom`(스탬프 여백 `Insets` 와 별개).
 - 영상 오버레이는 캔버스 전체 크기 레이어로 얹는다 (`AVVideoCompositionCoreAnimationTool` 좌표 뒤집힘을 피하려고). 위치를 바꾸면 자체 점검의 픽셀 확인이 통과하는지 본다.
 - Swift 언어 모드 5 (`swift-tools-version: 5.9`). 무거운 파일 · 영상 처리는 메인 스레드 밖(`MediaImporter` async)에서 한다.

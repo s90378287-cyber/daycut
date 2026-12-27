@@ -163,6 +163,8 @@ jobs:
           shoot 6-add-cut-en -openAddCut YES -AppleLanguages "(en)" -AppleLocale en_US
           shoot 7-recap-en -openRecap YES -AppleLanguages "(en)" -AppleLocale en_US
           shoot 8-theme-en -openTheme YES -AppleLanguages "(en)" -AppleLocale en_US
+          shoot 9-settings -openSettings YES
+          shoot 10-settings-en -openSettings YES -AppleLanguages "(en)" -AppleLocale en_US
           xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
           ls -la "$OUT"
           echo "$DEVICE ($RUNTIME)" | tr '_' ' ' > "$OUT/device.txt"
@@ -284,7 +286,8 @@ jobs:
               return out
           screens = [("홈 (빈 상태)", "1-home.png"), ("기록 추가", "2-add-cut.png"), ("월간 결산 (빈 상태)", "3-recap.png"),
                      ("테마 · 언어", "4-theme.png"), ("Home (English)", "5-home-en.png"), ("Add cut (English)", "6-add-cut-en.png"),
-                     ("Recap (English)", "7-recap-en.png"), ("Theme · Language (English)", "8-theme-en.png")]
+                     ("Recap (English)", "7-recap-en.png"), ("Theme · Language (English)", "8-theme-en.png"),
+                     ("설정 · 오늘의 컷 알림", "9-settings.png"), ("Settings (English)", "10-settings-en.png")]
           screens = [(t, f) for t, f in screens if os.path.exists(f)]
           sheets = [(t, f) for t, f in [("그래픽 · 날짜 스티커", "sheet-1-graphic.png"), ("종목 스티커", "sheet-2-sport.png"),
                                          ("한글 · ENGLISH · 날짜 글자", "sheet-3-text.png")] if os.path.exists(f)]
@@ -308,6 +311,8 @@ jobs:
                    "en-home-system": "시스템(영어)으로 되돌림",
                    "stamp-frame-editorial": "프레임 · 에디토리얼", "stamp-frame-sportsData": "프레임 · 스포츠 데이터",
                    "stamp-frame-retroFilm": "프레임 · 레트로 필름",
+                   "detail-memo-edit": "한 줄 메모 쓰기", "settings": "설정 시트", "settings-permission": "알림 권한 묻기",
+                   "settings-denied": "권한 거부 안내",
                    "zz-fail": "실패 순간"}
           steps = []
           for f in sorted(glob.glob("uitest/*.png")):
