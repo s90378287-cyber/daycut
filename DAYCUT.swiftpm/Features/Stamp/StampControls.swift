@@ -7,7 +7,7 @@ import SwiftUI
 /// - 선택한 스탬프: 문구 직접 쓰기(한글 · ENGLISH) · 색(8색 + 직접 고르기) · 빠른 위치(네 모서리) · 크기 · 회전 되돌리기
 /// - 상단 고정: 스탬프를 길게 누르거나 [상단 고정] → 그 탭 맨 앞에 (기기에 저장, 모든 컷 공통)
 /// - 프레임(맨 위 줄): 화면 전체 템플릿 3종(에디토리얼 · 스포츠 데이터 · 레트로 필름) 중 하나 또는 없음.
-///   한 컷에 하나, 레이어 맨 앞(맨 아래 겹)에 둔다. PRO 표시만 하고 지금은 누구나 고를 수 있다 (`FeatureFlags.proStampLock`).
+///   한 컷에 하나, 레이어 맨 앞(맨 아래 겹)에 둔다. 지금은 누구나 고를 수 있고, 결제가 없는 동안 PRO 같은 유료 표시는 하지 않는다 (`isPro` · `FeatureFlags.proStampLock` 은 나중 잠금용).
 struct StampControls: View {
     @Binding var stamps: [StampSelection]
     @Binding var selectedID: UUID?
@@ -268,7 +268,7 @@ struct StampControls: View {
         selectedID = stamp.id
     }
 
-    /// 프레임 타일: 9:16 작은 미리보기 + 이름 · 설명 (+ PRO). nil = 프레임 없음.
+    /// 프레임 타일: 9:16 작은 미리보기 + 이름 · 설명. nil = 프레임 없음. (PRO 표시는 하지 않는다 — 인앱 결제 전)
     private func frameButton(_ frame: StampFrame?) -> some View {
         let isSelected = currentFrame == frame
         return Button {
@@ -289,16 +289,6 @@ struct StampControls: View {
                 }
                 .frame(width: Self.frameTileHeight * 9 / 16, height: Self.frameTileHeight)
                 .clipShape(RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous))
-                .overlay(alignment: .top) {
-                    if frame?.isPro == true {
-                        Text(verbatim: "PRO")
-                            .font(DCFont.badge)
-                            .foregroundStyle(DCColor.onAccent)
-                            .padding(.horizontal, DCSpacing.xs)
-                            .background(Capsule().fill(DCColor.accent))
-                            .offset(y: -DCSpacing.xs)
-                    }
-                }
                 Text(frame?.title ?? L10n.s("없음"))
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textPrimary)
@@ -324,7 +314,6 @@ struct StampControls: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(frame.map { "\($0.title), \($0.detail)" } ?? L10n.s("프레임 없음"))
-        .accessibilityValue(Text(verbatim: frame?.isPro == true ? "PRO" : ""))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(frame.map { "stamp.preset.\($0.presetID)" } ?? "stamp.frame.none")
     }
