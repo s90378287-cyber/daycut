@@ -61,8 +61,10 @@ targets:
         NSCameraUsageDescription: 운동한 순간을 바로 찍어 남기려면 카메라 권한이 필요해요.
         NSMicrophoneUsageDescription: 영상을 찍을 때 현장 소리를 함께 남기려면 마이크 권한이 필요해요.
         NSPhotoLibraryAddUsageDescription: DAYCUT 카드와 월간 영상을 사진 앱에 저장하려면 사진 추가 권한이 필요해요.
-        # Apple 건강 읽기 전용 (1.2): 컷 상세에서 "Apple 건강에서 운동 불러오기"를 눌렀을 때만 권한을 묻는다. 쓰기 권한 문구(NSHealthUpdateUsageDescription)는 없다.
+        # Apple 건강 읽기 전용 (1.2): 컷 상세에서 "Apple 건강에서 운동 불러오기"를 눌렀을 때만 권한을 묻는다.
+        # NSHealthUpdateUsageDescription 은 App Store Connect 검증(90683: HealthKit entitlement 가 있으면 필요)용일 뿐, 앱은 쓰기 권한을 요청하지 않는다.
         NSHealthShareUsageDescription: 오늘 한 운동의 시간 · 칼로리 · 심박을 스탬프에 표시하려고 Apple 건강에서 운동 데이터를 읽어요.
+        NSHealthUpdateUsageDescription: DAYCUT은 Apple 건강에 데이터를 저장하지 않으며, 읽기 전용 연동 설정을 위해 필요한 항목이에요.
         UILaunchScreen: {}
         # 위젯이 여는 주소: daycut://add (오늘의 컷 남기기) · daycut://today (오늘 컷 상세)
         CFBundleURLTypes:

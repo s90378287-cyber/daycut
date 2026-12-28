@@ -113,8 +113,11 @@ final class DaycutUITests: XCTestCase {
     // MARK: - 사진 기록 저장 · 유지 · 삭제
 
     func testCPickPhotoSaveRelaunchAndDelete() throws {
+        // 이 테스트는 느린 러너에서 30분 넘게 걸려 자정을 넘길 수 있다. 컷은 처음 누른 날(recordDate)에 남으므로
+        // 날짜 스탬프 · 다시 실행한 뒤의 캘린더 칸은 그 순간의 Date() 가 아니라 이 날짜로 확인한다.
+        let recordDate = Date()
         app.launch()
-        let todayCell = element("calendar.day.\(Self.todayKey())")
+        let todayCell = element("calendar.day.\(Self.todayKey(recordDate))")
         XCTAssertTrue(todayCell.waitForExistence(timeout: 30), "캘린더에 오늘 칸이 없어요")
         if todayCell.label.contains("기록 있음") {
             // 이전 실행이 남긴 기록이 있으면 먼저 지운다 (테스트 기록만 있는 시뮬레이터)
@@ -284,7 +287,7 @@ final class DaycutUITests: XCTestCase {
         let dateLine = DateFormatter()
         dateLine.locale = Locale(identifier: "en_US_POSIX")
         dateLine.dateFormat = "yyyy.MM.dd EEE"
-        let todayLine = dateLine.string(from: Date()).uppercased()
+        let todayLine = dateLine.string(from: recordDate).uppercased()
         XCTAssertTrue(waitForLabelContaining(dateOnly, todayLine, timeout: 15), "날짜만 스탬프에 오늘 날짜가 없어요: \(dateOnly.label)")
         // 날짜 + 종목 (두 줄 배지 양식)
         XCTAssertTrue(element("stamp.preset.date.sport").exists, "날짜 + 종목 스탬프가 없어요")
@@ -292,8 +295,8 @@ final class DaycutUITests: XCTestCase {
         shortDate.locale = Locale(identifier: "en_US_POSIX")
         shortDate.dateFormat = "MMM d"
         let enShort = element("stamp.preset.date.enShort")
-        XCTAssertTrue(waitForLabelContaining(enShort, shortDate.string(from: Date()).uppercased(), timeout: 15), "영문 날짜 스티커가 오늘이 아니에요: \(enShort.label)")
-        let parts = Self.calendar.dateComponents([.month, .day], from: Date())
+        XCTAssertTrue(waitForLabelContaining(enShort, shortDate.string(from: recordDate).uppercased(), timeout: 15), "영문 날짜 스티커가 오늘이 아니에요: \(enShort.label)")
+        let parts = Self.calendar.dateComponents([.month, .day], from: recordDate)
         let korean = element("stamp.preset.date.korean")
         XCTAssertTrue(waitForLabelContaining(korean, "\(parts.month ?? 0)월 \(parts.day ?? 0)일", timeout: 15), "한글 날짜 스티커가 오늘이 아니에요: \(korean.label)")
         let enLong = element("stamp.preset.date.enLong")
@@ -385,7 +388,7 @@ final class DaycutUITests: XCTestCase {
         // 앱을 완전히 껐다 켜도 남아 있는지
         app.terminate()
         app.launch()
-        let relaunchedCell = element("calendar.day.\(Self.todayKey())")
+        let relaunchedCell = element("calendar.day.\(Self.todayKey(recordDate))")
         XCTAssertTrue(relaunchedCell.waitForExistence(timeout: 30))
         XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 있음", timeout: 15), "다시 켜니 기록이 사라졌어요")
         XCTAssertEqual(cutCount(), startCount + 1, "다시 켠 뒤 컷 수가 달라요")
@@ -743,8 +746,8 @@ final class DaycutUITests: XCTestCase {
         return calendar
     }
 
-    private static func todayKey() -> String {
-        let parts = calendar.dateComponents([.year, .month, .day], from: Date())
+    private static func todayKey(_ date: Date = Date()) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
