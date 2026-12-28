@@ -52,6 +52,23 @@
         }
       }
     },
+    "NSHealthUpdateUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DAYCUT does not save data to Apple Health; this key is required by App Store Connect for read-only HealthKit integration."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DAYCUT은 Apple 건강에 데이터를 저장하지 않으며, 읽기 전용 연동 설정을 위해 필요한 항목이에요."
+          }
+        }
+      }
+    },
     "NSMicrophoneUsageDescription": {
       "extractionState": "manual",
       "localizations": {

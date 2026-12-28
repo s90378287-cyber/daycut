@@ -193,8 +193,11 @@ jobs:
           if codesign -d --entitlements :- "$APP/PlugIns/DAYCUTWidget.appex" 2>/dev/null | grep -q "com.apple.developer.healthkit"; then
             echo "::error::위젯에는 HealthKit entitlement 가 없어야 해요"; FAIL=1
           fi
-          /usr/libexec/PlistBuddy -c 'Print :NSHealthShareUsageDescription' "$APP/Info.plist" > /dev/null \
-            || { echo "::error::NSHealthShareUsageDescription 이 Info.plist 에 없어요"; FAIL=1; }
+          # 읽기 문구 + App Store Connect 검증(90683)이 요구하는 NSHealthUpdateUsageDescription (앱은 쓰기 권한을 요청하지 않는다)
+          for KEY in NSHealthShareUsageDescription NSHealthUpdateUsageDescription; do
+            [ -n "$(/usr/libexec/PlistBuddy -c "Print :$KEY" "$APP/Info.plist" 2>/dev/null || true)" ] \
+              || { echo "::error::$KEY 이 Info.plist 에 없거나 비어 있어요"; FAIL=1; }
+          done
           exit $FAIL
 
       - name: Export and upload (automatic Apple Distribution signing)
@@ -221,7 +224,8 @@ jobs:
             exit 0
           fi
           # 업로드 단계(서명 후)에서 실패했다면 수동 서명으로 다시 해도 같은 오류가 나므로 여기서 멈춘다
-          if grep -qE "ITMS-[0-9]+|Upload succeeded|Uploaded package|Validation failed|Error uploading|bundle version must be higher|has already been (used|uploaded)" "$LOG"; then
+          # (App Store Connect 검증 오류 예: "Missing purpose string in Info.plist" · "code = 90683;" · "Progress …: Upload failed.")
+          if grep -qE "ITMS-[0-9]+|Upload succeeded|Uploaded package|Upload failed|[Vv]alidation failed|Error uploading|bundle version must be higher|has already been (used|uploaded)|Missing purpose string|code = [0-9]{5};|The server.s response was" "$LOG"; then
             echo "::error::서명은 됐지만 App Store Connect 업로드에서 실패했어요 (위 로그 확인)"
             exit 1
           fi
