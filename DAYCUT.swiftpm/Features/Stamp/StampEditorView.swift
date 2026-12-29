@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 
 /// 화면 3. DAYCUT 스탬프 편집 (9:16 인증 카드)
 ///
@@ -26,6 +27,9 @@ struct StampEditorView: View {
     @State private var extras: CutExtras
     /// 편집을 시작할 때의 메모 · 운동 데이터 (이것과 다르면 바뀐 내용이 있다)
     @State private var baselineExtras: CutExtras
+    /// 키보드가 올라와 있는지 (메모 · 문구 입력 중). 이때는 미리보기를 줄이고 아래 버튼을 숨겨
+    /// 고르기 칸(입력칸)이 키보드 위에 보일 자리를 남긴다.
+    @State private var isKeyboardVisible = false
     @State private var selectedID: UUID?
     @State private var group: StampPreset.Group
     @State private var player: TrimLoopPlayer?
@@ -76,7 +80,9 @@ struct StampEditorView: View {
                         stamps: $stamps,
                         selectedID: $selectedID,
                         context: liveContext,
-                        height: canvasHeight(available: proxy.size.height)
+                        height: isKeyboardVisible
+                            ? min(DCLayout.stampEditorTypingCanvasHeight, canvasHeight(available: proxy.size.height))
+                            : canvasHeight(available: proxy.size.height)
                     )
                     .padding(.top, DCSpacing.s)
 
@@ -94,7 +100,15 @@ struct StampEditorView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            bottomBar
+            if !isKeyboardVisible {
+                bottomBar
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { isKeyboardVisible = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { isKeyboardVisible = false }
         }
         .background(DCColor.background.ignoresSafeArea())
         .navigationTitle(L10n.s("스탬프"))

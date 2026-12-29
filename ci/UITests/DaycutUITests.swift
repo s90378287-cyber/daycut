@@ -387,7 +387,9 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(waitFor { (editorMemo.value as? String) == "스탬프 메모" }, "스탬프 화면 메모 칸에 쓴 글이 없어요: \(editorMemo.value as? String ?? "")")
         shot("stamp-memo")
 
+        // 입력하는 동안(키보드가 올라와 있을 때)은 미리보기를 줄이고 아래 버튼을 숨긴다 → 키보드를 닫으면 다시 나온다
         let save = element("stamp.save")
+        XCTAssertTrue(save.waitForExistence(timeout: 15), "키보드를 닫아도 저장 버튼이 다시 나오지 않았어요")
         XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")
         save.tap()
 
