@@ -36,7 +36,7 @@ permissions:
 
 jobs:
   upload:
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 60
 
     env:
@@ -49,6 +49,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+
+      - name: Select Xcode 26.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
 
       - name: Xcode version and paths
         run: |
