@@ -30,6 +30,8 @@ struct StampEditorView: View {
     /// 키보드가 올라와 있는지 (메모 · 문구 입력 중). 이때는 미리보기를 줄이고 아래 버튼을 숨겨
     /// 고르기 칸(입력칸)이 키보드 위에 보일 자리를 남긴다.
     @State private var isKeyboardVisible = false
+    /// 키보드가 없을 때의 미리보기 높이. 키보드가 올라와 있는 동안은 이 높이로 그린 채 화면에서만 줄인다
+    @State private var restingCanvasHeight: CGFloat?
     @State private var selectedID: UUID?
     @State private var group: StampPreset.Group
     @State private var player: TrimLoopPlayer?
@@ -74,17 +76,25 @@ struct StampEditorView: View {
         // 아래 버튼을 safeAreaInset 으로 얹으면 스크롤 칸이 그 밑까지 이어져 색 · 위치 버튼이 버튼 뒤에 가려진다.
         VStack(spacing: 0) {
             GeometryReader { proxy in
+                let fitted = canvasHeight(available: proxy.size.height)
+                // 스탬프 그림은 캔버스 크기마다 새로 그린다(StampPieceCache) → 키보드가 오르내릴 때 캔버스 크기를 바꾸면
+                // 애니메이션 내내 다시 그려 화면 스레드가 멈춘다. 키보드가 있는 동안은 원래 크기로 그린 채 화면에서만 줄인다.
+                let drawn = isKeyboardVisible ? (restingCanvasHeight ?? fitted) : fitted
+                let shown = isKeyboardVisible ? min(DCLayout.stampEditorTypingCanvasHeight, drawn) : drawn
                 VStack(spacing: DCSpacing.m) {
                     StampEditCanvas(
                         media: canvasMedia,
                         stamps: $stamps,
                         selectedID: $selectedID,
                         context: liveContext,
-                        height: isKeyboardVisible
-                            ? min(DCLayout.stampEditorTypingCanvasHeight, canvasHeight(available: proxy.size.height))
-                            : canvasHeight(available: proxy.size.height)
+                        height: drawn
                     )
+                    .scaleEffect(shown / drawn, anchor: .top)
+                    .frame(height: shown, alignment: .top)
                     .padding(.top, DCSpacing.s)
+                    .onChange(of: fitted, initial: true) { _, newValue in
+                        if !isKeyboardVisible { restingCanvasHeight = newValue }
+                    }
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: DCSpacing.l) {
