@@ -10,6 +10,11 @@ struct StampEditorExtras: View {
     let day: CutDay
     /// 운동을 가까운 순으로 고를 기준 시각 (컷 기록 시각)
     let referenceTime: Date?
+    /// 메모 칸에 커서가 들어갔다 · 빠졌다 (편집기가 메모 칸을 키보드 위로 올린다)
+    var onMemoFocusChange: (Bool) -> Void = { _ in }
+
+    /// 메모 카드 스크롤 위치 (`ScrollViewReader.scrollTo`)
+    static let memoAnchor = "stamp.memoCard"
 
     @FocusState private var memoFocused: Bool
 
@@ -55,6 +60,10 @@ struct StampEditorExtras: View {
             RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
                 .strokeBorder(memoFocused ? DCColor.accentInk : DCColor.line, lineWidth: 1)
         )
+        .id(Self.memoAnchor)
+        .onChange(of: memoFocused) { _, focused in
+            onMemoFocusChange(focused)
+        }
     }
 
     private var memoText: Binding<String> {

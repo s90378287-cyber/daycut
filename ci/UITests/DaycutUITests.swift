@@ -714,15 +714,23 @@ final class DaycutUITests: XCTestCase {
         target.tap()
     }
 
-    /// 글자 칸을 눌러 키보드 입력을 받을 때까지 맞춘다 (첫 탭이 스크롤 멈춤에 쓰이면 한 번 더 누른다)
+    /// 글자 칸을 눌러 키보드 입력을 받을 때까지 맞춘다.
+    /// 누른 직후에는 키보드가 올라오며 편집기가 화면을 다시 배치한다(미리보기 축소 · 아래 버튼 숨김 · 메모 카드 올리기).
+    /// 그동안 앱 화면 스레드가 바쁠 때 조회(`hasKeyboardFocus` 등)를 하면 XCTest 가 최대 30초 기다리다 실패로 기록하므로,
+    /// 누른 뒤 잠시 앱에 묻지 않고 기다렸다가 키보드 → 커서 순서로 한 번씩만 확인한다. 커서가 없으면 다시 누른다 (최대 3번).
     private func focusTextField(_ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         func hasFocus() -> Bool { (field.value(forKey: "hasKeyboardFocus") as? Bool) == true }
-        tapControl(field, file: file, line: line)
-        for _ in 0..<2 where !hasFocus() {
-            usleep(800_000)
-            if !hasFocus() { field.tap() }
+        let keyboard = app.keyboards.firstMatch
+        for attempt in 1...3 {
+            tapControl(field, file: file, line: line)
+            // 키보드 애니메이션 · 다시 배치가 끝날 때까지 조회하지 않는다
+            sleep(2)
+            if keyboard.waitForExistence(timeout: 20), hasFocus() {
+                return
+            }
+            print("[uitest] focus attempt \(attempt) missed: \(field.identifier)")
         }
-        XCTAssertTrue(waitFor { hasFocus() }, "글자 칸에 입력 커서가 들어가지 않았어요: \(field.identifier)", file: file, line: line)
+        XCTFail("글자 칸에 입력 커서가 들어가지 않았어요: \(field.identifier)", file: file, line: line)
     }
 
     private func deleteFromDetail() {

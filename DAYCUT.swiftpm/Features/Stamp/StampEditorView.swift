@@ -32,6 +32,8 @@ struct StampEditorView: View {
     @State private var isKeyboardVisible = false
     /// 키보드가 없을 때의 미리보기 높이. 키보드가 올라와 있는 동안은 이 높이로 그린 채 화면에서만 줄인다
     @State private var restingCanvasHeight: CGFloat?
+    /// 한 줄 메모 칸에 커서가 있는지 (키보드 위로 메모 카드를 올릴 때 쓴다)
+    @State private var isMemoFocused = false
     @State private var selectedID: UUID?
     @State private var group: StampPreset.Group
     @State private var player: TrimLoopPlayer?
@@ -96,13 +98,31 @@ struct StampEditorView: View {
                         if !isKeyboardVisible { restingCanvasHeight = newValue }
                     }
 
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: DCSpacing.l) {
-                            StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: liveContext)
-                            StampEditorExtras(extras: $extras, day: context.day, referenceTime: context.time)
+                    ScrollViewReader { scroller in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: DCSpacing.l) {
+                                StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: liveContext)
+                                StampEditorExtras(
+                                    extras: $extras,
+                                    day: context.day,
+                                    referenceTime: context.time,
+                                    onMemoFocusChange: { focused in isMemoFocused = focused }
+                                )
+                            }
+                            .padding(.horizontal, DCSpacing.screen)
+                            .padding(.bottom, DCSpacing.l)
                         }
-                        .padding(.horizontal, DCSpacing.screen)
-                        .padding(.bottom, DCSpacing.l)
+                        // 메모 칸은 고르기 칸 맨 아래라 키보드 위로 다 올라오지 않을 수 있다 →
+                        // 키보드가 다 올라온 뒤(고르기 칸 높이가 정해진 뒤) 메모 카드 아래 끝을 고르기 칸 아래 끝에 맞춘다
+                        .onChange(of: isMemoFocused && isKeyboardVisible) { _, show in
+                            guard show else { return }
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(300))
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    scroller.scrollTo(StampEditorExtras.memoAnchor, anchor: .bottom)
+                                }
+                            }
+                        }
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .scrollIndicators(.hidden)
@@ -114,10 +134,14 @@ struct StampEditorView: View {
                 bottomBar
             }
         }
+        // 키보드 알림은 프레임이 바뀔 때마다(예측 막대 · 언어 전환) 여러 번 온다 → 값이 바뀔 때만 상태를 바꿔
+        // 화면을 한 번만 다시 배치한다 (같은 값을 다시 넣어 애니메이션 · 배치를 되풀이하지 않는다)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            guard !isKeyboardVisible else { return }
             withAnimation(.easeOut(duration: 0.2)) { isKeyboardVisible = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            guard isKeyboardVisible else { return }
             withAnimation(.easeOut(duration: 0.2)) { isKeyboardVisible = false }
         }
         .background(DCColor.background.ignoresSafeArea())
