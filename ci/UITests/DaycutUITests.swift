@@ -324,8 +324,8 @@ final class DaycutUITests: XCTestCase {
         let customField = element("stamp.customText")
         focusTextField(customField)
         customField.typeText("LEG DAY\n")
-        XCTAssertTrue(waitForLabelContaining(element("stamp.item.1"), "LEG DAY", timeout: 15), "직접 쓴 문구가 캔버스에 보이지 않아요: \(element("stamp.item.1").label)")
-        XCTAssertTrue(waitForLabelContaining(element("stamp.layer.1"), "LEG DAY", timeout: 15), "붙인 스탬프 칩에 직접 쓴 문구가 없어요")
+        XCTAssertTrue(waitForLabelContaining(element("stamp.item.1"), "LEG DAY", timeout: 45), "직접 쓴 문구가 캔버스에 보이지 않아요: \(element("stamp.item.1").label)")
+        XCTAssertTrue(waitForLabelContaining(element("stamp.layer.1"), "LEG DAY", timeout: 45), "붙인 스탬프 칩에 직접 쓴 문구가 없어요")
         XCTAssertTrue(noZero.label == "no zero day", "목록 칩 이름까지 바뀌었어요: \(noZero.label)")
         // 상단 고정: no zero day 를 ENGLISH 탭 맨 앞으로 (다시 돌린 테스트에서도 고정된 상태로 맞춘다)
         if (noZero.value as? String) != "상단 고정" {

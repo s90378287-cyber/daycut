@@ -32,8 +32,8 @@ struct StampEditorView: View {
     @State private var isKeyboardVisible = false
     /// 키보드가 없을 때의 미리보기 높이. 키보드가 올라와 있는 동안은 이 높이로 그린 채 화면에서만 줄인다
     @State private var restingCanvasHeight: CGFloat?
-    /// 한 줄 메모 칸에 커서가 있는지 (키보드 위로 메모 카드를 올릴 때 쓴다)
-    @State private var isMemoFocused = false
+    /// 커서가 있는 입력칸의 스크롤 위치 (문구 칸 · 한 줄 메모). 키보드가 다 올라온 뒤 이 칸을 키보드 위로 올린다
+    @State private var focusedAnchor: String?
     @State private var selectedID: UUID?
     @State private var group: StampPreset.Group
     @State private var player: TrimLoopPlayer?
@@ -101,25 +101,30 @@ struct StampEditorView: View {
                     ScrollViewReader { scroller in
                         ScrollView {
                             VStack(alignment: .leading, spacing: DCSpacing.l) {
-                                StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: liveContext)
+                                StampControls(
+                                    stamps: $stamps, selectedID: $selectedID, group: $group, context: liveContext,
+                                    onCustomTextFocusChange: { focused in setFocus(StampCustomTextField.anchor, focused) }
+                                )
                                 StampEditorExtras(
                                     extras: $extras,
                                     day: context.day,
                                     referenceTime: context.time,
-                                    onMemoFocusChange: { focused in isMemoFocused = focused }
+                                    onMemoFocusChange: { focused in setFocus(StampEditorExtras.memoAnchor, focused) }
                                 )
                             }
                             .padding(.horizontal, DCSpacing.screen)
                             .padding(.bottom, DCSpacing.l)
                         }
-                        // 메모 칸은 고르기 칸 맨 아래라 키보드 위로 다 올라오지 않을 수 있다 →
-                        // 키보드가 다 올라온 뒤(고르기 칸 높이가 정해진 뒤) 메모 카드 아래 끝을 고르기 칸 아래 끝에 맞춘다
-                        .onChange(of: isMemoFocused && isKeyboardVisible) { _, show in
-                            guard show else { return }
+                        // 키보드가 올라오면 미리보기가 줄고 아래 버튼이 숨으며 고르기 칸이 다시 배치된다. 이때 시스템의
+                        // "커서 칸 보이게 하기" 스크롤이 어긋나 입력칸이 고르기 칸 위로 밀려 보이지 않을 수 있다 →
+                        // 키보드가 다 올라온 뒤(배치가 정해진 뒤) 커서가 있는 칸의 아래 끝을 고르기 칸 아래 끝(키보드 바로 위)에 맞춘다.
+                        .onChange(of: isKeyboardVisible ? focusedAnchor : nil) { _, anchor in
+                            guard let anchor else { return }
                             Task { @MainActor in
                                 try? await Task.sleep(for: .milliseconds(300))
+                                guard isKeyboardVisible, focusedAnchor == anchor else { return }
                                 withAnimation(.easeOut(duration: 0.2)) {
-                                    scroller.scrollTo(StampEditorExtras.memoAnchor, anchor: .bottom)
+                                    scroller.scrollTo(anchor, anchor: .bottom)
                                 }
                             }
                         }
@@ -193,6 +198,15 @@ struct StampEditorView: View {
             Button(L10n.s("확인"), role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    /// 입력칸 커서 변화 → 커서가 있는 칸 기억 (빠질 때는 그 칸일 때만 지운다: 다른 칸으로 옮길 때 순서가 섞여도 맞게)
+    private func setFocus(_ anchor: String, _ focused: Bool) {
+        if focused {
+            focusedAnchor = anchor
+        } else if focusedAnchor == anchor {
+            focusedAnchor = nil
         }
     }
 
