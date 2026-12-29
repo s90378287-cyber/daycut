@@ -1,6 +1,5 @@
 import AVFoundation
 import SwiftUI
-import UIKit
 
 /// 화면 3. DAYCUT 스탬프 편집 (9:16 인증 카드)
 ///
@@ -27,13 +26,6 @@ struct StampEditorView: View {
     @State private var extras: CutExtras
     /// 편집을 시작할 때의 메모 · 운동 데이터 (이것과 다르면 바뀐 내용이 있다)
     @State private var baselineExtras: CutExtras
-    /// 키보드가 올라와 있는지 (메모 · 문구 입력 중). 이때는 미리보기를 줄이고 아래 버튼을 숨겨
-    /// 고르기 칸(입력칸)이 키보드 위에 보일 자리를 남긴다.
-    @State private var isKeyboardVisible = false
-    /// 키보드가 없을 때의 미리보기 높이. 키보드가 올라와 있는 동안은 이 높이로 그린 채 화면에서만 줄인다
-    @State private var restingCanvasHeight: CGFloat?
-    /// 커서가 있는 입력칸의 스크롤 위치 (문구 칸 · 한 줄 메모). 키보드가 다 올라온 뒤 이 칸을 키보드 위로 올린다
-    @State private var focusedAnchor: String?
     @State private var selectedID: UUID?
     @State private var group: StampPreset.Group
     @State private var player: TrimLoopPlayer?
@@ -78,56 +70,23 @@ struct StampEditorView: View {
         // 아래 버튼을 safeAreaInset 으로 얹으면 스크롤 칸이 그 밑까지 이어져 색 · 위치 버튼이 버튼 뒤에 가려진다.
         VStack(spacing: 0) {
             GeometryReader { proxy in
-                let fitted = canvasHeight(available: proxy.size.height)
-                // 스탬프 그림은 캔버스 크기마다 새로 그린다(StampPieceCache) → 키보드가 오르내릴 때 캔버스 크기를 바꾸면
-                // 애니메이션 내내 다시 그려 화면 스레드가 멈춘다. 키보드가 있는 동안은 원래 크기로 그린 채 화면에서만 줄인다.
-                let drawn = isKeyboardVisible ? (restingCanvasHeight ?? fitted) : fitted
-                let shown = isKeyboardVisible ? min(DCLayout.stampEditorTypingCanvasHeight, drawn) : drawn
                 VStack(spacing: DCSpacing.m) {
                     StampEditCanvas(
                         media: canvasMedia,
                         stamps: $stamps,
                         selectedID: $selectedID,
                         context: liveContext,
-                        height: drawn
+                        height: canvasHeight(available: proxy.size.height)
                     )
-                    .scaleEffect(shown / drawn, anchor: .top)
-                    .frame(height: shown, alignment: .top)
                     .padding(.top, DCSpacing.s)
-                    .onChange(of: fitted, initial: true) { _, newValue in
-                        if !isKeyboardVisible { restingCanvasHeight = newValue }
-                    }
 
-                    ScrollViewReader { scroller in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: DCSpacing.l) {
-                                StampControls(
-                                    stamps: $stamps, selectedID: $selectedID, group: $group, context: liveContext,
-                                    onCustomTextFocusChange: { focused in setFocus(StampCustomTextField.anchor, focused) }
-                                )
-                                StampEditorExtras(
-                                    extras: $extras,
-                                    day: context.day,
-                                    referenceTime: context.time,
-                                    onMemoFocusChange: { focused in setFocus(StampEditorExtras.memoAnchor, focused) }
-                                )
-                            }
-                            .padding(.horizontal, DCSpacing.screen)
-                            .padding(.bottom, DCSpacing.l)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: DCSpacing.l) {
+                            StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: liveContext)
+                            StampEditorExtras(extras: $extras, day: context.day, referenceTime: context.time)
                         }
-                        // 키보드가 올라오면 미리보기가 줄고 아래 버튼이 숨으며 고르기 칸이 다시 배치된다. 이때 시스템의
-                        // "커서 칸 보이게 하기" 스크롤이 어긋나 입력칸이 고르기 칸 위로 밀려 보이지 않을 수 있다 →
-                        // 키보드가 다 올라온 뒤(배치가 정해진 뒤) 커서가 있는 칸의 아래 끝을 고르기 칸 아래 끝(키보드 바로 위)에 맞춘다.
-                        .onChange(of: isKeyboardVisible ? focusedAnchor : nil) { _, anchor in
-                            guard let anchor else { return }
-                            Task { @MainActor in
-                                try? await Task.sleep(for: .milliseconds(300))
-                                guard isKeyboardVisible, focusedAnchor == anchor else { return }
-                                withAnimation(.easeOut(duration: 0.2)) {
-                                    scroller.scrollTo(anchor, anchor: .bottom)
-                                }
-                            }
-                        }
+                        .padding(.horizontal, DCSpacing.screen)
+                        .padding(.bottom, DCSpacing.l)
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .scrollIndicators(.hidden)
@@ -135,19 +94,7 @@ struct StampEditorView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            if !isKeyboardVisible {
-                bottomBar
-            }
-        }
-        // 키보드 알림은 프레임이 바뀔 때마다(예측 막대 · 언어 전환) 여러 번 온다 → 값이 바뀔 때만 상태를 바꿔
-        // 화면을 한 번만 다시 배치한다 (같은 값을 다시 넣어 애니메이션 · 배치를 되풀이하지 않는다)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            guard !isKeyboardVisible else { return }
-            withAnimation(.easeOut(duration: 0.2)) { isKeyboardVisible = true }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            guard isKeyboardVisible else { return }
-            withAnimation(.easeOut(duration: 0.2)) { isKeyboardVisible = false }
+            bottomBar
         }
         .background(DCColor.background.ignoresSafeArea())
         .navigationTitle(L10n.s("스탬프"))
@@ -198,15 +145,6 @@ struct StampEditorView: View {
             Button(L10n.s("확인"), role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
-        }
-    }
-
-    /// 입력칸 커서 변화 → 커서가 있는 칸 기억 (빠질 때는 그 칸일 때만 지운다: 다른 칸으로 옮길 때 순서가 섞여도 맞게)
-    private func setFocus(_ anchor: String, _ focused: Bool) {
-        if focused {
-            focusedAnchor = anchor
-        } else if focusedAnchor == anchor {
-            focusedAnchor = nil
         }
     }
 

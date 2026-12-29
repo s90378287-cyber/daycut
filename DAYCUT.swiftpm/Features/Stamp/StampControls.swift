@@ -13,8 +13,6 @@ struct StampControls: View {
     @Binding var selectedID: UUID?
     @Binding var group: StampPreset.Group
     let context: StampContext
-    /// 문구 칸에 커서가 들어갔다 · 빠졌다 (편집기가 그 칸을 키보드 위로 올린다)
-    var onCustomTextFocusChange: (Bool) -> Void = { _ in }
 
     /// 상단 고정한 스탬프 id (`StampPins` 형식)
     @AppStorage(StampPins.storageKey) private var pinnedRaw = ""
@@ -79,7 +77,7 @@ struct StampControls: View {
 
             if let preset = selectedPreset, preset.allowsCustomText {
                 section(L10n.s("문구"), detail: L10n.f("최대 %lld자 · 비우면 기본 문구예요", StampSelection.customTextLimit)) {
-                    StampCustomTextField(placeholder: preset.text(for: context), text: customTextBinding, onFocusChange: onCustomTextFocusChange)
+                    StampCustomTextField(placeholder: preset.text(for: context), text: customTextBinding)
                 }
             }
 

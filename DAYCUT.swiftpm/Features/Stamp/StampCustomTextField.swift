@@ -6,12 +6,7 @@ struct StampCustomTextField: View {
     /// 스탬프 기본 문구 (빈 칸 안내 글자)
     let placeholder: String
     @Binding var text: String
-    /// 커서가 들어갔다 · 빠졌다 (편집기가 이 칸을 키보드 위로 올린다)
-    var onFocusChange: (Bool) -> Void = { _ in }
     @FocusState private var isFocused: Bool
-
-    /// 문구 칸 스크롤 위치 (`ScrollViewReader.scrollTo`)
-    static let anchor = "stamp.customTextRow"
 
     var body: some View {
         HStack(spacing: DCSpacing.s) {
@@ -46,10 +41,6 @@ struct StampCustomTextField: View {
             .disabled(text.isEmpty)
             .opacity(text.isEmpty ? 0.4 : 1)
             .accessibilityIdentifier("stamp.customText.reset")
-        }
-        .id(Self.anchor)
-        .onChange(of: isFocused) { _, focused in
-            onFocusChange(focused)
         }
     }
 

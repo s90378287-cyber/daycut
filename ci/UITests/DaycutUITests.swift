@@ -160,7 +160,7 @@ final class DaycutUITests: XCTestCase {
         XCTAssertFalse(element("stamp.frame").exists, "새 컷에 프레임이 미리 얹혀 있어요")
         XCTAssertTrue(element("stamp.watermark").exists, "편집 화면에 DAYCUT 워터마크가 없어요")
         // 스탬프 고르기 칸 아래: 한 줄 메모 · Apple 건강에서 운동 불러오기 (누르지 않는다 — 시뮬레이터에서는 HealthKit 을 검증하지 않는다)
-        XCTAssertTrue(element("stamp.memoField").waitForExistence(timeout: 15), "스탬프 화면에 한 줄 메모 칸이 없어요")
+        XCTAssertTrue(element("stamp.memo").waitForExistence(timeout: 15), "스탬프 화면에 한 줄 메모 카드가 없어요")
         XCTAssertTrue(element("stamp.healthImport").exists, "스탬프 화면에 Apple 건강에서 운동 불러오기 버튼이 없어요")
         XCTAssertFalse(element("stamp.healthMetrics").exists, "불러오지 않은 운동 데이터가 스탬프 화면에 보여요")
         shot("stamp-start-empty")
@@ -380,16 +380,21 @@ final class DaycutUITests: XCTestCase {
         XCTAssertFalse(element("stamp.item.4").exists, "프레임을 뺐는데 스탬프 수가 늘었어요")
         XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "프레임을 넣고 빼는 동안 no zero day 가 바뀌었어요")
 
-        // 한 줄 메모: 스탬프 화면에서 쓰고 [저장] 하면 스탬프와 함께 저장된다 (상세에서 확인)
-        let editorMemo = element("stamp.memoField")
-        focusTextField(editorMemo)
-        editorMemo.typeText("스탬프 메모\n")
-        XCTAssertTrue(waitFor { (editorMemo.value as? String) == "스탬프 메모" }, "스탬프 화면 메모 칸에 쓴 글이 없어요: \(editorMemo.value as? String ?? "")")
+        // 한 줄 메모: 스탬프 화면의 메모 카드를 누르면 입력 시트가 뜬다 → [완료] 후 [저장] 하면 스탬프와 함께 저장된다 (상세에서 확인)
+        let editorMemo = element("stamp.memo")
+        tapControl(editorMemo)
+        let editorMemoField = element("stamp.memoField")
+        XCTAssertTrue(editorMemoField.waitForExistence(timeout: 15), "스탬프 화면에서 메모 입력 시트가 열리지 않았어요")
+        focusTextField(editorMemoField, inStampControls: false)
+        editorMemoField.typeText("스탬프 메모")
+        XCTAssertTrue(waitFor { (editorMemoField.value as? String) == "스탬프 메모" }, "메모 입력 시트에 쓴 글이 없어요: \(editorMemoField.value as? String ?? "")")
         shot("stamp-memo")
+        element("stamp.memoDone").tap()
+        XCTAssertTrue(waitFor { !editorMemoField.exists }, "[완료] 를 눌러도 메모 입력 시트가 닫히지 않았어요")
+        XCTAssertTrue(waitForLabelContaining(editorMemo, "스탬프 메모", timeout: 15), "스탬프 화면 메모 카드에 쓴 글이 없어요: \(editorMemo.label)")
 
-        // 입력하는 동안(키보드가 올라와 있을 때)은 미리보기를 줄이고 아래 버튼을 숨긴다 → 키보드를 닫으면 다시 나온다
         let save = element("stamp.save")
-        XCTAssertTrue(save.waitForExistence(timeout: 15), "키보드를 닫아도 저장 버튼이 다시 나오지 않았어요")
+        XCTAssertTrue(save.waitForExistence(timeout: 15), "스탬프 화면의 저장 버튼이 없어요")
         XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")
         save.tap()
 
@@ -452,8 +457,8 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.tone.black").isSelected, "저장한 색(블랙)이 남아 있지 않아요")
         XCTAssertEqual(element("stamp.customText").value as? String, "LEG DAY", "문구 칸에 저장한 문구가 없어요")
         XCTAssertEqual(element("stamp.preset.en.noZeroDay").value as? String, "상단 고정", "상단 고정이 남아 있지 않아요")
-        // 다시 열면 저장한 메모도 그대로 (스탬프 화면 아래 메모 칸)
-        XCTAssertEqual(element("stamp.memoField").value as? String, "스탬프 메모", "다시 연 스탬프 화면에 저장한 메모가 없어요")
+        // 다시 열면 저장한 메모도 그대로 (스탬프 화면 아래 메모 카드)
+        XCTAssertTrue(waitForLabelContaining(element("stamp.memo"), "스탬프 메모", timeout: 15), "다시 연 스탬프 화면에 저장한 메모가 없어요: \(element("stamp.memo").label)")
         XCTAssertTrue(element("stamp.healthImport").exists, "다시 연 스탬프 화면에 Apple 건강 버튼이 없어요")
         // 고르기만 하고 바꾼 것이 없으면 확인 없이 바로 돌아간다
         element("stamp.back").tap()
@@ -718,11 +723,17 @@ final class DaycutUITests: XCTestCase {
     /// 누른 직후에는 키보드가 올라오며 편집기가 화면을 다시 배치한다(미리보기 축소 · 아래 버튼 숨김 · 메모 카드 올리기).
     /// 그동안 앱 화면 스레드가 바쁠 때 조회(`hasKeyboardFocus` 등)를 하면 XCTest 가 최대 30초 기다리다 실패로 기록하므로,
     /// 누른 뒤 잠시 앱에 묻지 않고 기다렸다가 키보드 → 커서 순서로 한 번씩만 확인한다. 커서가 없으면 다시 누른다 (최대 3번).
-    private func focusTextField(_ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    /// `inStampControls` 가 false 면(시트 안 칸) 고르기 칸 스크롤 없이 바로 누른다.
+    private func focusTextField(_ field: XCUIElement, inStampControls: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         func hasFocus() -> Bool { (field.value(forKey: "hasKeyboardFocus") as? Bool) == true }
         let keyboard = app.keyboards.firstMatch
         for attempt in 1...3 {
-            tapControl(field, file: file, line: line)
+            if inStampControls {
+                tapControl(field, file: file, line: line)
+            } else if attempt > 1 {
+                // 시트 안 칸은 시트가 스스로 커서를 넣는다 → 첫 번에는 누르지 않고, 빠졌을 때만 누른다
+                field.tap()
+            }
             // 키보드 애니메이션 · 다시 배치가 끝날 때까지 조회하지 않는다
             sleep(2)
             if keyboard.waitForExistence(timeout: 20), hasFocus() {
