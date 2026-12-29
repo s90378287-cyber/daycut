@@ -152,25 +152,29 @@ final class DaycutUITests: XCTestCase {
         shot("add-cut-picked")
         next.tap()
 
-        // 스탬프 편집 (멀티 스탬프): 새 컷은 왼쪽 아래 작은 날짜 스탬프(date.only) 1개가 올라온 채 시작한다
+        // 스탬프 편집 (멀티 스탬프): 새 컷은 스탬프 없이(선택 없음) 시작한다 (1.2 — 기본 날짜 스탬프 없음)
         let canvas = element("stamp.canvas")
         XCTAssertTrue(canvas.waitForExistence(timeout: 15), "스탬프 편집 화면이 열리지 않았어요")
-        let dateStamp = element("stamp.item.0")
-        XCTAssertTrue(dateStamp.waitForExistence(timeout: 15), "새 컷에 기본 날짜 스탬프가 없어요")
-        XCTAssertFalse(element("stamp.item.1").exists, "새 컷의 기본 스탬프가 1개보다 많아요")
-        XCTAssertTrue(dateStamp.label.range(of: #"\d{4}\.\d{2}\.\d{2} [A-Z]{3}"#, options: .regularExpression) != nil,
-                      "기본 스탬프가 작은 날짜(date.only, 2026.12.17 THU)가 아니에요: \(dateStamp.label)")
-        let defaultValue = dateStamp.value as? String ?? ""
-        if let spot = Self.percents(defaultValue) {
-            XCTAssertTrue(spot.x < 40 && spot.y > 70, "기본 날짜 스탬프가 왼쪽 아래가 아니에요: \(defaultValue)")
-        } else {
-            XCTFail("기본 날짜 스탬프 자리를 읽지 못했어요: \(defaultValue)")
-        }
-        XCTAssertFalse(element("stamp.emptyHint").exists, "기본 날짜 스탬프가 있는데 빈 안내가 보여요")
+        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "새 컷인데 빈 안내가 없어요")
+        XCTAssertFalse(element("stamp.item.0").exists, "새 컷에 스탬프가 미리 붙어 있어요")
+        XCTAssertFalse(element("stamp.frame").exists, "새 컷에 프레임이 미리 얹혀 있어요")
         XCTAssertTrue(element("stamp.watermark").exists, "편집 화면에 DAYCUT 워터마크가 없어요")
-        shot("stamp-default-date")
-        // 날짜 탭에서 다른 날짜 양식을 누르면 그 날짜 스탬프가 바뀐다 (하나 더 붙지 않고 자리 · 크기 그대로)
+        // 스탬프 고르기 칸 아래: 한 줄 메모 · Apple 건강에서 운동 불러오기 (누르지 않는다 — 시뮬레이터에서는 HealthKit 을 검증하지 않는다)
+        XCTAssertTrue(element("stamp.memoField").waitForExistence(timeout: 15), "스탬프 화면에 한 줄 메모 칸이 없어요")
+        XCTAssertTrue(element("stamp.healthImport").exists, "스탬프 화면에 Apple 건강에서 운동 불러오기 버튼이 없어요")
+        XCTAssertFalse(element("stamp.healthMetrics").exists, "불러오지 않은 운동 데이터가 스탬프 화면에 보여요")
+        shot("stamp-start-empty")
+        // 날짜 탭: 날짜만(date.only)을 누르면 하나 붙고, 다른 날짜 양식을 누르면 그 날짜 스탬프가 바뀐다 (하나 더 붙지 않고 자리 · 크기 그대로)
         tapControl(element("stamp.group.dateSport"))
+        let dateOnlyTile = element("stamp.preset.date.only")
+        tapControl(dateOnlyTile)
+        let dateStamp = element("stamp.item.0")
+        XCTAssertTrue(dateStamp.waitForExistence(timeout: 15), "날짜만 스탬프를 눌러도 붙지 않았어요")
+        XCTAssertFalse(element("stamp.item.1").exists, "날짜 스탬프가 하나보다 많이 붙었어요")
+        XCTAssertTrue(dateStamp.label.range(of: #"\d{4}\.\d{2}\.\d{2} [A-Z]{3}"#, options: .regularExpression) != nil,
+                      "붙은 스탬프가 날짜만(date.only, 2026.12.17 THU)이 아니에요: \(dateStamp.label)")
+        XCTAssertFalse(element("stamp.emptyHint").exists, "날짜 스탬프를 붙였는데 빈 안내가 보여요")
+        let defaultValue = dateStamp.value as? String ?? ""
         let koreanDate = element("stamp.preset.date.korean")
         XCTAssertTrue(koreanDate.waitForExistence(timeout: 10), "한글 날짜 스티커가 없어요")
         tapControl(koreanDate)
@@ -180,7 +184,7 @@ final class DaycutUITests: XCTestCase {
         XCTAssertEqual(element("stamp.item.0").value as? String, defaultValue, "날짜 양식을 바꾸니 자리 · 크기 · 회전이 바뀌었어요")
         // 지울 수도 있다 → 빈 상태
         tapControl(element("stamp.deleteSelected"))
-        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "기본 날짜 스탬프를 지워도 빈 안내가 없어요")
+        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "날짜 스탬프를 지워도 빈 안내가 없어요")
         XCTAssertFalse(element("stamp.item.0").exists, "새 컷인데 캔버스에 스탬프가 있어요")
         XCTAssertFalse(element("stamp.tone.black").isEnabled, "스탬프가 없는데 색 버튼이 켜져 있어요")
         XCTAssertFalse(element("stamp.position.topTrailing").isEnabled, "스탬프가 없는데 빠른 위치 버튼이 켜져 있어요")
@@ -374,6 +378,13 @@ final class DaycutUITests: XCTestCase {
         XCTAssertFalse(element("stamp.item.4").exists, "프레임을 뺐는데 스탬프 수가 늘었어요")
         XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "프레임을 넣고 빼는 동안 no zero day 가 바뀌었어요")
 
+        // 한 줄 메모: 스탬프 화면에서 쓰고 [저장] 하면 스탬프와 함께 저장된다 (상세에서 확인)
+        let editorMemo = element("stamp.memoField")
+        focusTextField(editorMemo)
+        editorMemo.typeText("스탬프 메모\n")
+        XCTAssertTrue(waitFor { (editorMemo.value as? String) == "스탬프 메모" }, "스탬프 화면 메모 칸에 쓴 글이 없어요: \(editorMemo.value as? String ?? "")")
+        shot("stamp-memo")
+
         let save = element("stamp.save")
         XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")
         save.tap()
@@ -437,13 +448,17 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.tone.black").isSelected, "저장한 색(블랙)이 남아 있지 않아요")
         XCTAssertEqual(element("stamp.customText").value as? String, "LEG DAY", "문구 칸에 저장한 문구가 없어요")
         XCTAssertEqual(element("stamp.preset.en.noZeroDay").value as? String, "상단 고정", "상단 고정이 남아 있지 않아요")
+        // 다시 열면 저장한 메모도 그대로 (스탬프 화면 아래 메모 칸)
+        XCTAssertEqual(element("stamp.memoField").value as? String, "스탬프 메모", "다시 연 스탬프 화면에 저장한 메모가 없어요")
+        XCTAssertTrue(element("stamp.healthImport").exists, "다시 연 스탬프 화면에 Apple 건강 버튼이 없어요")
         // 고르기만 하고 바꾼 것이 없으면 확인 없이 바로 돌아간다
         element("stamp.back").tap()
         XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "스탬프 화면에서 상세로 돌아오지 않았어요")
         XCTAssertFalse(app.alerts["저장하지 않고 나갈까요?"].exists, "바꾼 것이 없는데 나가기 확인이 떴어요")
-        // 한 줄 메모: 눌러서 쓰고 저장하면 상세에 보인다 (카드 · 영상에는 그리지 않는다)
+        // 한 줄 메모: 스탬프 화면에서 쓴 메모가 상세에 보이고, 눌러서 고쳐 저장할 수도 있다 (카드 · 영상에는 그리지 않는다)
         let memo = element("detail.memo")
         XCTAssertTrue(memo.waitForExistence(timeout: 15), "상세에 한 줄 메모 칸이 없어요")
+        XCTAssertTrue(waitForLabelContaining(memo, "스탬프 메모", timeout: 15), "스탬프 화면에서 쓴 메모가 상세에 보이지 않아요: \(memo.label)")
         memo.tap()
         let memoField = element("detail.memoField")
         XCTAssertTrue(memoField.waitForExistence(timeout: 15), "메모 입력칸이 열리지 않았어요")

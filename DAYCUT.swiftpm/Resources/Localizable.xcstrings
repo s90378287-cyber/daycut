@@ -1311,6 +1311,17 @@
         }
       }
     },
+    "바꾼 스탬프 · 메모 · 운동 기록은 저장되지 않아요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes to stamps, the memo and the workout won't be saved"
+          }
+        }
+      }
+    },
     "바나나": {
       "extractionState": "manual",
       "localizations": {
@@ -1542,6 +1553,17 @@
         }
       }
     },
+    "불러온 운동 기록은 데이터를 보여 주는 프레임에 바로 들어가요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An imported workout shows up right away in frames that display data"
+          }
+        }
+      }
+    },
     "불타오름": {
       "extractionState": "manual",
       "localizations": {
@@ -1560,17 +1582,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show stickers as placed"
-          }
-        }
-      }
-    },
-    "붙이거나 바꾼 스탬프는 저장되지 않아요": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stamps you added or changed won't be saved"
           }
         }
       }

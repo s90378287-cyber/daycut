@@ -69,6 +69,7 @@ enum DebugSelfTest {
             ("video", videoTrimRoundTrip),
             ("corrupt", corruptIndexIsProtected),
             ("stampUpdate", stampUpdateRoundTrip),
+            ("cutExtras", cutExtrasRoundTrip),
             ("photoCard", photoCardExport),
             ("emptyStampCard", emptyStampCardExport),
             ("videoCard", videoCardExport),

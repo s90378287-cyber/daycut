@@ -1,14 +1,27 @@
 import SwiftUI
 
-/// 컷 상세의 Apple 건강 카드 (1.2, 선택).
+/// Apple 건강 카드 (1.2, 선택). 컷 상세와 스탬프 편집기가 함께 쓴다.
 ///
 /// - 불러온 값이 있으면 "1시간 30분 · 612 kcal · 평균 148 BPM" 한 줄을 보여 준다.
 /// - [Apple 건강에서 운동 불러오기]를 눌렀을 때만 읽기 권한을 요청하고, 그날 운동을 가까운 순으로 보여 준다.
-///   하나 고르면 `CutStore.updateHealthMetrics` 로 저장 → 프레임 스탬프(스포츠 데이터) 데이터 행도 채워진다.
+///   하나 고르면 `onImport` — 컷 상세는 `CutStore.updateHealthMetrics` 로 바로 저장, 스탬프 편집기는 편집 중인 값만 바꾸고
+///   [저장] 때 스탬프와 함께 저장한다. 어느 쪽이든 프레임 스탬프(스포츠 데이터 등) 데이터 행이 바로 채워진다.
+/// - [지우기] · [다른 운동 불러오기] 동작은 두 화면에서 같다.
 /// - 거부 · 기록 없음 · 쓸 수 없는 빌드면 안내만 하고 다른 기능은 그대로 쓸 수 있다.
+/// - 접근성 ID: `<idPrefix>.healthImport` · `.healthClear` · `.healthMetrics` · `.healthMessage`
+///   (컷 상세 `detail.*`, 스탬프 편집기 `stamp.*`), 운동 고르기 시트는 둘 다 `health.candidate.<n>` · `health.cancel`.
 struct CutHealthCard: View {
-    let cut: WorkoutCut
-    /// 고른 운동 저장 (실패하면 throw → 안내)
+    /// 운동을 찾을 날
+    let day: CutDay
+    /// 가까운 순으로 정렬할 기준 시각 (컷을 기록한 시각, 모르면 nil)
+    let referenceTime: Date?
+    /// 지금 불러와 있는 값 (없으면 nil)
+    let metrics: WorkoutMetrics?
+    /// 접근성 ID 앞부분 (`detail` · `stamp`)
+    var idPrefix: String = "detail"
+    /// 제목 아래 짧은 안내 (스탬프 편집기: 프레임에 바로 보인다는 안내)
+    var note: String? = nil
+    /// 고른 운동 반영 (실패하면 throw → 안내)
     let onImport: (HealthWorkoutImporter.Candidate) throws -> Void
     /// 불러온 값 지우기
     let onClear: () throws -> Void
@@ -17,6 +30,33 @@ struct CutHealthCard: View {
     @State private var message: String?
     @State private var candidates: [HealthWorkoutImporter.Candidate] = []
     @State private var showsPicker = false
+
+    /// 컷 상세: 저장된 컷의 날짜 · 기록 시각 · 운동 값
+    init(
+        cut: WorkoutCut,
+        onImport: @escaping (HealthWorkoutImporter.Candidate) throws -> Void,
+        onClear: @escaping () throws -> Void
+    ) {
+        self.init(day: cut.day, referenceTime: cut.recordedTime, metrics: cut.metrics, onImport: onImport, onClear: onClear)
+    }
+
+    init(
+        day: CutDay,
+        referenceTime: Date?,
+        metrics: WorkoutMetrics?,
+        idPrefix: String = "detail",
+        note: String? = nil,
+        onImport: @escaping (HealthWorkoutImporter.Candidate) throws -> Void,
+        onClear: @escaping () throws -> Void
+    ) {
+        self.day = day
+        self.referenceTime = referenceTime
+        self.metrics = metrics
+        self.idPrefix = idPrefix
+        self.note = note
+        self.onImport = onImport
+        self.onClear = onClear
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.s) {
@@ -27,20 +67,27 @@ struct CutHealthCard: View {
                     .font(DCFont.bodyStrong)
                     .foregroundStyle(DCColor.textPrimary)
                 Spacer()
-                if cut.metrics != nil {
+                if metrics != nil {
                     Button(L10n.s("지우기")) { clear() }
                         .font(DCFont.caption)
                         .foregroundStyle(DCColor.textSecondary)
-                        .accessibilityIdentifier("detail.healthClear")
+                        .accessibilityIdentifier("\(idPrefix).healthClear")
                 }
             }
 
-            if let line = cut.metrics?.summaryLine {
+            if let note {
+                Text(note)
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let line = metrics?.summaryLine {
                 Text(line)
                     .font(DCFont.body.monospacedDigit())
                     .foregroundStyle(DCColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("detail.healthMetrics")
+                    .accessibilityIdentifier("\(idPrefix).healthMetrics")
             }
 
             Button {
@@ -52,20 +99,20 @@ struct CutHealthCard: View {
                     } else {
                         Image(systemName: "arrow.down.heart")
                     }
-                    Text(cut.metrics == nil ? L10n.s("Apple 건강에서 운동 불러오기") : L10n.s("다른 운동 불러오기"))
+                    Text(metrics == nil ? L10n.s("Apple 건강에서 운동 불러오기") : L10n.s("다른 운동 불러오기"))
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(DCSecondaryButtonStyle())
             .disabled(isLoading)
-            .accessibilityIdentifier("detail.healthImport")
+            .accessibilityIdentifier("\(idPrefix).healthImport")
 
             if let message {
                 Text(message)
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("detail.healthMessage")
+                    .accessibilityIdentifier("\(idPrefix).healthMessage")
             }
         }
         .padding(DCSpacing.m)
@@ -80,7 +127,7 @@ struct CutHealthCard: View {
         )
         .sheet(isPresented: $showsPicker) {
             ThemedRoot {
-                HealthWorkoutPicker(day: cut.day, candidates: candidates) { candidate in
+                HealthWorkoutPicker(day: day, candidates: candidates) { candidate in
                     choose(candidate)
                 }
             }
@@ -99,7 +146,7 @@ struct CutHealthCard: View {
         defer { isLoading = false }
         do {
             try await HealthWorkoutImporter.requestReadAccess()
-            let found = try await HealthWorkoutImporter.workouts(on: cut.day, near: cut.recordedTime)
+            let found = try await HealthWorkoutImporter.workouts(on: day, near: referenceTime)
             if found.isEmpty {
                 // 읽기를 거부해도 HealthKit 은 빈 목록을 준다 → 두 경우를 함께 안내한다
                 message = L10n.s("이 날 Apple 건강에 운동 기록이 없어요. 건강 앱에서 DAYCUT 읽기 권한을 허용했는지도 확인해 주세요.")

@@ -473,9 +473,8 @@ struct StampSelection: Codable, Hashable, Identifiable {
 
     static let `default` = StampSelection(presetID: "en.done", tone: .white, position: .bottomLeading)
 
-    /// 새 컷 편집을 시작할 때 미리 올려 두는 스탬프: 왼쪽 아래 작은 날짜(`date.only`) 1개 (부를 때마다 새 id).
-    /// 일반 스탬프와 똑같이 옮기고 · 키우고 · 돌리고 · 다른 날짜 스티커로 바꾸고 · 지울 수 있다.
-    /// 저장한 컷을 다시 편집할 때는 쓰지 않는다 (저장된 스탬프 목록 그대로).
+    /// 왼쪽 아래 작은 날짜(`date.only`) 1개 (부를 때마다 새 id). 1.1 까지 새 컷에 미리 올려 두던 스탬프로,
+    /// 1.2 부터 새 컷은 스탬프 없이 시작한다 (`StampEditorSeed.newCut`). 자체 점검의 카드 · 영상 그림 확인에만 쓴다.
     static var newCutDefaults: [StampSelection] {
         [StampSelection(presetID: "date.only", tone: .white, position: .bottomLeading)]
     }

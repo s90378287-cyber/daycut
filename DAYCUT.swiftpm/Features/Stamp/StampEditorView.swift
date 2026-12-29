@@ -11,13 +11,21 @@ import SwiftUI
 ///
 /// 스와이프 뒤로가기는 끄고(`InteractivePopDisabler`, 캔버스 왼쪽 끝 스탬프를 옮기다 화면을 떠나지 않게),
 /// 위 [뒤로] 는 바뀐 내용이 있을 때만 "저장하지 않고 나갈까요?" 를 물어본다.
+///
+/// 1.2: 스탬프 고르기 칸 아래에 한 줄 메모 · Apple 건강에서 운동 불러오기(`StampEditorExtras`)가 있다.
+/// 불러온 운동 값은 캔버스의 데이터 프레임에 바로 보이고, [저장] 때 스탬프와 함께 넘긴다 (`onSave(stamps, extras)`).
+/// 새 컷은 스탬프 없이(선택 없음) 시작하고, 저장한 컷을 고칠 때는 저장된 값 그대로 시작한다 (`StampEditorSeed`).
 struct StampEditorView: View {
     let source: StoryExporter.CardSource
     let context: StampContext
     let saveTitle: String
-    let onSave: ([StampSelection]) async throws -> Void
+    let onSave: ([StampSelection], CutExtras) async throws -> Void
 
     @State private var stamps: [StampSelection]
+    /// 편집 중인 한 줄 메모 · 불러온 운동 데이터
+    @State private var extras: CutExtras
+    /// 편집을 시작할 때의 메모 · 운동 데이터 (이것과 다르면 바뀐 내용이 있다)
+    @State private var baselineExtras: CutExtras
     @State private var selectedID: UUID?
     @State private var group: StampPreset.Group
     @State private var player: TrimLoopPlayer?
@@ -33,8 +41,9 @@ struct StampEditorView: View {
         source: StoryExporter.CardSource,
         context: StampContext,
         initialStamps: [StampSelection],
+        initialExtras: CutExtras = .empty,
         saveTitle: String,
-        onSave: @escaping ([StampSelection]) async throws -> Void
+        onSave: @escaping ([StampSelection], CutExtras) async throws -> Void
     ) {
         self.source = source
         self.context = context
@@ -50,6 +59,8 @@ struct StampEditorView: View {
         }
         _stamps = State(initialValue: resolved)
         _baseline = State(initialValue: resolved)
+        _extras = State(initialValue: initialExtras)
+        _baselineExtras = State(initialValue: initialExtras.cleaned)
         _selectedID = State(initialValue: resolved.last?.id)
         _group = State(initialValue: resolved.last.flatMap { StampPreset.preset(id: $0.presetID)?.group } ?? .english)
     }
@@ -64,16 +75,20 @@ struct StampEditorView: View {
                         media: canvasMedia,
                         stamps: $stamps,
                         selectedID: $selectedID,
-                        context: context,
+                        context: liveContext,
                         height: canvasHeight(available: proxy.size.height)
                     )
                     .padding(.top, DCSpacing.s)
 
                     ScrollView {
-                        StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: context)
-                            .padding(.horizontal, DCSpacing.screen)
-                            .padding(.bottom, DCSpacing.l)
+                        VStack(alignment: .leading, spacing: DCSpacing.l) {
+                            StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: liveContext)
+                            StampEditorExtras(extras: $extras, day: context.day, referenceTime: context.time)
+                        }
+                        .padding(.horizontal, DCSpacing.screen)
+                        .padding(.bottom, DCSpacing.l)
                     }
+                    .scrollDismissesKeyboard(.interactively)
                     .scrollIndicators(.hidden)
                     .accessibilityIdentifier("stamp.controls")
                 }
@@ -100,7 +115,7 @@ struct StampEditorView: View {
                 dismiss()
             }
         } message: {
-            Text(L10n.s("붙이거나 바꾼 스탬프는 저장되지 않아요"))
+            Text(L10n.s("바꾼 스탬프 · 메모 · 운동 기록은 저장되지 않아요"))
         }
         .overlay {
             if let busyMessage {
@@ -133,9 +148,18 @@ struct StampEditorView: View {
         }
     }
 
-    /// 바뀐 내용이 있는지 (스탬프 추가 · 삭제 · 색 · 자리 · 크기 · 회전 · 순서)
+    /// 바뀐 내용이 있는지 (스탬프 추가 · 삭제 · 색 · 자리 · 크기 · 회전 · 순서, 메모 · 운동 데이터)
     private var hasChanges: Bool {
-        stamps != baseline
+        stamps != baseline || extras.cleaned != baselineExtras
+    }
+
+    /// 캔버스 · 고르기 칸 · 9:16 내보내기에 쓰는 값: 불러온 운동 데이터를 데이터 프레임에 바로 넣고,
+    /// 종목이 비어 있으면 건강 운동 종류로 채운다 (저장할 때와 같은 규칙)
+    private var liveContext: StampContext {
+        var live = context
+        live.metrics = extras.stampMetrics
+        live.category = context.category ?? extras.healthCategory
+        return live
     }
 
     private var backButton: some View {
@@ -200,7 +224,7 @@ struct StampEditorView: View {
         busyMessage = L10n.s("저장하는 중…")
         player?.player.pause()
         do {
-            try await onSave(stamps)
+            try await onSave(stamps, extras.cleaned)
         } catch {
             errorMessage = error.localizedDescription
             player?.restart()
@@ -213,7 +237,7 @@ struct StampEditorView: View {
         if case .video = source { isVideo = true } else { isVideo = false }
         busyMessage = isVideo ? L10n.s("9:16 영상을 만드는 중…") : L10n.s("9:16 카드를 만드는 중…")
         do {
-            shareOutput = try await StoryExporter.exportCard(source, stamps: stamps, context: context)
+            shareOutput = try await StoryExporter.exportCard(source, stamps: stamps, context: liveContext)
         } catch {
             errorMessage = error.localizedDescription
         }

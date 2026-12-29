@@ -24,10 +24,7 @@ struct CutMemoCard: View {
                     .foregroundStyle(DCColor.textPrimary)
                 Spacer()
                 if isEditing {
-                    Text(verbatim: "\(draft.count)/\(WorkoutCut.memoLimit)")
-                        .font(DCFont.caption.monospacedDigit())
-                        .foregroundStyle(DCColor.textTertiary)
-                        .accessibilityHidden(true)
+                    CutMemoCounter(text: draft)
                 }
             }
             if isEditing {
@@ -90,19 +87,7 @@ struct CutMemoCard: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: DCSpacing.s) {
-            TextField(L10n.s("오늘 운동 한 줄 (선택)"), text: limitedDraft, axis: .vertical)
-                .lineLimit(1...3)
-                .font(DCFont.body)
-                .foregroundStyle(DCColor.textPrimary)
-                .focused($isFocused)
-                .padding(.horizontal, DCSpacing.m)
-                .padding(.vertical, DCSpacing.s)
-                .background(
-                    RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous)
-                        .fill(DCColor.background)
-                )
-                .accessibilityLabel(L10n.s("한 줄 메모"))
-                .accessibilityIdentifier("detail.memoField")
+            CutMemoField(text: $draft, identifier: "detail.memoField", isFocused: $isFocused)
             HStack(spacing: DCSpacing.s) {
                 Button(L10n.s("취소")) {
                     isFocused = false
@@ -117,15 +102,6 @@ struct CutMemoCard: View {
                     .accessibilityIdentifier("detail.memoSave")
             }
             .font(DCFont.bodyStrong)
-        }
-    }
-
-    /// 최대 글자 수까지만 받는다 (줄바꿈은 빈칸으로 — 한 줄 메모)
-    private var limitedDraft: Binding<String> {
-        Binding {
-            draft
-        } set: { newValue in
-            draft = String(newValue.replacingOccurrences(of: "\n", with: " ").prefix(WorkoutCut.memoLimit))
         }
     }
 
