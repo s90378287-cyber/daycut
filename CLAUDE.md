@@ -34,6 +34,8 @@
 - 화면을 바꾸면 push 후 `screenshots` 브랜치 이미지를 직접 확인한다 (`git fetch origin screenshots`).
 - 문서만 바꾼 push 는 커밋 메시지에 CI 건너뛰기 표시를 넣는다. 코드가 바뀐 커밋 메시지에는 그 표시를 (설명으로라도) 쓰지 않는다 — 메시지 어디에 있어도 CI 가 건너뛰어진다.
 - 캡처용 실행 인자는 `App/LaunchOptions.swift` (DEBUG 전용).
+- 월간 결산 영상 만들기 · 사진첩 저장은 `Features/Recap/RecapExportJob.swift` 가 `Task.detached` 로 메인 액터 밖에서 돌리고, 화면은 `RecapProgressOverlay`(진행률 `recap.progress` · 취소 `recap.cancel`)만 그린다. 영상 만드는 무거운 일을 메인 액터에서 하지 않는다.
+- `-fastRecapExport YES`(DEBUG 전용, `LaunchOptions.fastRecapExport`)는 UI 테스트(`ci/UITests/DaycutUITests.swift`)만 넘긴다: 월간 영상을 360×640 · 15fps · 클립마다 0.5초 · 무음(`StoryExporter.RecapQuality.fastPreview`)으로 만든다. 화면 캡처 · 자체 점검 · 일반 실행에는 넘기지 않는다(원래 품질 `.full`).
 - TestFlight 업로드는 `.github/workflows/testflight.yml` (수동 실행 전용, `ci/project.yml` 의 `DAYCUT` 스킴 · `ci/ExportOptions.plist`). PR · push 트리거를 붙이지 않는다. 시크릿 값을 로그에 찍지 않는다. 아카이브는 서명 없이(`CODE_SIGNING_ALLOWED=NO`) 만들고 서명은 내보내기에서 한다 (팀에 등록 기기가 없어 Development 프로파일을 만들 수 없다). 대체 수동 서명은 `ci/asc_signing.py`(앱 · 위젯 번들 ID 마다 프로파일, 위젯 App ID 가 없으면 만들고 App Groups 기능을 켠다). 서명 없는 아카이브에는 entitlements 가 없어서 내보내기 전에 `ci/Generated/*.entitlements` 로 ad-hoc 서명해 App Group 을 다시 넣는다 — 이 단계를 없애지 않는다. App Group `group.com.hanwool.daycut` 등록 · App ID 연결은 App Store Connect API 에 없어 개발자 포털에서 한다. HealthKit(1.2)은 앱 번들에만 넣는다(위젯은 HealthKit 을 쓰지 않는다) — ad-hoc 서명 단계가 앱에 있고 위젯에 없는지 확인하고, `asc_signing.py --healthkit-for com.hanwool.daycut` 이 App ID 에 HEALTHKIT 기능을 켠다.
 - App Store 제출용 앱(`ci/project.yml`)은 **iPhone 전용**(`TARGETED_DEVICE_FAMILY: "1"`)이다. `Package.swift` 의 `.pad` 는 iPad Swift Playgrounds 실행용이라 그대로 둔다.
   개인정보 매니페스트 `Resources/PrivacyInfo.xcprivacy`: 추적 없음 · 수집 데이터 없음 · 이유가 필요한 API 는 UserDefaults(CA92.1, 앱 자기 설정)만.

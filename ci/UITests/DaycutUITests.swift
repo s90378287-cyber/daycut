@@ -29,9 +29,12 @@ final class DaycutUITests: XCTestCase {
         app.launchArguments = Self.koreanArguments
     }
 
-    private static let koreanArguments = ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR", "-app.language", "system"]
+    /// DEBUG 빌드 전용: 월간 결산 영상을 가벼운 경로(360×640 · 15fps · 클립마다 0.5초 · 무음)로 만든다.
+    /// 느린 시뮬레이터에서 1080×1920 렌더링을 기다리지 않게 하려고 UI 테스트에서만 넘긴다 (화면 흐름 · 버튼은 같다).
+    private static let fastRecapArguments = ["-fastRecapExport", "YES"]
+    private static let koreanArguments = ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR", "-app.language", "system"] + fastRecapArguments
     /// 영어 시스템. 앱 안 언어 설정은 고정하지 않는다 (테스트가 직접 바꾼다)
-    private static let englishArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    private static let englishArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + fastRecapArguments
 
     // MARK: - 홈
 
@@ -429,7 +432,7 @@ final class DaycutUITests: XCTestCase {
         XCTAssertEqual(showStamps.value as? String, "1", "붙였던 스티커 그대로 표시가 기본으로 켜져 있지 않아요")
         shot("recap-options")
         make.tap()
-        XCTAssertTrue(element("recap.saveToPhotos").waitForExistence(timeout: 300), "월간 영상을 만들지 못했어요")
+        XCTAssertTrue(waitForRecapVideo(timeout: 300), "월간 영상을 만들지 못했어요")
         XCTAssertTrue(element("recap.share").exists, "SNS 공유 버튼이 없어요")
         XCTAssertFalse(app.alerts.firstMatch.exists, "영상 만들기에서 오류 알림이 떴어요: \(app.alerts.firstMatch.label)")
         shot("recap-made")
@@ -805,6 +808,44 @@ final class DaycutUITests: XCTestCase {
         let numbers = value.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
         guard numbers.count >= 2 else { return nil }
         return (numbers[0], numbers[1])
+    }
+
+    /// 월간 영상이 다 만들어질 때(`recap.saveToPhotos` 가 보일 때)까지 기다린다.
+    /// - 15초마다 진행 표시(`recap.progress` 라벨 · 값)와 알림을 `[uitest] recap …` 로그로 남긴다.
+    /// - 못 만들면(시간 초과 · 오류 알림 · 화면 읽기 시간 초과) 그때 화면을 `recap-making` 으로 남기고 false.
+    ///   기다리는 동안만 `continueAfterFailure` 를 켜 두어, "Timed out while evaluating UI query" 가 나도 화면을 남긴 뒤 실패로 끝낸다.
+    private func waitForRecapVideo(timeout: TimeInterval) -> Bool {
+        let save = element("recap.saveToPhotos")
+        let started = Date()
+        let failuresBefore = testRun?.totalFailureCount ?? 0
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+
+        func failed() -> Bool { (testRun?.totalFailureCount ?? 0) > failuresBefore }
+        func elapsed() -> Int { Int(Date().timeIntervalSince(started)) }
+
+        while Date().timeIntervalSince(started) < timeout {
+            if save.waitForExistence(timeout: 15) {
+                print("[uitest] recap 영상 완성 \(elapsed())초")
+                return !failed()
+            }
+            if failed() {
+                print("[uitest] recap 화면 읽기 실패 \(elapsed())초")
+                break
+            }
+            let progress = element("recap.progress")
+            let status = progress.exists
+                ? "\(progress.label) · \(progress.value as? String ?? "-") · 취소 버튼 \(element("recap.cancel").exists)"
+                : "진행 표시 없음 · 만들기 버튼 \(element("recap.make").exists)"
+            let alert = app.alerts.firstMatch
+            let alertText = alert.exists ? " · 알림: \(alert.label)" : ""
+            print("[uitest] recap 기다리는 중 \(elapsed())초: \(status)\(alertText)")
+            if alert.exists || failed() { break }
+        }
+        print("[uitest] recap 영상을 \(elapsed())초 안에 만들지 못했어요")
+        shot("recap-making")
+        return false
     }
 
     private func waitFor(timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {

@@ -3634,6 +3634,17 @@
         }
       }
     },
+    "클립 준비 중": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing clips"
+          }
+        }
+      }
+    },
     "탁구": {
       "extractionState": "manual",
       "localizations": {

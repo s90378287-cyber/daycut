@@ -54,6 +54,8 @@ enum StoryComposer {
         var audio: RecapAudioMode = .muted
         /// Ken Burns 끝 배율 (1.0 → 이 값)
         var kenBurnsScale: CGFloat = 1.08
+        /// 초당 프레임 수 (기본 30. DEBUG UI 테스트 가벼운 경로만 낮춘다)
+        var frameRate: Int32 = 30
     }
 
     struct ComposeError: LocalizedError, CustomStringConvertible {
@@ -106,9 +108,16 @@ enum StoryComposer {
     // MARK: - 내보내기
 
     /// 합성해서 MP4 로 내보낸다.
-    static func export(_ segments: [Segment], options: Options, to outputURL: URL) async throws {
+    /// - 이 함수는 액터에 묶이지 않는다: 부르는 쪽(화면)은 `Task.detached` 로 돌려 화면 스레드를 막지 않는다.
+    /// - 부른 작업이 취소되면 클립 준비를 멈추고 내보내기(`cancelExport`)도 멈춘 뒤 `CancellationError` 를 던진다.
+    /// - Parameter progress: 인코딩 진행률(0~1)을 0.25초마다 알려 준다 (아무 스레드에서나 불린다)
+    static func export(
+        _ segments: [Segment], options: Options, to outputURL: URL,
+        progress: (@Sendable (Double) -> Void)? = nil
+    ) async throws {
         let built = try await build(segments, options: options, withOverlays: true)
         defer { built.temporaryFiles.forEach { try? FileManager.default.removeItem(at: $0) } }
+        try Task.checkCancellation()
 
         try? FileManager.default.removeItem(at: outputURL)
         guard let session = AVAssetExportSession(asset: built.composition, presetName: AVAssetExportPresetHighestQuality) else {
@@ -119,11 +128,29 @@ enum StoryComposer {
         session.outputURL = outputURL
         session.outputFileType = session.supportedFileTypes.contains(.mp4) ? .mp4 : .mov
         session.shouldOptimizeForNetworkUse = true
-        await session.export()
+        let poller: Task<Void, Never>? = progress.map { report in
+            Task.detached(priority: .utility) {
+                while !Task.isCancelled {
+                    report(Double(session.progress))
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                }
+            }
+        }
+        await withTaskCancellationHandler {
+            await session.export()
+        } onCancel: {
+            session.cancelExport()
+        }
+        poller?.cancel()
+        if session.status == .cancelled || Task.isCancelled {
+            try? FileManager.default.removeItem(at: outputURL)
+            throw CancellationError()
+        }
         guard session.status == .completed else {
             try? FileManager.default.removeItem(at: outputURL)
             throw ComposeError(reason: "export: " + (session.error.map(describe) ?? "status \(session.status.rawValue)"))
         }
+        progress?(1)
     }
 
     // MARK: - 합성
@@ -147,6 +174,8 @@ enum StoryComposer {
 
         do {
             for segment in segments {
+                // 취소되면 남은 클립(정지 화면 → 영상 쓰기)을 만들지 않는다
+                try Task.checkCancellation()
                 let url: URL
                 var range: CMTimeRange?
                 switch segment.media {
@@ -295,7 +324,7 @@ enum StoryComposer {
         let videoComposition = AVMutableVideoComposition()
         videoComposition.customVideoCompositorClass = StoryCompositor.self
         videoComposition.renderSize = options.renderSize
-        videoComposition.frameDuration = CMTime(value: 1, timescale: 30)
+        videoComposition.frameDuration = CMTime(value: 1, timescale: max(options.frameRate, 1))
         videoComposition.instructions = instructions
 
         var audioMix: AVMutableAudioMix?

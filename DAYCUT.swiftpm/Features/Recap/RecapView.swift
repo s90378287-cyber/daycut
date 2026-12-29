@@ -6,6 +6,7 @@ import SwiftUI
 /// 그달의 컷을 날짜순으로 이어 1080×1920 MP4 를 만들고 바로 재생해 본다.
 /// 옵션: 인트로 타이틀 카드 · 붙였던 스티커 그대로 표시(기본 켬, 각 컷의 스탬프 배열 · 위치 · 크기 · 회전 · 색) · 컷마다 날짜 스탬프 · 전환(컷/크로스디졸브) · 오디오(원본 현장 소리/무음).
 /// 월말을 기다리지 않고 지금까지 모인 컷으로 언제든 만들 수 있다.
+/// 만들기 · 사진첩 저장은 `RecapExportJob` 이 화면 스레드 밖에서 하고, 그동안 진행률 · 취소 버튼을 보여 준다.
 struct RecapView: View {
     @Environment(CutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -19,7 +20,7 @@ struct RecapView: View {
 
     @State private var result: StoryExporter.Output?
     @State private var player: LoopingPlayer?
-    @State private var busyMessage: String?
+    @State private var job = RecapExportJob()
     @State private var errorMessage: String?
     @State private var noticeMessage: String?
     @State private var shareOutput: StoryExporter.Output?
@@ -67,12 +68,23 @@ struct RecapView: View {
                 }
             }
             .overlay {
-                if let busyMessage {
-                    DCBusyOverlay(message: busyMessage)
+                switch job.phase {
+                case .idle:
+                    EmptyView()
+                case .making(let cutCount):
+                    RecapProgressOverlay(
+                        message: L10n.f("%lld컷을 9:16 영상으로 잇는 중…", cutCount),
+                        fraction: job.fraction,
+                        onCancel: { job.cancel() }
+                    )
+                case .saving:
+                    RecapProgressOverlay(message: L10n.s("사진첩에 저장하는 중…"), fraction: nil)
                 }
             }
         }
         .preferredColorScheme(.dark)
+        // 시트를 쓸어 내려 닫아도 만들던 영상은 멈춘다
+        .onDisappear { job.cancel() }
         // 옵션을 바꾸면 만든 영상은 지우고 다시 만들게 한다
         .onChange(of: includeIntro) { _, _ in discardResult() }
         .onChange(of: showStamps) { _, _ in discardResult() }
@@ -180,7 +192,7 @@ struct RecapView: View {
                 .accessibilityIdentifier("recap.make")
             }
         }
-        .disabled(busyMessage != nil)
+        .disabled(job.isBusy)
         .padding(.horizontal, DCSpacing.screen)
         .padding(.vertical, DCSpacing.s)
         .background(DCColor.background.ignoresSafeArea(edges: .bottom))
@@ -188,32 +200,36 @@ struct RecapView: View {
 
     // MARK: - 동작
 
+    /// 앱은 늘 원래 품질로 만든다. DEBUG 빌드에서 UI 테스트가 `-fastRecapExport YES` 를 넘길 때만 가벼운 경로.
+    private var quality: StoryExporter.RecapQuality {
+        LaunchOptions.fastRecapExport ? .fastPreview : .full
+    }
+
     private func make() async {
         let items = self.items
-        guard !items.isEmpty else { return }
+        guard !items.isEmpty, !job.isBusy else { return }
         discardResult()
-        busyMessage = L10n.f("%lld컷을 9:16 영상으로 잇는 중…", items.count)
         do {
-            let output = try await StoryExporter.exportRecap(month: month, items: items, settings: settings)
+            let output = try await job.makeRecap(month: month, items: items, settings: settings, quality: quality)
             result = output
             let looping = LoopingPlayer(url: output.url)
             player = looping
             looping.play()
+        } catch is CancellationError {
+            // 사용자가 취소했다: 알림 없이 만들기 전 화면으로
         } catch {
             errorMessage = error.localizedDescription
         }
-        busyMessage = nil
     }
 
     private func saveToPhotos(_ output: StoryExporter.Output) async {
-        busyMessage = L10n.s("사진첩에 저장하는 중…")
+        guard !job.isBusy else { return }
         do {
-            try await PhotoLibrarySaver.save(output.url, isVideo: true)
+            try await job.saveToPhotos(output)
             noticeMessage = L10n.s("사진첩에 저장했어요.")
         } catch {
             errorMessage = error.localizedDescription
         }
-        busyMessage = nil
     }
 
     private func discardResult() {
@@ -226,6 +242,7 @@ struct RecapView: View {
     }
 
     private func close() {
+        job.cancel()
         discardResult()
         dismiss()
     }
