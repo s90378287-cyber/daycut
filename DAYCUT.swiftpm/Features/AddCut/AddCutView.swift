@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// 사진첩(PhotosPicker) 또는 카메라에서 사진 1장 / 영상 1개를 고른다.
 /// 영상은 1초 · 2초 · 3초 중 길이를 고르고 시작 위치를 옮겨 하이라이트 구간을 자른다.
 /// 운동 종목은 골라도 되고 안 골라도 된다. [다음] 을 누르면 스탬프 편집(화면 3)으로 넘어가 거기서 저장한다.
+/// 스탬프 편집은 스탬프 없이 시작하고, 한 줄 메모 · Apple 건강 운동 데이터도 거기서 함께 쓴다 (1.2).
 struct AddCutView: View {
     @Environment(CutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -61,6 +62,8 @@ struct AddCutView: View {
             }
             .navigationDestination(isPresented: $showsStampEditor) {
                 if let editorSource {
+                    // 새 컷은 스탬프 없이(선택 없음) 시작한다. 같은 날 컷을 바꾸는 중이면 그날 메모 · 운동 데이터는 이어서 보인다
+                    let seed = StampEditorSeed.newCut(replacing: store.cut(on: day))
                     StampEditorView(
                         source: editorSource,
                         context: StampContext(
@@ -68,10 +71,10 @@ struct AddCutView: View {
                             // 같은 날 컷을 바꾸면 처음 기록한 시각이 남는다 (CutStore 가 createdAt 을 지킨다)
                             time: store.cut(on: day)?.recordedTime ?? (day == CutDay.today() ? openedAt : nil)
                         ),
-                        // 새 컷은 왼쪽 아래 작은 날짜 스탬프(date.only) 1개를 올려 둔 채 시작한다
-                        initialStamps: StampSelection.newCutDefaults,
+                        initialStamps: seed.stamps,
+                        initialExtras: seed.extras,
                         saveTitle: L10n.s("저장"),
-                        onSave: { stamps in try await save(stamps: stamps) }
+                        onSave: { stamps, extras in try await save(stamps: stamps, extras: extras) }
                     )
                 }
             }
@@ -277,7 +280,7 @@ struct AddCutView: View {
     }
 
     /// 스탬프 편집 화면의 [저장]: 달력에 기록하고 기록 추가 화면을 닫는다 (실패하면 편집 화면이 알린다)
-    private func save(stamps: [StampSelection]) async throws {
+    private func save(stamps: [StampSelection], extras: CutExtras) async throws {
         guard let editorSource else { return }
         let source: CutDraft.Source
         switch editorSource {
@@ -286,7 +289,7 @@ struct AddCutView: View {
         case .video(let url, let start, let length):
             source = .video(url: url, start: start, length: length)
         }
-        try await store.save(CutDraft(day: day, source: source, category: category, stamps: stamps))
+        try await store.save(CutDraft(day: day, source: source, category: category, stamps: stamps, extras: extras))
         close()
     }
 

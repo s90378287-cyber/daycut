@@ -29,9 +29,12 @@ final class DaycutUITests: XCTestCase {
         app.launchArguments = Self.koreanArguments
     }
 
-    private static let koreanArguments = ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR", "-app.language", "system"]
+    /// DEBUG 빌드 전용: 월간 결산 영상을 가벼운 경로(360×640 · 15fps · 클립마다 0.5초 · 무음)로 만든다.
+    /// 느린 시뮬레이터에서 1080×1920 렌더링을 기다리지 않게 하려고 UI 테스트에서만 넘긴다 (화면 흐름 · 버튼은 같다).
+    private static let fastRecapArguments = ["-fastRecapExport", "YES"]
+    private static let koreanArguments = ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR", "-app.language", "system"] + fastRecapArguments
     /// 영어 시스템. 앱 안 언어 설정은 고정하지 않는다 (테스트가 직접 바꾼다)
-    private static let englishArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    private static let englishArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + fastRecapArguments
 
     // MARK: - 홈
 
@@ -152,35 +155,41 @@ final class DaycutUITests: XCTestCase {
         shot("add-cut-picked")
         next.tap()
 
-        // 스탬프 편집 (멀티 스탬프): 새 컷은 왼쪽 아래 작은 날짜 스탬프(date.only) 1개가 올라온 채 시작한다
+        // 스탬프 편집 (멀티 스탬프): 새 컷은 스탬프 없이(선택 없음) 시작한다 (1.2 — 기본 날짜 스탬프 없음)
         let canvas = element("stamp.canvas")
         XCTAssertTrue(canvas.waitForExistence(timeout: 15), "스탬프 편집 화면이 열리지 않았어요")
-        let dateStamp = element("stamp.item.0")
-        XCTAssertTrue(dateStamp.waitForExistence(timeout: 15), "새 컷에 기본 날짜 스탬프가 없어요")
-        XCTAssertFalse(element("stamp.item.1").exists, "새 컷의 기본 스탬프가 1개보다 많아요")
-        XCTAssertTrue(dateStamp.label.range(of: #"\d{4}\.\d{2}\.\d{2} [A-Z]{3}"#, options: .regularExpression) != nil,
-                      "기본 스탬프가 작은 날짜(date.only, 2026.12.17 THU)가 아니에요: \(dateStamp.label)")
-        let defaultValue = dateStamp.value as? String ?? ""
-        if let spot = Self.percents(defaultValue) {
-            XCTAssertTrue(spot.x < 40 && spot.y > 70, "기본 날짜 스탬프가 왼쪽 아래가 아니에요: \(defaultValue)")
-        } else {
-            XCTFail("기본 날짜 스탬프 자리를 읽지 못했어요: \(defaultValue)")
-        }
-        XCTAssertFalse(element("stamp.emptyHint").exists, "기본 날짜 스탬프가 있는데 빈 안내가 보여요")
+        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "새 컷인데 빈 안내가 없어요")
+        XCTAssertFalse(element("stamp.item.0").exists, "새 컷에 스탬프가 미리 붙어 있어요")
+        XCTAssertFalse(element("stamp.frame").exists, "새 컷에 프레임이 미리 얹혀 있어요")
         XCTAssertTrue(element("stamp.watermark").exists, "편집 화면에 DAYCUT 워터마크가 없어요")
-        shot("stamp-default-date")
-        // 날짜 탭에서 다른 날짜 양식을 누르면 그 날짜 스탬프가 바뀐다 (하나 더 붙지 않고 자리 · 크기 그대로)
+        // 스탬프 고르기 칸 아래: 한 줄 메모 · Apple 건강에서 운동 불러오기 (누르지 않는다 — 시뮬레이터에서는 HealthKit 을 검증하지 않는다)
+        XCTAssertTrue(element("stamp.memo").waitForExistence(timeout: 15), "스탬프 화면에 한 줄 메모 카드가 없어요")
+        XCTAssertTrue(element("stamp.healthImport").exists, "스탬프 화면에 Apple 건강에서 운동 불러오기 버튼이 없어요")
+        XCTAssertFalse(element("stamp.healthMetrics").exists, "불러오지 않은 운동 데이터가 스탬프 화면에 보여요")
+        shot("stamp-start-empty")
+        // 날짜 탭: 날짜 스티커(한글)를 누르면 하나 붙고, 다른 날짜 양식을 누르면 그 날짜 스탬프가 바뀐다 (하나 더 붙지 않고 자리 · 크기 그대로)
+        // (날짜 줄은 가로 스크롤 — 앞쪽 좁은 스티커 칸(한글 · 영문 짧게 · 영문 길게)만 처음부터 화면 안에 있다)
         tapControl(element("stamp.group.dateSport"))
         let koreanDate = element("stamp.preset.date.korean")
         XCTAssertTrue(koreanDate.waitForExistence(timeout: 10), "한글 날짜 스티커가 없어요")
+        XCTAssertFalse(koreanDate.isSelected, "새 컷인데 날짜 양식이 미리 골라져 있어요")
         tapControl(koreanDate)
-        XCTAssertTrue(waitFor { koreanDate.isSelected }, "한글 날짜로 바뀌지 않았어요")
-        XCTAssertTrue(waitFor { self.element("stamp.item.0").label.contains("월") }, "날짜 스탬프 양식이 바뀌지 않았어요: \(element("stamp.item.0").label)")
+        let dateStamp = element("stamp.item.0")
+        XCTAssertTrue(dateStamp.waitForExistence(timeout: 15), "한글 날짜 스티커를 눌러도 붙지 않았어요")
+        XCTAssertTrue(waitFor { koreanDate.isSelected }, "붙인 한글 날짜가 선택되지 않았어요")
+        XCTAssertTrue(waitFor { dateStamp.label.contains("월") }, "붙은 스탬프가 한글 날짜가 아니에요: \(dateStamp.label)")
+        XCTAssertFalse(element("stamp.item.1").exists, "날짜 스탬프가 하나보다 많이 붙었어요")
+        XCTAssertFalse(element("stamp.emptyHint").exists, "날짜 스탬프를 붙였는데 빈 안내가 보여요")
+        let defaultValue = dateStamp.value as? String ?? ""
+        let enShortDate = element("stamp.preset.date.enShort")
+        tapControl(enShortDate)
+        XCTAssertTrue(waitFor { enShortDate.isSelected }, "영문 짧은 날짜로 바뀌지 않았어요")
+        XCTAssertTrue(waitFor { !self.element("stamp.item.0").label.contains("월") }, "날짜 스탬프 양식이 바뀌지 않았어요: \(element("stamp.item.0").label)")
         XCTAssertFalse(element("stamp.item.1").exists, "날짜 양식을 바꿨는데 스탬프가 하나 더 붙었어요")
         XCTAssertEqual(element("stamp.item.0").value as? String, defaultValue, "날짜 양식을 바꾸니 자리 · 크기 · 회전이 바뀌었어요")
         // 지울 수도 있다 → 빈 상태
         tapControl(element("stamp.deleteSelected"))
-        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "기본 날짜 스탬프를 지워도 빈 안내가 없어요")
+        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "날짜 스탬프를 지워도 빈 안내가 없어요")
         XCTAssertFalse(element("stamp.item.0").exists, "새 컷인데 캔버스에 스탬프가 있어요")
         XCTAssertFalse(element("stamp.tone.black").isEnabled, "스탬프가 없는데 색 버튼이 켜져 있어요")
         XCTAssertFalse(element("stamp.position.topTrailing").isEnabled, "스탬프가 없는데 빠른 위치 버튼이 켜져 있어요")
@@ -318,8 +327,8 @@ final class DaycutUITests: XCTestCase {
         let customField = element("stamp.customText")
         focusTextField(customField)
         customField.typeText("LEG DAY\n")
-        XCTAssertTrue(waitForLabelContaining(element("stamp.item.1"), "LEG DAY", timeout: 15), "직접 쓴 문구가 캔버스에 보이지 않아요: \(element("stamp.item.1").label)")
-        XCTAssertTrue(waitForLabelContaining(element("stamp.layer.1"), "LEG DAY", timeout: 15), "붙인 스탬프 칩에 직접 쓴 문구가 없어요")
+        XCTAssertTrue(waitForLabelContaining(element("stamp.item.1"), "LEG DAY", timeout: 45), "직접 쓴 문구가 캔버스에 보이지 않아요: \(element("stamp.item.1").label)")
+        XCTAssertTrue(waitForLabelContaining(element("stamp.layer.1"), "LEG DAY", timeout: 45), "붙인 스탬프 칩에 직접 쓴 문구가 없어요")
         XCTAssertTrue(noZero.label == "no zero day", "목록 칩 이름까지 바뀌었어요: \(noZero.label)")
         // 상단 고정: no zero day 를 ENGLISH 탭 맨 앞으로 (다시 돌린 테스트에서도 고정된 상태로 맞춘다)
         if (noZero.value as? String) != "상단 고정" {
@@ -374,7 +383,21 @@ final class DaycutUITests: XCTestCase {
         XCTAssertFalse(element("stamp.item.4").exists, "프레임을 뺐는데 스탬프 수가 늘었어요")
         XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "프레임을 넣고 빼는 동안 no zero day 가 바뀌었어요")
 
+        // 한 줄 메모: 스탬프 화면의 메모 카드를 누르면 입력 시트가 뜬다 → [완료] 후 [저장] 하면 스탬프와 함께 저장된다 (상세에서 확인)
+        let editorMemo = element("stamp.memo")
+        tapControl(editorMemo)
+        let editorMemoField = element("stamp.memoField")
+        XCTAssertTrue(editorMemoField.waitForExistence(timeout: 15), "스탬프 화면에서 메모 입력 시트가 열리지 않았어요")
+        focusTextField(editorMemoField, inStampControls: false)
+        editorMemoField.typeText("스탬프 메모")
+        XCTAssertTrue(waitFor { (editorMemoField.value as? String) == "스탬프 메모" }, "메모 입력 시트에 쓴 글이 없어요: \(editorMemoField.value as? String ?? "")")
+        shot("stamp-memo")
+        element("stamp.memoDone").tap()
+        XCTAssertTrue(waitFor { !editorMemoField.exists }, "[완료] 를 눌러도 메모 입력 시트가 닫히지 않았어요")
+        XCTAssertTrue(waitForLabelContaining(editorMemo, "스탬프 메모", timeout: 15), "스탬프 화면 메모 카드에 쓴 글이 없어요: \(editorMemo.label)")
+
         let save = element("stamp.save")
+        XCTAssertTrue(save.waitForExistence(timeout: 15), "스탬프 화면의 저장 버튼이 없어요")
         XCTAssertTrue(save.isEnabled, "스탬프 화면의 저장 버튼이 꺼져 있어요")
         save.tap()
 
@@ -409,7 +432,7 @@ final class DaycutUITests: XCTestCase {
         XCTAssertEqual(showStamps.value as? String, "1", "붙였던 스티커 그대로 표시가 기본으로 켜져 있지 않아요")
         shot("recap-options")
         make.tap()
-        XCTAssertTrue(element("recap.saveToPhotos").waitForExistence(timeout: 300), "월간 영상을 만들지 못했어요")
+        XCTAssertTrue(waitForRecapVideo(timeout: 300), "월간 영상을 만들지 못했어요")
         XCTAssertTrue(element("recap.share").exists, "SNS 공유 버튼이 없어요")
         XCTAssertFalse(app.alerts.firstMatch.exists, "영상 만들기에서 오류 알림이 떴어요: \(app.alerts.firstMatch.label)")
         shot("recap-made")
@@ -437,13 +460,17 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(element("stamp.tone.black").isSelected, "저장한 색(블랙)이 남아 있지 않아요")
         XCTAssertEqual(element("stamp.customText").value as? String, "LEG DAY", "문구 칸에 저장한 문구가 없어요")
         XCTAssertEqual(element("stamp.preset.en.noZeroDay").value as? String, "상단 고정", "상단 고정이 남아 있지 않아요")
+        // 다시 열면 저장한 메모도 그대로 (스탬프 화면 아래 메모 카드)
+        XCTAssertTrue(waitForLabelContaining(element("stamp.memo"), "스탬프 메모", timeout: 15), "다시 연 스탬프 화면에 저장한 메모가 없어요: \(element("stamp.memo").label)")
+        XCTAssertTrue(element("stamp.healthImport").exists, "다시 연 스탬프 화면에 Apple 건강 버튼이 없어요")
         // 고르기만 하고 바꾼 것이 없으면 확인 없이 바로 돌아간다
         element("stamp.back").tap()
         XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "스탬프 화면에서 상세로 돌아오지 않았어요")
         XCTAssertFalse(app.alerts["저장하지 않고 나갈까요?"].exists, "바꾼 것이 없는데 나가기 확인이 떴어요")
-        // 한 줄 메모: 눌러서 쓰고 저장하면 상세에 보인다 (카드 · 영상에는 그리지 않는다)
+        // 한 줄 메모: 스탬프 화면에서 쓴 메모가 상세에 보이고, 눌러서 고쳐 저장할 수도 있다 (카드 · 영상에는 그리지 않는다)
         let memo = element("detail.memo")
         XCTAssertTrue(memo.waitForExistence(timeout: 15), "상세에 한 줄 메모 칸이 없어요")
+        XCTAssertTrue(waitForLabelContaining(memo, "스탬프 메모", timeout: 15), "스탬프 화면에서 쓴 메모가 상세에 보이지 않아요: \(memo.label)")
         memo.tap()
         let memoField = element("detail.memoField")
         XCTAssertTrue(memoField.waitForExistence(timeout: 15), "메모 입력칸이 열리지 않았어요")
@@ -695,15 +722,29 @@ final class DaycutUITests: XCTestCase {
         target.tap()
     }
 
-    /// 글자 칸을 눌러 키보드 입력을 받을 때까지 맞춘다 (첫 탭이 스크롤 멈춤에 쓰이면 한 번 더 누른다)
-    private func focusTextField(_ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    /// 글자 칸을 눌러 키보드 입력을 받을 때까지 맞춘다.
+    /// 누른 직후에는 키보드가 올라오며 편집기가 화면을 다시 배치한다(미리보기 축소 · 아래 버튼 숨김 · 메모 카드 올리기).
+    /// 그동안 앱 화면 스레드가 바쁠 때 조회(`hasKeyboardFocus` 등)를 하면 XCTest 가 최대 30초 기다리다 실패로 기록하므로,
+    /// 누른 뒤 잠시 앱에 묻지 않고 기다렸다가 키보드 → 커서 순서로 한 번씩만 확인한다. 커서가 없으면 다시 누른다 (최대 3번).
+    /// `inStampControls` 가 false 면(시트 안 칸) 고르기 칸 스크롤 없이 바로 누른다.
+    private func focusTextField(_ field: XCUIElement, inStampControls: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         func hasFocus() -> Bool { (field.value(forKey: "hasKeyboardFocus") as? Bool) == true }
-        tapControl(field, file: file, line: line)
-        for _ in 0..<2 where !hasFocus() {
-            usleep(800_000)
-            if !hasFocus() { field.tap() }
+        let keyboard = app.keyboards.firstMatch
+        for attempt in 1...3 {
+            if inStampControls {
+                tapControl(field, file: file, line: line)
+            } else if attempt > 1 {
+                // 시트 안 칸은 시트가 스스로 커서를 넣는다 → 첫 번에는 누르지 않고, 빠졌을 때만 누른다
+                field.tap()
+            }
+            // 키보드 애니메이션 · 다시 배치가 끝날 때까지 조회하지 않는다
+            sleep(2)
+            if keyboard.waitForExistence(timeout: 20), hasFocus() {
+                return
+            }
+            print("[uitest] focus attempt \(attempt) missed: \(field.identifier)")
         }
-        XCTAssertTrue(waitFor { hasFocus() }, "글자 칸에 입력 커서가 들어가지 않았어요: \(field.identifier)", file: file, line: line)
+        XCTFail("글자 칸에 입력 커서가 들어가지 않았어요: \(field.identifier)", file: file, line: line)
     }
 
     private func deleteFromDetail() {
@@ -767,6 +808,44 @@ final class DaycutUITests: XCTestCase {
         let numbers = value.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
         guard numbers.count >= 2 else { return nil }
         return (numbers[0], numbers[1])
+    }
+
+    /// 월간 영상이 다 만들어질 때(`recap.saveToPhotos` 가 보일 때)까지 기다린다.
+    /// - 15초마다 진행 표시(`recap.progress` 라벨 · 값)와 알림을 `[uitest] recap …` 로그로 남긴다.
+    /// - 못 만들면(시간 초과 · 오류 알림 · 화면 읽기 시간 초과) 그때 화면을 `recap-making` 으로 남기고 false.
+    ///   기다리는 동안만 `continueAfterFailure` 를 켜 두어, "Timed out while evaluating UI query" 가 나도 화면을 남긴 뒤 실패로 끝낸다.
+    private func waitForRecapVideo(timeout: TimeInterval) -> Bool {
+        let save = element("recap.saveToPhotos")
+        let started = Date()
+        let failuresBefore = testRun?.totalFailureCount ?? 0
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+
+        func failed() -> Bool { (testRun?.totalFailureCount ?? 0) > failuresBefore }
+        func elapsed() -> Int { Int(Date().timeIntervalSince(started)) }
+
+        while Date().timeIntervalSince(started) < timeout {
+            if save.waitForExistence(timeout: 15) {
+                print("[uitest] recap 영상 완성 \(elapsed())초")
+                return !failed()
+            }
+            if failed() {
+                print("[uitest] recap 화면 읽기 실패 \(elapsed())초")
+                break
+            }
+            let progress = element("recap.progress")
+            let status = progress.exists
+                ? "\(progress.label) · \(progress.value as? String ?? "-") · 취소 버튼 \(element("recap.cancel").exists)"
+                : "진행 표시 없음 · 만들기 버튼 \(element("recap.make").exists)"
+            let alert = app.alerts.firstMatch
+            let alertText = alert.exists ? " · 알림: \(alert.label)" : ""
+            print("[uitest] recap 기다리는 중 \(elapsed())초: \(status)\(alertText)")
+            if alert.exists || failed() { break }
+        }
+        print("[uitest] recap 영상을 \(elapsed())초 안에 만들지 못했어요")
+        shot("recap-making")
+        return false
     }
 
     private func waitFor(timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {

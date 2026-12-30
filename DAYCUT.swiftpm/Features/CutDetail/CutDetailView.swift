@@ -74,13 +74,16 @@ struct CutDetailView: View {
             }
             .navigationDestination(isPresented: $showsStampEditor) {
                 if let editorSource {
+                    // 저장된 스탬프 · 프레임 · 메모 · 운동 데이터 그대로 시작해서, [스탬프 저장] 때 함께 저장한다
+                    let seed = StampEditorSeed.editing(current)
                     StampEditorView(
                         source: editorSource,
                         context: stampContext,
-                        initialStamps: current.stamps,
+                        initialStamps: seed.stamps,
+                        initialExtras: seed.extras,
                         saveTitle: L10n.s("스탬프 저장"),
-                        onSave: { stamps in
-                            try store.updateStamps(of: current, to: stamps)
+                        onSave: { stamps, extras in
+                            try store.updateDetails(of: current, stamps: stamps, extras: extras)
                             showsStampEditor = false
                         }
                     )

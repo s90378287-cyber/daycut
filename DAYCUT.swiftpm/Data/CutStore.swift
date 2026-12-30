@@ -15,6 +15,9 @@ struct CutDraft {
     var category: WorkoutCategory?
     /// 붙인 스탬프들 (레이어 순서)
     var stamps: [StampSelection] = []
+    /// 스탬프 편집기에서 함께 쓴 한 줄 메모 · Apple 건강 운동 데이터 (1.2).
+    /// nil 이면 예전처럼 같은 날 이전 컷의 메모 · 운동 데이터를 그대로 남긴다.
+    var extras: CutExtras? = nil
 }
 
 /// 화면이 쓰는 컷 기록 저장소 (`@Environment(CutStore.self)`).
@@ -110,16 +113,18 @@ final class CutStore {
 
         let previous = cut(on: draft.day)
         let now = Date()
+        let extras = draft.extras?.cleaned
         let cut = WorkoutCut(
             id: id,
             day: draft.day,
             media: media,
-            category: draft.category,
+            // 종목을 고르지 않았으면 편집기에서 불러온 건강 운동 종류로 채운다
+            category: draft.category ?? extras?.healthCategory,
             stamps: draft.stamps,
-            // 같은 날 다시 남겨도 그날의 한 줄 메모는 남긴다 (사진 · 영상만 바뀐다)
-            memo: previous?.memo,
-            // Apple 건강에서 불러온 그날 운동 데이터도 남긴다
-            metrics: previous?.metrics,
+            // 편집기에서 쓴 메모 · 불러온 운동 데이터. 넘기지 않았으면(nil) 같은 날 다시 남겨도
+            // 그날의 한 줄 메모 · Apple 건강 운동 데이터는 남긴다 (사진 · 영상만 바뀐다)
+            memo: extras.map { $0.memo } ?? previous?.memo,
+            metrics: extras.map { $0.metrics } ?? previous?.metrics,
             createdAt: previous?.createdAt ?? now,
             updatedAt: now
         )
@@ -147,6 +152,25 @@ final class CutStore {
         var updated = cuts
         updated[index].stamps = stamps
         updated[index].updatedAt = Date()
+        try repository.saveAll(updated)
+        cuts = updated
+    }
+
+    /// 이미 남긴 컷의 스탬프 · 한 줄 메모 · Apple 건강 운동 데이터를 한 번에 바꾼다 (스탬프 편집기의 [스탬프 저장]).
+    /// 메모 · 운동 데이터는 `CutExtras.cleaned` 모양으로 저장하고, 종목은 비어 있을 때만 건강 운동 종류로 채운다.
+    func updateDetails(of cut: WorkoutCut, stamps: [StampSelection], extras: CutExtras) throws {
+        guard canSave, let repository else { throw StoreError.storageUnavailable }
+        guard let index = cuts.firstIndex(where: { $0.id == cut.id }) else { return }
+        let cleaned = extras.cleaned
+        var changed = cuts[index]
+        changed.stamps = stamps
+        changed.memo = cleaned.memo
+        changed.metrics = cleaned.metrics
+        changed.category = changed.category ?? cleaned.healthCategory
+        guard changed != cuts[index] else { return }
+        changed.updatedAt = Date()
+        var updated = cuts
+        updated[index] = changed
         try repository.saveAll(updated)
         cuts = updated
     }
