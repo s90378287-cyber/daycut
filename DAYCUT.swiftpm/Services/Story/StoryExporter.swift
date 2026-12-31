@@ -137,8 +137,8 @@ enum StoryExporter {
         return durations.reduce(0, +) - overlap * Double(durations.count - 1)
     }
 
-    /// - Parameter watermark: 사진 · 영상 컷마다 DAYCUT 워터마크를 얹을지. 인트로 카드에는 이미 "DAYCUT." 글자가 있어 얹지 않는다.
     /// - Parameters:
+    ///   - watermark: 사진 · 영상 컷마다 DAYCUT 워터마크를 얹을지. 인트로 카드에는 이미 "DAYCUT." 글자가 있어 얹지 않는다.
     ///   - canvasSize: 인트로 카드 · 스탬프 오버레이를 그릴 크기 (기본 1080×1920)
     ///   - timing: 클립 길이 (기본 `.full`)
     static func recapSegments(
@@ -147,10 +147,23 @@ enum StoryExporter {
         canvasSize: CGSize = StoryRenderer.canvasSize,
         timing: RecapTiming = .full
     ) -> [StoryComposer.Segment] {
+        recapSegments(
+            period: RecapPeriod(month: month), items: items, settings: settings,
+            watermark: watermark, canvasSize: canvasSize, timing: timing
+        )
+    }
+
+    /// 기간 리캡(월간 · 주간 · 2주) 재료. 인트로 제목만 기간에 따라 다르고 나머지(스탬프 · 워터마크 · 전환)는 월간과 같다.
+    static func recapSegments(
+        period: RecapPeriod, items: [RecapItem], settings: RecapSettings,
+        watermark: Bool = FeatureFlags.exportWatermark,
+        canvasSize: CGSize = StoryRenderer.canvasSize,
+        timing: RecapTiming = .full
+    ) -> [StoryComposer.Segment] {
         var segments: [StoryComposer.Segment] = []
         if settings.includeIntro {
             segments.append(StoryComposer.Segment(
-                media: .still(StoryRenderer.titleCard(month: month, cutCount: items.count, canvasSize: canvasSize), duration: timing.intro)
+                media: .still(StoryRenderer.titleCard(title: period.title, cutCount: items.count, canvasSize: canvasSize), duration: timing.intro)
             ))
         }
         for item in items {
@@ -187,22 +200,36 @@ enum StoryExporter {
         watermark: Bool = FeatureFlags.exportWatermark,
         progress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> Output {
+        try await exportRecap(
+            period: RecapPeriod(month: month), items: items, settings: settings,
+            quality: quality, watermark: watermark, progress: progress
+        )
+    }
+
+    /// 기간 리캡 영상. 파일 이름: 월간 "DAYCUT-2026-12.mp4", 주간 · 2주 "DAYCUT-2026-12-21_2026-12-27.mp4"
+    /// 액터에 묶이지 않으니 화면에서는 `Task.detached` 로 부른다 (`RecapExportJob`).
+    static func exportRecap(
+        period: RecapPeriod, items: [RecapItem], settings: RecapSettings,
+        quality: RecapQuality = .full,
+        watermark: Bool = FeatureFlags.exportWatermark,
+        progress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> Output {
         var options = StoryComposer.Options(transition: settings.transition, audio: settings.audio)
         let segments: [StoryComposer.Segment]
         switch quality {
         case .full:
-            segments = recapSegments(month: month, items: items, settings: settings, watermark: watermark)
+            segments = recapSegments(period: period, items: items, settings: settings, watermark: watermark)
         case .fastPreview:
             options.renderSize = fastPreviewRenderSize
             options.frameRate = 15
             options.audio = .muted
             segments = recapSegments(
-                month: month, items: items, settings: settings, watermark: watermark,
+                period: period, items: items, settings: settings, watermark: watermark,
                 canvasSize: fastPreviewRenderSize, timing: .fastPreview
             )
         }
         guard !segments.isEmpty else { throw StoryComposer.ComposeError(reason: "no cuts") }
-        let output = namedTemporaryURL("DAYCUT-\(month.key)", extension: "mp4")
+        let output = namedTemporaryURL("DAYCUT-\(period.fileKey)", extension: "mp4")
         try await StoryComposer.export(segments, options: options, to: output, progress: progress)
         return Output(url: output, isVideo: true)
     }

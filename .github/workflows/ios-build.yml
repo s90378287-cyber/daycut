@@ -331,7 +331,7 @@ jobs:
                    "stamp-frame-editorial": "프레임 · 에디토리얼", "stamp-frame-sportsData": "프레임 · 스포츠 데이터",
                    "stamp-frame-retroFilm": "프레임 · 레트로 필름",
                    "detail-memo-edit": "한 줄 메모 쓰기", "settings": "설정 시트", "settings-permission": "알림 권한 묻기",
-                   "settings-denied": "권한 거부 안내", "deeplink-add": "위젯 주소 daycut://add → 기록 추가",
+                   "settings-denied": "권한 거부 안내", "auto-recap-off": "자동 리캡 (기본 꺼짐)", "auto-recap-denied": "자동 리캡 권한 거부 안내", "weekly-recap": "주간 리캡 화면", "deeplink-add": "위젯 주소 daycut://add → 기록 추가",
                    "zz-fail": "실패 순간"}
           steps = []
           for f in sorted(glob.glob("uitest/*.png")):

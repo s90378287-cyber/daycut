@@ -100,6 +100,29 @@
         }
       }
     },
+    "%lld컷": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cut"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cuts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld컷을 9:16 영상으로 잇는 중…": {
       "extractionState": "manual",
       "localizations": {
@@ -134,6 +157,17 @@
         }
       }
     },
+    "14일의 운동을 9:16 영상으로 이어 보세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relive 14 days of workouts as a 9:16 video."
+          }
+        }
+      }
+    },
     "1등 리본": {
       "extractionState": "manual",
       "localizations": {
@@ -141,6 +175,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Winner ribbon"
+          }
+        }
+      }
+    },
+    "2주마다": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every 2 weeks"
+          }
+        }
+      }
+    },
+    "2주마다 · 매월 리캡은 준비 중이에요. 지금은 매주만 고를 수 있어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2-week and monthly recaps are coming soon. For now, only weekly is available."
+          }
+        }
+      }
+    },
+    "7일의 운동을 9:16 영상으로 이어 보세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relive 7 days of workouts as a 9:16 video."
           }
         }
       }
@@ -453,6 +520,28 @@
         }
       }
     },
+    "기간 · 컷 수 · DAYCUT.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Period · cut count · DAYCUT."
+          }
+        }
+      }
+    },
+    "기간이 끝나면 모인 컷을 9:16 영상으로 이어 보라고 알려 드려요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a period ends, we'll remind you to turn its cuts into a 9:16 video"
+          }
+        }
+      }
+    },
     "기기 저장 공간을 열지 못해서 기록을 저장할 수 없어요.": {
       "extractionState": "manual",
       "localizations": {
@@ -669,6 +758,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Date only"
+          }
+        }
+      }
+    },
+    "남긴 컷이 없어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cuts"
           }
         }
       }
@@ -1054,6 +1154,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Magazine type"
+          }
+        }
+      }
+    },
+    "매월": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly"
+          }
+        }
+      }
+    },
+    "매주": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly"
           }
         }
       }
@@ -2950,6 +3072,17 @@
         }
       }
     },
+    "이 기간에는 남긴 컷이 없어요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cuts were recorded in this period."
+          }
+        }
+      }
+    },
     "이 기기에서는 Apple 건강을 쓸 수 없어요.": {
       "extractionState": "manual",
       "localizations": {
@@ -3115,6 +3248,17 @@
         }
       }
     },
+    "자동 리캡": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto recap"
+          }
+        }
+      }
+    },
     "저장": {
       "extractionState": "manual",
       "localizations": {
@@ -3214,6 +3358,17 @@
         }
       }
     },
+    "주기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frequency"
+          }
+        }
+      }
+    },
     "준비 중": {
       "extractionState": "manual",
       "localizations": {
@@ -3270,6 +3425,17 @@
         }
       }
     },
+    "지금까지 모인 컷으로 만들어요. 기간이 끝난 뒤 다시 만들면 새 컷까지 들어가요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made from the cuts so far. Make it again after the period ends to include new cuts."
+          }
+        }
+      }
+    },
     "지금까지 모인 컷으로 만들어요. 월말에 다시 만들면 새 컷까지 들어가요.": {
       "extractionState": "manual",
       "localizations": {
@@ -3288,6 +3454,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Records can't be saved right now."
+          }
+        }
+      }
+    },
+    "지난 2주 데이컷이 모였어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your last 2 weeks of DAYCUTs are ready"
+          }
+        }
+      }
+    },
+    "지난 기간 리캡 보기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View last period's recap"
+          }
+        }
+      }
+    },
+    "지난달 데이컷이 모였어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last month's DAYCUTs are ready"
+          }
+        }
+      }
+    },
+    "지난주 데이컷이 모였어요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last week's DAYCUTs are ready"
           }
         }
       }
@@ -4015,6 +4225,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Love letter"
+          }
+        }
+      }
+    },
+    "한 달의 운동을 9:16 영상으로 이어 보세요.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relive a month of workouts as a 9:16 video."
           }
         }
       }

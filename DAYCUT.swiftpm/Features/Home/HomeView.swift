@@ -11,6 +11,10 @@ struct HomeView: View {
     @State private var detailCut: WorkoutCut?
     /// 이 달의 월간 결산 화면을 연다
     @State private var recapMonth: CutMonth?
+    /// 자동 리캡 기간 화면 (알림을 눌렀을 때, 1.3)
+    @State private var recapPeriod: RecapPeriod?
+    /// 자동 리캡 알림을 눌렀을 때 열 기간을 받는다
+    private var recapRouter: RecapRouter { .shared }
     /// 상세 화면에서 "이 날 다시 남기기"를 누르면, 상세가 닫힌 뒤 기록 추가를 연다
     @State private var pendingRetake: CutDay?
     /// 캡처용 실행 인자(-openAddCut)는 한 번만 처리한다
@@ -86,6 +90,10 @@ struct HomeView: View {
         .fullScreenCover(item: $recapMonth) { month in
             ThemedRoot { RecapView(month: month) }
         }
+        // 자동 리캡: 알림에서 열면 그 기간 영상을 바로 만든다 (캡처용 실행 인자는 만들지 않고 보기만)
+        .fullScreenCover(item: $recapPeriod) { period in
+            ThemedRoot { RecapView(period: period, autoMake: !LaunchOptions.opensWeeklyRecap) }
+        }
         .sheet(isPresented: $isThemeOpen) {
             ThemeSheet()
                 .presentationDetents([.large])
@@ -108,12 +116,22 @@ struct HomeView: View {
             }
         }
         // 오늘의 컷 알림: 앱이 활성화될 때 · 컷을 저장/삭제한 뒤 다시 맞춘다 (꺼져 있으면 지우기만, 권한은 묻지 않는다)
+        // 자동 리캡 알림도 같이 맞춘다 (꺼져 있으면 지우기만)
         .task(id: recordedDays) {
             await ReminderScheduler.reschedule(recordedDays: recordedDays)
+            await AutoRecapScheduler.reschedule(recordedDays: recordedDays)
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            Task { await ReminderScheduler.reschedule(recordedDays: recordedDays) }
+            Task {
+                await ReminderScheduler.reschedule(recordedDays: recordedDays)
+                await AutoRecapScheduler.reschedule(recordedDays: recordedDays)
+            }
+        }
+        .onChange(of: recapRouter.pendingPeriod, initial: true) { _, period in
+            guard let period else { return }
+            recapRouter.pendingPeriod = nil
+            openRecap(period)
         }
         // 위젯이 여는 주소: daycut://add (오늘의 컷 남기기) · daycut://today (오늘 컷 상세, 없으면 남기기)
         .onOpenURL { url in
@@ -123,7 +141,8 @@ struct HomeView: View {
         .task {
             guard !handledLaunchOptions else { return }
             handledLaunchOptions = true
-            guard LaunchOptions.opensAddCut || LaunchOptions.opensRecap || LaunchOptions.opensTheme || LaunchOptions.opensSettings else { return }
+            guard LaunchOptions.opensAddCut || LaunchOptions.opensRecap || LaunchOptions.opensTheme || LaunchOptions.opensSettings
+                || LaunchOptions.opensWeeklyRecap else { return }
             // 첫 화면이 다 뜬 뒤에 띄운다 (첫 onAppear 에서 바로 띄우면 빈 화면으로 남을 수 있다)
             try? await Task.sleep(nanoseconds: 500_000_000)
             if LaunchOptions.opensAddCut {
@@ -134,6 +153,8 @@ struct HomeView: View {
                 isThemeOpen = true
             } else if LaunchOptions.opensSettings {
                 isSettingsOpen = true
+            } else if LaunchOptions.opensWeeklyRecap {
+                recapPeriod = RecapPeriod.containing(CutDay.today(), cadence: .weekly)
             }
         }
     }
@@ -144,9 +165,10 @@ extension HomeView {
     private func openLink(_ link: DaycutLink) {
         guard addTarget == nil else { return }
         let today = CutDay.today()
-        let wasPresenting = detailCut != nil || recapMonth != nil || isThemeOpen || isSettingsOpen
+        let wasPresenting = detailCut != nil || recapMonth != nil || recapPeriod != nil || isThemeOpen || isSettingsOpen
         detailCut = nil
         recapMonth = nil
+        recapPeriod = nil
         isThemeOpen = false
         isSettingsOpen = false
         pendingRetake = nil
@@ -166,6 +188,26 @@ extension HomeView {
                 guard store.canSave else { return }
                 addTarget = today
             }
+        }
+    }
+}
+
+extension HomeView {
+    /// 자동 리캡 알림으로 그 기간 화면을 연다. 기록 추가 중이면 그대로 두고, 다른 화면이 떠 있으면 닫고 나서 연다.
+    private func openRecap(_ period: RecapPeriod) {
+        guard addTarget == nil else { return }
+        if recapPeriod == period { return }
+        let wasPresenting = detailCut != nil || recapMonth != nil || recapPeriod != nil || isThemeOpen || isSettingsOpen
+        detailCut = nil
+        recapMonth = nil
+        recapPeriod = nil
+        isThemeOpen = false
+        isSettingsOpen = false
+        pendingRetake = nil
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: wasPresenting ? 700_000_000 : 400_000_000)
+            guard addTarget == nil else { return }
+            recapPeriod = period
         }
     }
 }

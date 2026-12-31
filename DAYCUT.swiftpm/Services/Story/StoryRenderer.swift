@@ -27,17 +27,31 @@ enum StoryRenderer {
 
     /// 월간 영상 인트로 카드: "2026.12" / "14 CUTS" / "DAYCUT."
     static func titleCard(month: CutMonth, cutCount: Int, canvasSize: CGSize = canvasSize) -> UIImage {
+        titleCard(title: month.title, cutCount: cutCount, canvasSize: canvasSize)
+    }
+
+    /// 리캡 인트로 카드: 제목("2026.12" · "12.21 – 12.27") / "N CUTS" / "DAYCUT."
+    /// 긴 제목(주간 · 2주)은 왼쪽 여백 안에 들어오도록 글자를 줄인다 (월간 제목은 예전 크기 그대로).
+    static func titleCard(title titleText: String, cutCount: Int, canvasSize: CGSize = canvasSize) -> UIImage {
         render(canvasSize) {
             let scale = canvasSize.width / StampRenderer.referenceSize.width
             UIColor(white: 0.055, alpha: 1).setFill()
             UIBezierPath(rect: CGRect(origin: .zero, size: canvasSize)).fill()
 
             let accent = UIColor(red: 0.86, green: 1.0, blue: 0.24, alpha: 1)
-            let title = NSAttributedString(string: month.title, attributes: [
-                .font: UIFont.monospacedDigitSystemFont(ofSize: 150 * scale, weight: .black),
-                .foregroundColor: UIColor.white,
-                .kern: -2 * scale,
-            ])
+            func titleString(size: CGFloat) -> NSAttributedString {
+                NSAttributedString(string: titleText, attributes: [
+                    .font: UIFont.monospacedDigitSystemFont(ofSize: size * scale, weight: .black),
+                    .foregroundColor: UIColor.white,
+                    .kern: -2 * scale,
+                ])
+            }
+            let maxTitleWidth = canvasSize.width - 2 * 96 * scale
+            var title = titleString(size: 150)
+            let fullWidth = title.size().width
+            if fullWidth > maxTitleWidth, fullWidth > 0 {
+                title = titleString(size: max(60, (150 * maxTitleWidth / fullWidth).rounded(.down)))
+            }
             let count = NSAttributedString(string: cutCount == 1 ? "1 CUT" : "\(cutCount) CUTS", attributes: [
                 .font: UIFont.monospacedDigitSystemFont(ofSize: 56 * scale, weight: .heavy),
                 .foregroundColor: accent,
