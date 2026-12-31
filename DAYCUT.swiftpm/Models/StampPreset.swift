@@ -5,7 +5,7 @@ import Foundation
 /// `id` 는 저장 파일(JSON)에 들어가므로 바꾸지 않는다. 편집기 목록에서 뺀 스탬프도
 /// 예전 기록이 계속 그려지도록 `all` 에는 남겨 두고 `listed = false` 로만 숨긴다.
 struct StampPreset: Identifiable, Hashable {
-    /// 묶음 = 편집기 탭: 스티커(그래픽) · 종목 · 날짜 · 한글 · ENGLISH
+    /// 묶음 = 편집기 탭: 스티커(그래픽) · 종목 · 날짜 · 운동 기록 · 한글 · ENGLISH
     ///
     /// rawValue 는 화면 식별자(stamp.group.<rawValue>)에 쓰이므로 바꾸지 않는다.
     enum Group: String, CaseIterable, Identifiable {
@@ -15,6 +15,8 @@ struct StampPreset: Identifiable, Hashable {
         case sport
         /// 날짜 (`date.only` · `date.sport` · 한글 · 영문 날짜 스티커)
         case dateSport
+        /// 운동 기록 (Apple 건강에서 불러온 시간 · 칼로리 · 심박 · 종목, 1.3 `metrics.*`)
+        case metrics
         /// 한글 문구
         case korean
         /// 영어 미니멀 문구
@@ -32,6 +34,7 @@ struct StampPreset: Identifiable, Hashable {
             case .sticker: return L10n.s("스티커")
             case .sport: return L10n.s("종목")
             case .dateSport: return L10n.s("날짜")
+            case .metrics: return L10n.s("운동 기록")
             case .korean: return L10n.s("한글")
             case .english: return "ENGLISH"
             case .frame: return L10n.s("프레임")
@@ -84,6 +87,8 @@ struct StampPreset: Identifiable, Hashable {
         case sport(SportDoodle)
         /// 화면 전체 프레임 (에디토리얼 · 스포츠 데이터 · 레트로 필름)
         case frame(StampFrame)
+        /// 운동 기록 (Apple 건강 값을 그릴 때 읽는다, 1.3)
+        case metrics(MetricsStampStyle)
     }
 
     let id: String
@@ -134,7 +139,16 @@ struct StampPreset: Identifiable, Hashable {
             return doodle.title
         case .frame(let frame):
             return frame.title
+        case .metrics(let style):
+            // 값이 있으면 찍히는 글자 그대로, 없으면 양식 이름 (캔버스 · 칩 접근성 이름)
+            return MetricsStampFormat.summary(context) ?? style.title
         }
+    }
+
+    /// 운동 기록 스탬프면 그 양식
+    var metricsStyle: MetricsStampStyle? {
+        if case .metrics(let style) = content { return style }
+        return nil
     }
 
     /// 프레임 스탬프면 그 종류
@@ -262,6 +276,40 @@ struct StampContext: Hashable {
     var time: Date? = nil
     /// 운동 데이터 (프레임 스탬프 데이터 행). 컷에 Apple 건강 값을 불러왔을 때만 채워진다
     var metrics: WorkoutMetrics = .empty
+    /// 운동 기록 스탬프(`metrics.*`)에 그릴 값이 없을 때 (1.3). 내보내기 · 상세 · 영상은 `.none`(아무것도 그리지 않는다).
+    var metricsHint: MetricsStampHint = .none
+}
+
+/// 운동 기록 스탬프 양식 (rawValue 는 프리셋 id `metrics.<rawValue>` 에 들어가므로 바꾸지 않는다)
+enum MetricsStampStyle: String, CaseIterable, Hashable {
+    /// 한 줄: `TENNIS  1H 45M · 668 KCAL · 137 BPM`
+    case line
+    /// 두 줄: 큰 `1H 45M` / 작은 `668 KCAL · 137 BPM`
+    case stack
+    /// 큰 숫자: `668` + `KCAL` / 작은 `TENNIS · 1H 45M`
+    case kcal
+    /// 종목 헤더 + 선 + 수치 한 줄
+    case sport
+
+    /// 편집기 칩 이름표 (화면 언어)
+    var title: String {
+        switch self {
+        case .line: return L10n.s("한 줄")
+        case .stack: return L10n.s("두 줄")
+        case .kcal: return L10n.s("칼로리")
+        case .sport: return L10n.s("종목")
+        }
+    }
+}
+
+/// 운동 기록 스탬프에 그릴 값이 없을 때 무엇을 보여 줄지 (값이 있으면 언제나 실제 값만 그린다)
+enum MetricsStampHint: Hashable {
+    /// 아무것도 그리지 않는다 (9:16 카드 · 영상 · 상세 미리보기)
+    case none
+    /// 편집기 칩: 같은 양식을 흐린 자리표시(`--`)로
+    case sample
+    /// 편집기 캔버스: 아주 흐린 안내 문구 한 줄 ("Apple 건강에서 운동을 불러오면 표시돼요")
+    case guide
 }
 
 extension StampPreset {
@@ -320,7 +368,12 @@ extension StampPreset {
         StampPreset(id: $0.presetID, group: .frame, content: .frame($0), isPro: $0.isPro)
     }
 
-    static let all: [StampPreset] = stickers + sports + dateSport + korean + english + frames
+    /// 운동 기록 탭 (1.3): Apple 건강에서 불러온 값을 자유 스탬프로. id = `metrics.<양식>` (저장되므로 바꾸지 않는다)
+    static let metrics: [StampPreset] = MetricsStampStyle.allCases.map {
+        StampPreset(id: "metrics.\($0.rawValue)", group: .metrics, content: .metrics($0))
+    }
+
+    static let all: [StampPreset] = stickers + sports + dateSport + metrics + korean + english + frames
 
     static func preset(id: String) -> StampPreset? {
         all.first { $0.id == id }

@@ -35,7 +35,7 @@ enum LaunchOptions {
         #endif
     }
 
-    /// 월간 결산 영상을 가벼운 경로(360×640 · 15fps · 클립마다 0.5초 · 무음)로 만든다.
+    /// 월간 결산 영상을 가벼운 경로(432×768 · 15fps · 클립마다 0.5초 · 무음)로 만든다.
     /// UI 테스트(DaycutUITests)만 `-fastRecapExport YES` 로 넘긴다: 느린 시뮬레이터에서 긴 렌더링을 기다리지 않기 위해.
     /// 화면 캡처 · 자체 점검(`-runSelfTest`) · 일반 실행은 넘기지 않으니 원래 품질(`StoryExporter.RecapQuality.full`)이다.
     static var fastRecapExport: Bool {

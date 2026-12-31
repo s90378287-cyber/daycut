@@ -163,7 +163,7 @@ struct CutHealthCard: View {
         showsPicker = false
         do {
             try onImport(candidate)
-            message = candidate.metrics.cleaned == nil ? L10n.s("이 운동에는 시간 · 칼로리 · 심박 기록이 없어요.") : nil
+            message = candidate.metrics.cleaned?.hasNumbers != true ? L10n.s("이 운동에는 시간 · 칼로리 · 심박 기록이 없어요.") : nil
         } catch {
             message = L10n.s("운동 데이터를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.")
         }

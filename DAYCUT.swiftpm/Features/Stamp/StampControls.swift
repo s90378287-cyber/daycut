@@ -38,16 +38,12 @@ struct StampControls: View {
             }
 
             section(L10n.s("스탬프 추가"), detail: addDetail) {
-                HStack(spacing: DCSpacing.s) {
-                    ForEach(StampPreset.Group.tabs) { item in
-                        Button {
-                            group = item
-                        } label: {
-                            DCChip(title: item.title, isSelected: group == item)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(group == item ? .isSelected : [])
-                        .accessibilityIdentifier("stamp.group.\(item.rawValue)")
+                // 탭 6개(1.3 운동 기록 추가): 한 줄에 들어가면 한 줄, 아니면(좁은 화면 · 영어) 세 개씩 두 줄 — 모든 탭이 늘 화면 안에 보인다
+                ViewThatFits(in: .horizontal) {
+                    groupTabRow(StampPreset.Group.tabs)
+                    VStack(alignment: .leading, spacing: DCSpacing.s) {
+                        groupTabRow(Array(StampPreset.Group.tabs.prefix(3)))
+                        groupTabRow(Array(StampPreset.Group.tabs.dropFirst(3)))
                     }
                 }
 
@@ -339,6 +335,22 @@ struct StampControls: View {
         change(&stamps[index])
     }
 
+    private func groupTabRow(_ items: [StampPreset.Group]) -> some View {
+        HStack(spacing: DCSpacing.s) {
+            ForEach(items) { item in
+                Button {
+                    group = item
+                } label: {
+                    DCChip(title: item.title, isSelected: group == item)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(group == item ? .isSelected : [])
+                .accessibilityIdentifier("stamp.group.\(item.rawValue)")
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
     private func title(of stamp: StampSelection) -> String {
         StampPreset.preset(id: stamp.presetID)?.text(for: context, custom: stamp.customText) ?? stamp.presetID
     }
@@ -412,6 +424,13 @@ struct StampControls: View {
         StampPreset.listed(in: group, selectedID: selected?.presetID, category: context.category, pinned: pinnedIDs)
     }
 
+    /// 칩 그림용: 운동 기록 스탬프에 값이 없으면 같은 양식을 흐린 자리표시로 그린다
+    private var chipContext: StampContext {
+        var chip = context
+        chip.metricsHint = .sample
+        return chip
+    }
+
     /// 칩 그림은 칩 바탕에서 잘 보이는 색으로 그린다 (다크 → 화이트, 라이트 → 블랙).
     /// 실제로 고른 색은 위 캔버스 미리보기에 그대로 보인다.
     private var thumbnailTone: StampSelection.Tone {
@@ -441,6 +460,15 @@ struct StampControls: View {
                     caption: preset.showsSportIcon ? L10n.s("날짜 + 종목") : L10n.s("날짜만"),
                     isSelected: isSelected
                 )
+            } else if let style = preset.metricsStyle {
+                // 운동 기록: 불러온 값으로 그린 실제 양식 (값이 없으면 같은 양식을 흐린 `--` 자리표시로) + 양식 이름표
+                StickerTile(
+                    image: StickerThumbnails.blockImage(for: preset, context: chipContext, tone: thumbnailTone, height: thumbnailHeight),
+                    height: thumbnailHeight,
+                    caption: style.title,
+                    maxImageWidth: thumbnailHeight * 3.2,
+                    isSelected: isSelected
+                )
             } else {
                 DCChip(title: title, symbolName: pinned ? "pin.fill" : nil, isSelected: isSelected)
             }
@@ -448,7 +476,7 @@ struct StampControls: View {
         .buttonStyle(.plain)
         .overlay(alignment: .topTrailing) {
             // 스티커 타일의 상단 고정 표시 (글자 칩은 칩 안에 핀 아이콘)
-            if pinned, preset.isSticker || preset.group == .dateSport {
+            if pinned, preset.isSticker || preset.group == .dateSport || preset.group == .metrics {
                 Image(systemName: "pin.fill")
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.accent)
@@ -545,15 +573,24 @@ private struct StickerTile: View {
     let image: UIImage?
     let height: CGFloat
     var caption: String? = nil
+    /// 그림 폭 상한 (아주 넓은 글자 양식 — 운동 기록 한 줄 — 이 칸을 넘지 않게). nil 이면 그림 비율 그대로.
+    var maxImageWidth: CGFloat? = nil
     let isSelected: Bool
 
     var body: some View {
         VStack(spacing: DCSpacing.xxs) {
             Group {
                 if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
+                    if let maxImageWidth, image.size.height > 0 {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: min(maxImageWidth, image.size.width * height / image.size.height))
+                    } else {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                    }
                 } else {
                     Color.clear
                 }
@@ -595,7 +632,7 @@ enum StickerThumbnails {
 
     /// 글자 스탬프(날짜만 · 날짜 + 종목)의 실제 양식 그림
     static func blockImage(for preset: StampPreset, context: StampContext, tone: StampSelection.Tone, height: CGFloat) -> UIImage? {
-        let key = "block|\(preset.id)|\(tone.rawValue)|\(preset.text(for: context))|\(context.category?.rawValue ?? "-")|\(Int(height))" as NSString
+        let key = "block|\(preset.id)|\(tone.rawValue)|\(preset.text(for: context))|\(context.category?.rawValue ?? "-")|\(context.metricsHint)|\(Int(height))" as NSString
         if let cached = cache.object(forKey: key) { return cached }
         guard let image = StampRenderer.blockThumbnail(for: preset, context: context, tone: tone, height: height) else { return nil }
         cache.setObject(image, forKey: key)

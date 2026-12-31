@@ -60,6 +60,8 @@ enum StoryComposer {
 
     struct ComposeError: LocalizedError, CustomStringConvertible {
         let reason: String
+        /// 내보내기 디코딩 실패(-11821)인지 — 한 번 다시 내보낸다
+        var isDecodeFailure = false
         var errorDescription: String? { L10n.f("영상을 만들지 못했어요. (%@)", reason) }
         var description: String { "ComposeError(\(reason))" }
     }
@@ -119,6 +121,19 @@ enum StoryComposer {
         defer { built.temporaryFiles.forEach { try? FileManager.default.removeItem(at: $0) } }
         try Task.checkCancellation()
 
+        // 디코딩 실패(AVError.decodeFailed -11821)는 시뮬레이터에서 가끔 한 번만 나고 다시 하면 된다 → 같은 합성으로 한 번만 다시 내보낸다.
+        // (그 밖의 오류 · 취소는 바로 알린다)
+        do {
+            try await runExport(built, to: outputURL, progress: progress)
+        } catch let error as ComposeError where error.isDecodeFailure && !Task.isCancelled {
+            print("[story] export decode failed (\(error.reason)) — retrying once")
+            try await runExport(built, to: outputURL, progress: progress)
+        }
+        progress?(1)
+    }
+
+    /// AVAssetExportSession 한 번 (진행률 · 취소 포함)
+    private static func runExport(_ built: Built, to outputURL: URL, progress: (@Sendable (Double) -> Void)?) async throws {
         try? FileManager.default.removeItem(at: outputURL)
         guard let session = AVAssetExportSession(asset: built.composition, presetName: AVAssetExportPresetHighestQuality) else {
             throw ComposeError(reason: "export session")
@@ -148,9 +163,12 @@ enum StoryComposer {
         }
         guard session.status == .completed else {
             try? FileManager.default.removeItem(at: outputURL)
-            throw ComposeError(reason: "export: " + (session.error.map(describe) ?? "status \(session.status.rawValue)"))
+            let ns = session.error.map { $0 as NSError }
+            throw ComposeError(
+                reason: "export: " + (session.error.map(describe) ?? "status \(session.status.rawValue)"),
+                isDecodeFailure: ns?.domain == AVFoundationErrorDomain && ns?.code == AVError.Code.decodeFailed.rawValue
+            )
         }
-        progress?(1)
     }
 
     // MARK: - 합성

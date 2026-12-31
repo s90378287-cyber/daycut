@@ -300,6 +300,17 @@
         }
       }
     },
+    "Apple 건강에서 운동을 불러오면 표시돼요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows up after you import a workout from Apple Health"
+          }
+        }
+      }
+    },
     "BPM 웨이브": {
       "extractionState": "manual",
       "localizations": {
@@ -1011,6 +1022,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Money-eyes blob"
+          }
+        }
+      }
+    },
+    "두 줄": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two lines"
           }
         }
       }
@@ -2896,6 +2918,17 @@
         }
       }
     },
+    "운동 기록": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WORKOUT"
+          }
+        }
+      }
+    },
     "운동 데이터": {
       "extractionState": "manual",
       "localizations": {
@@ -3712,6 +3745,17 @@
         }
       }
     },
+    "칼로리": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calories"
+          }
+        }
+      }
+    },
     "캠코더 · 필름": {
       "extractionState": "manual",
       "localizations": {
@@ -4236,6 +4280,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Relive a month of workouts as a 9:16 video."
+          }
+        }
+      }
+    },
+    "한 줄": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One line"
           }
         }
       }

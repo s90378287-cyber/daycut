@@ -2,6 +2,7 @@ import Foundation
 import HealthKit
 
 /// Apple 건강(HealthKit)에서 그날 운동을 읽어 `WorkoutMetrics` 로 바꾼다 (1.2, 읽기만 · 기기 안에서만).
+/// 1.3: 운동 종류 코드 · 스탬프용 종목 이름(`activityName(for:sourceName:)`)도 함께 담는다.
 ///
 /// - 컷 상세의 "Apple 건강에서 운동 불러오기"를 누르기 전에는 HealthKit 에 아무것도 묻지 않는다
 ///   (`HKHealthStore` 도 그때 처음 만든다).
@@ -81,10 +82,13 @@ enum HealthWorkoutImporter {
         var candidates: [Candidate] = []
         for workout in workouts {
             let heartRate = await averageHeartRate(from: workout.startDate, to: workout.endDate)
+            let sourceName = workout.sourceRevision.source.name
             let metrics = WorkoutMetrics(
                 duration: workout.duration > 0 ? workout.duration : nil,
                 activeCalories: activeCalories(of: workout),
-                averageHeartRate: heartRate
+                averageHeartRate: heartRate,
+                activityType: Int(workout.workoutActivityType.rawValue),
+                activityName: activityName(for: workout.workoutActivityType, sourceName: sourceName)
             )
             candidates.append(Candidate(
                 id: workout.uuid,
@@ -92,11 +96,46 @@ enum HealthWorkoutImporter {
                 end: workout.endDate,
                 category: WorkoutCategory(healthActivity: workout.workoutActivityType),
                 metrics: metrics,
-                sourceName: workout.sourceRevision.source.name
+                sourceName: sourceName
             ))
         }
         return sortedByProximity(candidates, to: reference ?? end)
     }
+
+    /// 운동 기록 스탬프에 찍을 종목 이름 (1.3, 화면 언어와 상관없이 영문 대문자)
+    /// 1. DAYCUT 종목으로 맞는 종류 → 그 종목 배지 영문(`WorkoutCategory.englishTitle`, 예: 테니스 → `TENNIS`)
+    /// 2. DAYCUT 에 없는 워치 운동 → 짧은 영문 이름표(`otherActivityNames`, 예: 댄스 → `DANCE`)
+    /// 3. 그래도 없으면 기록 앱 · 기기 이름(예: `NIKE RUN CLUB`), 그것도 없으면 `WORKOUT`
+    static func activityName(for type: HKWorkoutActivityType, sourceName: String?) -> String {
+        if let category = WorkoutCategory(healthActivity: type) { return category.englishTitle }
+        if let name = otherActivityNames[type] { return name }
+        if let source = sourceName?.trimmingCharacters(in: .whitespacesAndNewlines), !source.isEmpty {
+            return source.uppercased(with: Locale(identifier: "en_US_POSIX"))
+        }
+        return "WORKOUT"
+    }
+
+    /// DAYCUT 종목에 없는 건강 운동 종류 → 스탬프 이름 (영문 대문자, 짧게)
+    static let otherActivityNames: [HKWorkoutActivityType: String] = [
+        .socialDance: "DANCE", .cardioDance: "DANCE",
+        .downhillSkiing: "SKI", .crossCountrySkiing: "XC SKI", .snowboarding: "SNOWBOARD", .snowSports: "SNOW",
+        .skatingSports: "SKATE", .curling: "CURLING",
+        .rowing: "ROWING", .paddleSports: "PADDLE", .sailing: "SAILING", .surfingSports: "SURF",
+        .waterFitness: "WATER FITNESS", .waterPolo: "WATER POLO", .waterSports: "WATER SPORTS", .underwaterDiving: "DIVING",
+        .jumpRope: "JUMP ROPE", .highIntensityIntervalTraining: "HIIT", .coreTraining: "CORE",
+        .flexibility: "STRETCH", .cooldown: "COOLDOWN", .preparationAndRecovery: "RECOVERY",
+        .mixedCardio: "CARDIO", .elliptical: "ELLIPTICAL", .stairClimbing: "STAIRS", .stairs: "STAIRS",
+        .stepTraining: "STEP", .fitnessGaming: "FITNESS GAMING",
+        .mindAndBody: "MIND & BODY", .taiChi: "TAI CHI",
+        .martialArts: "MARTIAL ARTS", .wrestling: "WRESTLING", .fencing: "FENCING", .gymnastics: "GYMNASTICS",
+        .squash: "SQUASH", .racquetball: "RACQUETBALL", .volleyball: "VOLLEYBALL", .handball: "HANDBALL",
+        .baseball: "BASEBALL", .softball: "SOFTBALL", .americanFootball: "FOOTBALL", .australianFootball: "AUSSIE RULES",
+        .rugby: "RUGBY", .hockey: "HOCKEY", .lacrosse: "LACROSSE", .cricket: "CRICKET", .discSports: "DISC",
+        .archery: "ARCHERY", .bowling: "BOWLING", .equestrianSports: "HORSE RIDING",
+        .fishing: "FISHING", .hunting: "HUNTING", .trackAndField: "TRACK", .swimBikeRun: "TRIATHLON",
+        .handCycling: "HAND CYCLING", .wheelchairRunPace: "WHEELCHAIR RUN", .wheelchairWalkPace: "WHEELCHAIR",
+        .play: "PLAY",
+    ]
 
     /// 운동의 활동 칼로리 합 (없으면 0 이 아니라 nil)
     private static func activeCalories(of workout: HKWorkout) -> Int? {

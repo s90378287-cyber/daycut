@@ -3,6 +3,7 @@ import HealthKit
 
 #if DEBUG
 /// 자체 점검 (DEBUG 전용) — 1.2 Apple 건강 운동 데이터: 저장 형식(Codable 왕복 · 예전 파일) · 값 정리 · 한 줄 표시 ·
+/// 1.3 운동 종류 코드 · 스탬프 종목 이름(이름표 · 기록 앱 이름 · WORKOUT) ·
 /// 건강 운동 종류 → 종목 · 가까운 순 정렬. HealthKit 권한 요청 · 조회는 하지 않는다 (시뮬레이터에서 검증하지 않는다).
 extension DebugSelfTest {
     static func healthChecks() -> String? {
@@ -73,6 +74,44 @@ extension DebugSelfTest {
         for (activity, expected) in mapping where WorkoutCategory(healthActivity: activity) != expected {
             return "activity mapping \(activity.rawValue)"
         }
+
+        // MARK: 1.3 운동 종류 · 종목 이름 (선택 칸: 1.2 파일 그대로 읽힘, 없으면 키를 쓰지 않음)
+        let named = WorkoutMetrics(duration: 6300, activeCalories: 668, averageHeartRate: 137,
+                                   activityType: Int(HKWorkoutActivityType.tennis.rawValue), activityName: "TENNIS")
+        guard let namedData = try? encoder.encode(named),
+              let namedBack = try? decoder.decode(WorkoutMetrics.self, from: namedData), namedBack == named,
+              (String(data: namedData, encoding: .utf8) ?? "").contains(#""activityName":"TENNIS""#)
+        else { return "named metrics round trip" }
+        guard let old = try? decoder.decode(WorkoutMetrics.self, from: Data(#"{"duration":5400,"averageHeartRate":148}"#.utf8)),
+              old.activityType == nil, old.activityName == nil, old.duration == 5400
+        else { return "1.2 metrics json should decode" }
+        guard !(String(data: (try? encoder.encode(full)) ?? Data(), encoding: .utf8) ?? "").contains("activity") else {
+            return "metrics without activity should not write activity keys"
+        }
+        // 빈 종목 이름은 없음 · 이름만 있는 기록은 남는다 (숫자 없음)
+        guard WorkoutMetrics(activeCalories: 300, activityName: "  ").cleaned == WorkoutMetrics(activeCalories: 300),
+              let danceOnly = WorkoutMetrics(activityName: "DANCE").cleaned, !danceOnly.hasNumbers,
+              WorkoutMetrics(activityName: "").cleaned == nil
+        else { return "metrics activity cleaned" }
+
+        // 스탬프 종목 이름: 종목 배지 영문 → DAYCUT 에 없는 운동 이름표 → 기록 앱 이름 → WORKOUT
+        let names: [(HKWorkoutActivityType, String?, String)] = [
+            (.tennis, "운동", WorkoutCategory.tennis.englishTitle), (.running, nil, WorkoutCategory.running.englishTitle),
+            (.yoga, nil, WorkoutCategory.yoga.englishTitle),
+            (.socialDance, nil, "DANCE"), (.cardioDance, "운동", "DANCE"), (.downhillSkiing, nil, "SKI"),
+            (.snowboarding, nil, "SNOWBOARD"), (.rowing, nil, "ROWING"), (.jumpRope, nil, "JUMP ROPE"),
+            (.highIntensityIntervalTraining, nil, "HIIT"), (.coreTraining, nil, "CORE"), (.flexibility, nil, "STRETCH"),
+            (.squash, nil, "SQUASH"), (.equestrianSports, nil, "HORSE RIDING"),
+            (.other, "Nike Run Club", "NIKE RUN CLUB"), (.other, "  ", "WORKOUT"), (.other, nil, "WORKOUT"),
+        ]
+        for (activity, source, expected) in names {
+            let name = HealthWorkoutImporter.activityName(for: activity, sourceName: source)
+            guard name == expected else { return "activity name \(activity.rawValue): \(name)" }
+        }
+        // 이름표에 DAYCUT 종목으로 맞는 종류가 섞이지 않는다 (종목 배지 이름이 먼저)
+        guard HealthWorkoutImporter.otherActivityNames.keys.allSatisfy({ WorkoutCategory(healthActivity: $0) == nil }),
+              HealthWorkoutImporter.otherActivityNames.values.allSatisfy({ !$0.isEmpty && $0 == $0.uppercased() })
+        else { return "other activity names" }
 
         // MARK: 가까운 순 (기준 시각이 운동 중이면 맨 앞)
         let base = Date(timeIntervalSince1970: 1_798_000_000)

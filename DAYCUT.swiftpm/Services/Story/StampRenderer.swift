@@ -341,8 +341,8 @@ enum StampRenderer {
 
     // MARK: - 줄 구성
 
-    /// 스탬프 한 줄 (글자, 구분선, 아이콘+글자)
-    private struct Line {
+    /// 스탬프 한 줄 (글자, 구분선, 아이콘+글자). 운동 기록 스탬프(`StampRenderer+Metrics.swift`)도 쓴다.
+    struct Line {
         var size: CGSize
         var gapAfter: CGFloat
         var draw: (CGRect) -> Void
@@ -366,6 +366,9 @@ enum StampRenderer {
             )]
         case .frame:
             return []
+        case .metrics:
+            guard let style = preset.metricsStyle else { return [] }
+            return metricsLines(style: style, context: context, color: color, scale: scale)
         case .korean, .english, .sticker, .sport:
             return typographyLines(preset: preset, mainText: mainText, context: context, color: color, scale: scale)
         }
@@ -414,7 +417,7 @@ enum StampRenderer {
         return UIFont(descriptor: descriptor, size: size)
     }
 
-    private static func textLine(_ string: String, font: UIFont, kern: CGFloat, color: UIColor, gapAfter: CGFloat) -> Line {
+    static func textLine(_ string: String, font: UIFont, kern: CGFloat, color: UIColor, gapAfter: CGFloat) -> Line {
         let text = NSAttributedString(string: string, attributes: [.font: font, .foregroundColor: color, .kern: kern])
         let size = text.size()
         return Line(size: CGSize(width: ceil(size.width), height: ceil(size.height)), gapAfter: gapAfter) { rect in
@@ -422,7 +425,7 @@ enum StampRenderer {
         }
     }
 
-    private static func ruleLine(width: CGFloat, thickness: CGFloat, color: UIColor, gapAfter: CGFloat) -> Line {
+    static func ruleLine(width: CGFloat, thickness: CGFloat, color: UIColor, gapAfter: CGFloat) -> Line {
         Line(size: CGSize(width: width, height: thickness), gapAfter: gapAfter) { rect in
             color.setFill()
             UIBezierPath(rect: rect).fill()
