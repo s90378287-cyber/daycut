@@ -113,6 +113,9 @@ extension WorkoutCut {
     /// 스탬프에 넘길 운동 데이터 (없으면 빈 값 → 데이터 칸이 빠진다)
     var stampMetrics: WorkoutMetrics { metrics ?? .empty }
 
+    /// 메모 스탬프(`memo.*`)에 넘길 한 줄 메모 (정리한 값, 없으면 nil)
+    var stampMemo: String? { WorkoutCut.cleanedMemo(memo) }
+
     /// 기록한 시각 (프레임 스탬프의 `08:30 AM` · `16:45`). 그날 남긴 컷만 — 지난 날짜를 나중에 남겼으면 nil.
     var recordedTime: Date? {
         CutDay(date: createdAt) == day ? createdAt : nil

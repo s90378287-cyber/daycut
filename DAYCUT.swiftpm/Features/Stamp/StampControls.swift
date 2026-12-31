@@ -38,13 +38,12 @@ struct StampControls: View {
             }
 
             section(L10n.s("스탬프 추가"), detail: addDetail) {
-                // 탭 6개(1.3 운동 기록 추가): 한 줄에 들어가면 한 줄, 아니면(좁은 화면 · 영어) 세 개씩 두 줄 — 모든 탭이 늘 화면 안에 보인다
+                // 탭 7개(1.3 운동 기록 · 메모 추가): 한 줄에 들어가면 한 줄, 아니면 네 개씩 두 줄, 그래도 넓으면(좁은 화면 · 영어 · 큰 글자)
+                // 세 개씩 — 모든 탭이 늘 화면 안에 보인다 (UI 테스트는 세로로만 스크롤한다)
                 ViewThatFits(in: .horizontal) {
-                    groupTabRow(StampPreset.Group.tabs)
-                    VStack(alignment: .leading, spacing: DCSpacing.s) {
-                        groupTabRow(Array(StampPreset.Group.tabs.prefix(3)))
-                        groupTabRow(Array(StampPreset.Group.tabs.dropFirst(3)))
-                    }
+                    groupTabRows(perRow: StampPreset.Group.tabs.count)
+                    groupTabRows(perRow: 4)
+                    groupTabRows(perRow: 3)
                 }
 
                 if group == .sticker {
@@ -335,6 +334,16 @@ struct StampControls: View {
         change(&stamps[index])
     }
 
+    private func groupTabRows(perRow: Int) -> some View {
+        let tabs = StampPreset.Group.tabs
+        let rows = stride(from: 0, to: tabs.count, by: max(perRow, 1)).map { Array(tabs[$0..<min($0 + max(perRow, 1), tabs.count)]) }
+        return VStack(alignment: .leading, spacing: DCSpacing.s) {
+            ForEach(rows, id: \.first) { row in
+                groupTabRow(row)
+            }
+        }
+    }
+
     private func groupTabRow(_ items: [StampPreset.Group]) -> some View {
         HStack(spacing: DCSpacing.s) {
             ForEach(items) { item in
@@ -424,10 +433,11 @@ struct StampControls: View {
         StampPreset.listed(in: group, selectedID: selected?.presetID, category: context.category, pinned: pinnedIDs)
     }
 
-    /// 칩 그림용: 운동 기록 스탬프에 값이 없으면 같은 양식을 흐린 자리표시로 그린다
+    /// 칩 그림용: 운동 기록 · 메모 스탬프에 값이 없으면 같은 양식을 흐린 자리표시로 그린다
     private var chipContext: StampContext {
         var chip = context
         chip.metricsHint = .sample
+        chip.memoHint = .sample
         return chip
     }
 
@@ -469,6 +479,15 @@ struct StampControls: View {
                     maxImageWidth: thumbnailHeight * 3.2,
                     isSelected: isSelected
                 )
+            } else if let style = preset.memoStyle {
+                // 메모: 지금 메모로 그린 실제 양식 (메모가 없으면 흐린 "오늘의 한 줄") + 양식 이름표
+                StickerTile(
+                    image: StickerThumbnails.blockImage(for: preset, context: chipContext, tone: thumbnailTone, height: thumbnailHeight),
+                    height: thumbnailHeight,
+                    caption: style.title,
+                    maxImageWidth: thumbnailHeight * 3.2,
+                    isSelected: isSelected
+                )
             } else {
                 DCChip(title: title, symbolName: pinned ? "pin.fill" : nil, isSelected: isSelected)
             }
@@ -476,7 +495,7 @@ struct StampControls: View {
         .buttonStyle(.plain)
         .overlay(alignment: .topTrailing) {
             // 스티커 타일의 상단 고정 표시 (글자 칩은 칩 안에 핀 아이콘)
-            if pinned, preset.isSticker || preset.group == .dateSport || preset.group == .metrics {
+            if pinned, preset.isSticker || preset.group == .dateSport || preset.group == .metrics || preset.group == .memo {
                 Image(systemName: "pin.fill")
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.accent)
@@ -632,7 +651,7 @@ enum StickerThumbnails {
 
     /// 글자 스탬프(날짜만 · 날짜 + 종목)의 실제 양식 그림
     static func blockImage(for preset: StampPreset, context: StampContext, tone: StampSelection.Tone, height: CGFloat) -> UIImage? {
-        let key = "block|\(preset.id)|\(tone.rawValue)|\(preset.text(for: context))|\(context.category?.rawValue ?? "-")|\(context.metricsHint)|\(Int(height))" as NSString
+        let key = "block|\(preset.id)|\(tone.rawValue)|\(preset.text(for: context))|\(context.category?.rawValue ?? "-")|\(context.metricsHint)|\(context.memo ?? "-")|\(context.memoHint)|\(Int(height))" as NSString
         if let cached = cache.object(forKey: key) { return cached }
         guard let image = StampRenderer.blockThumbnail(for: preset, context: context, tone: tone, height: height) else { return nil }
         cache.setObject(image, forKey: key)

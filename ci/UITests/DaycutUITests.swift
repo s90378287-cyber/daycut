@@ -206,6 +206,11 @@ final class DaycutUITests: XCTestCase {
         shot("stamp-metrics-empty")
         tapControl(element("stamp.deleteSelected"))
         XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "운동 기록 스탬프를 지워도 빈 안내가 없어요")
+        // 메모 탭 (1.3): 운동 기록 다음 탭 · 양식 칩 세 개. 메모 스탬프는 저절로 붙지 않는다 (빈 안내 그대로)
+        tapControl(element("stamp.group.memo"))
+        XCTAssertTrue(element("stamp.preset.memo.plain").waitForExistence(timeout: 15), "메모 탭에 기본 양식이 없어요")
+        XCTAssertTrue(element("stamp.preset.memo.label").exists && element("stamp.preset.memo.quote").exists, "메모 탭 양식이 모자라요")
+        XCTAssertTrue(element("stamp.emptyHint").exists, "메모 탭을 열기만 했는데 스탬프가 붙었어요")
         shot("stamp-empty")
         // 첫 스탬프 done → 캔버스 가운데 근처에 붙는다
         tapControl(element("stamp.group.english"))

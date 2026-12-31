@@ -27,7 +27,7 @@ struct CutDetailView: View {
     private var stampContext: StampContext {
         StampContext(
             day: current.day, countInMonth: store.countInMonth(upTo: current.day), category: current.category,
-            time: current.recordedTime, metrics: current.stampMetrics
+            time: current.recordedTime, metrics: current.stampMetrics, memo: current.stampMemo
         )
     }
 

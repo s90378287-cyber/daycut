@@ -5,7 +5,7 @@ import Foundation
 /// `id` 는 저장 파일(JSON)에 들어가므로 바꾸지 않는다. 편집기 목록에서 뺀 스탬프도
 /// 예전 기록이 계속 그려지도록 `all` 에는 남겨 두고 `listed = false` 로만 숨긴다.
 struct StampPreset: Identifiable, Hashable {
-    /// 묶음 = 편집기 탭: 스티커(그래픽) · 종목 · 날짜 · 운동 기록 · 한글 · ENGLISH
+    /// 묶음 = 편집기 탭: 스티커(그래픽) · 종목 · 날짜 · 운동 기록 · 메모 · 한글 · ENGLISH
     ///
     /// rawValue 는 화면 식별자(stamp.group.<rawValue>)에 쓰이므로 바꾸지 않는다.
     enum Group: String, CaseIterable, Identifiable {
@@ -17,6 +17,8 @@ struct StampPreset: Identifiable, Hashable {
         case dateSport
         /// 운동 기록 (Apple 건강에서 불러온 시간 · 칼로리 · 심박 · 종목, 1.3 `metrics.*`)
         case metrics
+        /// 한 줄 메모 (컷에 적은 메모를 사진 위에, 1.3 `memo.*`)
+        case memo
         /// 한글 문구
         case korean
         /// 영어 미니멀 문구
@@ -35,6 +37,7 @@ struct StampPreset: Identifiable, Hashable {
             case .sport: return L10n.s("종목")
             case .dateSport: return L10n.s("날짜")
             case .metrics: return L10n.s("운동 기록")
+            case .memo: return L10n.s("메모")
             case .korean: return L10n.s("한글")
             case .english: return "ENGLISH"
             case .frame: return L10n.s("프레임")
@@ -89,6 +92,8 @@ struct StampPreset: Identifiable, Hashable {
         case frame(StampFrame)
         /// 운동 기록 (Apple 건강 값을 그릴 때 읽는다, 1.3)
         case metrics(MetricsStampStyle)
+        /// 한 줄 메모 (컷 메모를 그릴 때 읽는다, 1.3)
+        case memo(MemoStampStyle)
     }
 
     let id: String
@@ -142,12 +147,21 @@ struct StampPreset: Identifiable, Hashable {
         case .metrics(let style):
             // 값이 있으면 찍히는 글자 그대로, 없으면 양식 이름 (캔버스 · 칩 접근성 이름)
             return MetricsStampFormat.summary(context) ?? style.title
+        case .memo(let style):
+            // 메모가 있으면 그 메모, 없으면 양식 이름 (캔버스 · 칩 접근성 이름)
+            return WorkoutCut.cleanedMemo(context.memo) ?? style.title
         }
     }
 
     /// 운동 기록 스탬프면 그 양식
     var metricsStyle: MetricsStampStyle? {
         if case .metrics(let style) = content { return style }
+        return nil
+    }
+
+    /// 메모 스탬프면 그 양식
+    var memoStyle: MemoStampStyle? {
+        if case .memo(let style) = content { return style }
         return nil
     }
 
@@ -278,6 +292,29 @@ struct StampContext: Hashable {
     var metrics: WorkoutMetrics = .empty
     /// 운동 기록 스탬프(`metrics.*`)에 그릴 값이 없을 때 (1.3). 내보내기 · 상세 · 영상은 `.none`(아무것도 그리지 않는다).
     var metricsHint: MetricsStampHint = .none
+    /// 한 줄 메모 (메모 스탬프 `memo.*`, 1.3). 컷 · 편집 중인 메모를 `WorkoutCut.cleanedMemo` 로 정리한 값, 없으면 nil
+    var memo: String? = nil
+    /// 메모 스탬프에 그릴 메모가 없을 때 (운동 기록과 같은 규칙: 내보내기 · 상세 · 영상은 `.none` → 아무것도 그리지 않는다)
+    var memoHint: MetricsStampHint = .none
+}
+
+/// 한 줄 메모 스탬프 양식 (rawValue 는 프리셋 id `memo.<rawValue>` 에 들어가므로 바꾸지 않는다)
+enum MemoStampStyle: String, CaseIterable, Hashable {
+    /// 깔끔한 글자 (가운데 정렬, 길면 자동 줄바꿈)
+    case plain
+    /// 반투명 둥근 바탕 위 글자 (어떤 사진에서도 잘 읽힌다)
+    case label
+    /// 왼쪽 세로 바 + 글자 (감성 인용)
+    case quote
+
+    /// 편집기 칩 이름표 (화면 언어)
+    var title: String {
+        switch self {
+        case .plain: return L10n.s("기본")
+        case .label: return L10n.s("라벨")
+        case .quote: return L10n.s("인용")
+        }
+    }
 }
 
 /// 운동 기록 스탬프 양식 (rawValue 는 프리셋 id `metrics.<rawValue>` 에 들어가므로 바꾸지 않는다)
@@ -373,7 +410,13 @@ extension StampPreset {
         StampPreset(id: "metrics.\($0.rawValue)", group: .metrics, content: .metrics($0))
     }
 
-    static let all: [StampPreset] = stickers + sports + dateSport + metrics + korean + english + frames
+    /// 메모 탭 (1.3): 컷의 한 줄 메모를 자유 스탬프로. id = `memo.<양식>` (저장되므로 바꾸지 않는다).
+    /// 메모를 써도 저절로 붙지 않는다 — 사용자가 이 탭에서 골라 붙일 때만.
+    static let memoStamps: [StampPreset] = MemoStampStyle.allCases.map {
+        StampPreset(id: "memo.\($0.rawValue)", group: .memo, content: .memo($0))
+    }
+
+    static let all: [StampPreset] = stickers + sports + dateSport + metrics + memoStamps + korean + english + frames
 
     static func preset(id: String) -> StampPreset? {
         all.first { $0.id == id }

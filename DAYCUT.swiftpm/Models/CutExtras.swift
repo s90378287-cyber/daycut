@@ -21,6 +21,9 @@ struct CutExtras: Equatable {
 
     /// 프레임 스탬프 데이터 행에 넣을 값 (없으면 빈 값 → 그 칸은 빠진다)
     var stampMetrics: WorkoutMetrics { metrics?.cleaned ?? .empty }
+
+    /// 메모 스탬프(`memo.*`)에 넘길 한 줄 메모 — 편집기에서 메모를 고치면 캔버스의 메모 스탬프가 바로 바뀐다
+    var stampMemo: String? { WorkoutCut.cleanedMemo(memo) }
 }
 
 /// 스탬프 편집기를 열 때의 시작 값

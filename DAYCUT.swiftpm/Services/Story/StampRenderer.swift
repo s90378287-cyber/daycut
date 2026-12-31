@@ -371,6 +371,9 @@ enum StampRenderer {
         case .metrics:
             guard let style = preset.metricsStyle else { return [] }
             return metricsLines(style: style, context: context, color: color, scale: scale)
+        case .memo:
+            guard let style = preset.memoStyle else { return [] }
+            return memoLines(style: style, context: context, color: color, scale: scale)
         case .korean, .english, .sticker, .sport:
             return typographyLines(preset: preset, mainText: mainText, context: context, color: color, scale: scale)
         }
