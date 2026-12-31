@@ -29,7 +29,7 @@ final class DaycutUITests: XCTestCase {
         app.launchArguments = Self.koreanArguments
     }
 
-    /// DEBUG 빌드 전용: 월간 결산 영상을 가벼운 경로(360×640 · 15fps · 클립마다 0.5초 · 무음)로 만든다.
+    /// DEBUG 빌드 전용: 월간 결산 영상을 가벼운 경로(432×768 · 15fps · 클립마다 0.5초 · 무음)로 만든다.
     /// 느린 시뮬레이터에서 1080×1920 렌더링을 기다리지 않게 하려고 UI 테스트에서만 넘긴다 (화면 흐름 · 버튼은 같다).
     private static let fastRecapArguments = ["-fastRecapExport", "YES"]
     private static let koreanArguments = ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR", "-app.language", "system"] + fastRecapArguments
@@ -194,6 +194,18 @@ final class DaycutUITests: XCTestCase {
         XCTAssertFalse(element("stamp.tone.black").isEnabled, "스탬프가 없는데 색 버튼이 켜져 있어요")
         XCTAssertFalse(element("stamp.position.topTrailing").isEnabled, "스탬프가 없는데 빠른 위치 버튼이 켜져 있어요")
         XCTAssertTrue(element("stamp.save").isEnabled, "스탬프가 없어도 저장 버튼은 켜져 있어야 해요")
+        // 운동 기록 탭 (1.3): 날짜 다음 탭 · 양식 칩. 시뮬레이터는 Apple 건강 값이 없으니 붙이면 양식 이름(흐린 안내)만 보이고, 지우면 다시 빈 상태
+        tapControl(element("stamp.group.metrics"))
+        let metricsLine = element("stamp.preset.metrics.line")
+        XCTAssertTrue(metricsLine.waitForExistence(timeout: 15), "운동 기록 탭에 한 줄 양식이 없어요")
+        XCTAssertTrue(element("stamp.preset.metrics.stack").exists, "운동 기록 탭에 두 줄 양식이 없어요")
+        tapControl(metricsLine)
+        let metricsStamp = element("stamp.item.0")
+        XCTAssertTrue(waitForLabelContaining(metricsStamp, "한 줄", timeout: 20), "운동 기록 스탬프가 붙지 않았어요: \(metricsStamp.label)")
+        XCTAssertFalse(element("stamp.item.1").exists, "운동 기록 스탬프가 하나보다 많이 붙었어요")
+        shot("stamp-metrics-empty")
+        tapControl(element("stamp.deleteSelected"))
+        XCTAssertTrue(element("stamp.emptyHint").waitForExistence(timeout: 15), "운동 기록 스탬프를 지워도 빈 안내가 없어요")
         shot("stamp-empty")
         // 첫 스탬프 done → 캔버스 가운데 근처에 붙는다
         tapControl(element("stamp.group.english"))
@@ -521,6 +533,54 @@ final class DaycutUITests: XCTestCase {
         shot("settings-denied")
         element("settings.done").tap()
         XCTAssertTrue(waitFor { !toggle.exists }, "설정 시트가 닫히지 않았어요")
+    }
+
+    // MARK: - 설정 (자동 리캡, 1.3)
+
+    func testHSettingsAutoRecap() throws {
+        app.launch()
+        let settings = element("home.settings")
+        XCTAssertTrue(settings.waitForExistence(timeout: 30), "홈에 설정 버튼이 없어요")
+        settings.tap()
+        let toggle = element("settings.autoRecapToggle")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "설정에 자동 리캡이 없어요")
+        // 기본은 꺼짐: 주기 고르기는 숨어 있고, 켜기 전에는 권한을 묻지 않는다
+        XCTAssertEqual(toggle.value as? String, "0", "자동 리캡이 기본으로 켜져 있어요")
+        XCTAssertFalse(element("settings.autoRecapCadence.weekly").exists, "꺼져 있는데 주기 고르기가 보여요")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "켜지도 않았는데 알림 권한을 물어요")
+        XCTAssertTrue(element("settings.reminderToggle").exists, "오늘의 컷 알림이 사라졌어요")
+        shot("auto-recap-off")
+
+        // 켜면 알림 권한을 묻는다 (테스트 G 에서 이미 거부했으면 묻지 않고 바로 안내) → [허용 안 함] 이면 꺼진 채로 안내
+        let innerSwitch = toggle.switches.firstMatch
+        if innerSwitch.exists {
+            innerSwitch.tap()
+        } else {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deny = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["허용 안 함", "Don’t Allow", "Don't Allow"])).firstMatch
+        if deny.waitForExistence(timeout: 15) {
+            deny.tap()
+        }
+        XCTAssertTrue(element("settings.autoRecapDeniedNotice").waitForExistence(timeout: 20), "권한을 거부했는데 자동 리캡 안내가 없어요")
+        XCTAssertTrue(waitFor { (toggle.value as? String) == "0" }, "권한을 거부했는데 자동 리캡이 켜져 있어요")
+        XCTAssertFalse(element("settings.autoRecapCadence.weekly").exists, "꺼져 있는데 주기 고르기가 보여요")
+        shot("auto-recap-denied")
+        element("settings.done").tap()
+        XCTAssertTrue(waitFor { !toggle.exists }, "설정 시트가 닫히지 않았어요")
+
+        // 주간 리캡 화면 (캡처용 실행 인자 -openWeeklyRecap): 기간 제목 · 월간과 같은 옵션 · 만들기 버튼. 영상은 만들지 않는다.
+        app.terminate()
+        app.launchArguments = Self.koreanArguments + ["-openWeeklyRecap", "YES"]
+        app.launch()
+        XCTAssertTrue(element("recap.period").waitForExistence(timeout: 30), "주간 리캡 화면이 열리지 않았어요")
+        XCTAssertFalse(element("recap.month").exists, "주간 리캡인데 월 제목이 보여요")
+        XCTAssertTrue(element("recap.make").exists, "주간 리캡에 영상 만들기 버튼이 없어요")
+        XCTAssertTrue(element("recap.includeIntro").exists && element("recap.showStamps").exists, "주간 리캡에 옵션이 없어요")
+        shot("weekly-recap")
+        element("recap.close").tap()
+        XCTAssertTrue(waitFor { !self.element("recap.close").exists }, "주간 리캡 화면이 닫히지 않았어요")
     }
 
     // MARK: - 앱 테마

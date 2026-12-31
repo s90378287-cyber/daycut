@@ -75,7 +75,7 @@ enum StoryExporter {
 
     /// 월간 영상 품질. 앱은 늘 `.full`(1080×1920 · 30fps · 사진 1.5초 · 현장 소리).
     /// `.fastPreview` 는 DEBUG 빌드 UI 테스트 전용(`-fastRecapExport YES`, `LaunchOptions.fastRecapExport`):
-    /// 느린 시뮬레이터(CPU 렌더러)에서 긴 렌더링을 기다리지 않도록 360×640 · 15fps · 클립마다 0.5초 · 무음으로 만든다.
+    /// 느린 시뮬레이터(CPU 렌더러)에서 긴 렌더링을 기다리지 않도록 432×768 · 15fps · 클립마다 0.5초 · 무음으로 만든다.
     /// 화면 흐름(만들기 → 진행 → 사진첩 저장 · SNS 공유)은 같다. 자체 점검은 이 값을 쓰지 않는다.
     enum RecapQuality {
         case full
@@ -93,8 +93,9 @@ enum StoryExporter {
         static let fastPreview = RecapTiming(intro: 0.5, photo: 0.5, videoLimit: 0.5)
     }
 
-    /// `.fastPreview` 렌더 크기 (1080×1920 의 1/3)
-    static let fastPreviewRenderSize = CGSize(width: 360, height: 640)
+    /// `.fastPreview` 렌더 크기 (1080×1920 의 0.4배, 9:16). 가로 · 세로 모두 16의 배수라 H.264 매크로블록에 딱 맞는다
+    /// (예전 360×640 은 가로가 16의 배수가 아니었다. 그 크기로 시뮬레이터에서 디코딩이 한 번 -11821 로 실패해 맞춰 두었다 — 원인으로 확정된 것은 아니다).
+    static let fastPreviewRenderSize = CGSize(width: 432, height: 768)
 
     /// 월간 영상에 들어갈 컷 하나 (화면 쪽에서 파일 주소까지 정해서 넘긴다)
     struct RecapItem {
@@ -137,8 +138,8 @@ enum StoryExporter {
         return durations.reduce(0, +) - overlap * Double(durations.count - 1)
     }
 
-    /// - Parameter watermark: 사진 · 영상 컷마다 DAYCUT 워터마크를 얹을지. 인트로 카드에는 이미 "DAYCUT." 글자가 있어 얹지 않는다.
     /// - Parameters:
+    ///   - watermark: 사진 · 영상 컷마다 DAYCUT 워터마크를 얹을지. 인트로 카드에는 이미 "DAYCUT." 글자가 있어 얹지 않는다.
     ///   - canvasSize: 인트로 카드 · 스탬프 오버레이를 그릴 크기 (기본 1080×1920)
     ///   - timing: 클립 길이 (기본 `.full`)
     static func recapSegments(
@@ -147,10 +148,23 @@ enum StoryExporter {
         canvasSize: CGSize = StoryRenderer.canvasSize,
         timing: RecapTiming = .full
     ) -> [StoryComposer.Segment] {
+        recapSegments(
+            period: RecapPeriod(month: month), items: items, settings: settings,
+            watermark: watermark, canvasSize: canvasSize, timing: timing
+        )
+    }
+
+    /// 기간 리캡(월간 · 주간 · 2주) 재료. 인트로 제목만 기간에 따라 다르고 나머지(스탬프 · 워터마크 · 전환)는 월간과 같다.
+    static func recapSegments(
+        period: RecapPeriod, items: [RecapItem], settings: RecapSettings,
+        watermark: Bool = FeatureFlags.exportWatermark,
+        canvasSize: CGSize = StoryRenderer.canvasSize,
+        timing: RecapTiming = .full
+    ) -> [StoryComposer.Segment] {
         var segments: [StoryComposer.Segment] = []
         if settings.includeIntro {
             segments.append(StoryComposer.Segment(
-                media: .still(StoryRenderer.titleCard(month: month, cutCount: items.count, canvasSize: canvasSize), duration: timing.intro)
+                media: .still(StoryRenderer.titleCard(title: period.title, cutCount: items.count, canvasSize: canvasSize), duration: timing.intro)
             ))
         }
         for item in items {
@@ -187,22 +201,36 @@ enum StoryExporter {
         watermark: Bool = FeatureFlags.exportWatermark,
         progress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> Output {
+        try await exportRecap(
+            period: RecapPeriod(month: month), items: items, settings: settings,
+            quality: quality, watermark: watermark, progress: progress
+        )
+    }
+
+    /// 기간 리캡 영상. 파일 이름: 월간 "DAYCUT-2026-12.mp4", 주간 · 2주 "DAYCUT-2026-12-21_2026-12-27.mp4"
+    /// 액터에 묶이지 않으니 화면에서는 `Task.detached` 로 부른다 (`RecapExportJob`).
+    static func exportRecap(
+        period: RecapPeriod, items: [RecapItem], settings: RecapSettings,
+        quality: RecapQuality = .full,
+        watermark: Bool = FeatureFlags.exportWatermark,
+        progress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> Output {
         var options = StoryComposer.Options(transition: settings.transition, audio: settings.audio)
         let segments: [StoryComposer.Segment]
         switch quality {
         case .full:
-            segments = recapSegments(month: month, items: items, settings: settings, watermark: watermark)
+            segments = recapSegments(period: period, items: items, settings: settings, watermark: watermark)
         case .fastPreview:
             options.renderSize = fastPreviewRenderSize
             options.frameRate = 15
             options.audio = .muted
             segments = recapSegments(
-                month: month, items: items, settings: settings, watermark: watermark,
+                period: period, items: items, settings: settings, watermark: watermark,
                 canvasSize: fastPreviewRenderSize, timing: .fastPreview
             )
         }
         guard !segments.isEmpty else { throw StoryComposer.ComposeError(reason: "no cuts") }
-        let output = namedTemporaryURL("DAYCUT-\(month.key)", extension: "mp4")
+        let output = namedTemporaryURL("DAYCUT-\(period.fileKey)", extension: "mp4")
         try await StoryComposer.export(segments, options: options, to: output, progress: progress)
         return Output(url: output, isVideo: true)
     }

@@ -25,9 +25,9 @@ final class RecapExportJob {
 
     var isBusy: Bool { phase != .idle }
 
-    /// 월간 영상을 만든다. 취소되면 `CancellationError`.
+    /// 기간 리캡(월간 · 주간 · 2주) 영상을 만든다. 취소되면 `CancellationError`.
     func makeRecap(
-        month: CutMonth,
+        period: RecapPeriod,
         items: [StoryExporter.RecapItem],
         settings: StoryExporter.RecapSettings,
         quality: StoryExporter.RecapQuality
@@ -37,7 +37,7 @@ final class RecapExportJob {
         let reporter = progressReporter()
         let work = Task.detached(priority: .userInitiated) {
             try await StoryExporter.exportRecap(
-                month: month, items: items, settings: settings, quality: quality, progress: reporter
+                period: period, items: items, settings: settings, quality: quality, progress: reporter
             )
         }
         cancelCurrent = { work.cancel() }

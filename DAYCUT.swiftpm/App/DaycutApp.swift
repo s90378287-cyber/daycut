@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 /// DAYCUT 앱 진입점.
 /// 회원가입 · 서버 없이 기기 안(`Documents/cuts`)에 바로 저장한다.
@@ -11,6 +12,8 @@ struct DaycutApp: App {
         MediaTempFiles.removeAll()
         // 공유하려고 만든 9:16 카드 · 월간 영상 임시 파일도 치운다
         StoryComposer.removeTemporaryFiles()
+        // 자동 리캡 알림을 누르면 그 기간 리캡을 연다 (앱이 꺼져 있다가 알림으로 켜질 때도 받도록 시작할 때 연결한다)
+        UNUserNotificationCenter.current().delegate = RecapNotificationDelegate.shared
         #if DEBUG
         DebugSelfTest.runIfRequested()
         #endif

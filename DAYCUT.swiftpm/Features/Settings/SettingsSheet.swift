@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 설정 (홈 오른쪽 위 톱니 버튼): 오늘의 컷 알림 켜기 · 시각.
+/// 설정 (홈 오른쪽 위 톱니 버튼): 오늘의 컷 알림 켜기 · 시각, 자동 리캡(1.3, `AutoRecapSection`).
 ///
 /// - 알림은 기본 꺼짐. 토글을 켤 때만 알림 권한을 묻는다. 거부되면 토글을 끄고 설정 앱 열기를 안내한다.
 /// - 켜면 앞으로 7일 중 아직 컷이 없는 날, 고른 시각에 알림이 온다 (`ReminderScheduler`).
@@ -22,6 +22,7 @@ struct SettingsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: DCSpacing.xl) {
                     reminderSection
+                    AutoRecapSection()
                 }
                 .padding(.horizontal, DCSpacing.screen)
                 .padding(.vertical, DCSpacing.l)

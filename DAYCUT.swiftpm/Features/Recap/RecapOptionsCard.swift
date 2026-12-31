@@ -3,6 +3,8 @@ import SwiftUI
 /// 월간 결산 옵션: 인트로 카드 · 붙인 스탬프 · 전환 · 오디오(원본 현장 소리 / 무음).
 /// 날짜는 따로 고르지 않는다 — 컷마다 편집 화면에서 붙인 스탬프(날짜 스탬프 포함)가 그대로 합성된다.
 struct RecapOptionsCard: View {
+    /// 인트로 카드 설명 (월간 "월 · 컷 수 · DAYCUT." / 자동 리캡 "기간 · 컷 수 · DAYCUT.")
+    var introDetail: String
     @Binding var includeIntro: Bool
     @Binding var showStamps: Bool
     @Binding var transitionRaw: String
@@ -11,7 +13,7 @@ struct RecapOptionsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.l) {
             Toggle(isOn: $includeIntro) {
-                optionTitle(L10n.s("인트로 타이틀 카드"), detail: L10n.s("월 · 컷 수 · DAYCUT."))
+                optionTitle(L10n.s("인트로 타이틀 카드"), detail: introDetail)
             }
             .accessibilityIdentifier("recap.includeIntro")
 

@@ -54,7 +54,10 @@ enum StampFrame: String, CaseIterable, Identifiable {
 ///
 /// 1.2: 컷 상세의 "Apple 건강에서 운동 불러오기"로 고른 운동 값을 `WorkoutCut.metrics` 에 저장한다
 /// (`Services/HealthWorkoutImporter.swift`, 읽기만). 빈 값은 화면 · 스탬프에서 자동으로 빠진다.
-/// 속성 이름 · 타입은 저장 파일(JSON)에 들어가므로 바꾸지 않는다. 값이 없는 칸은 파일에 쓰지 않는다.
+/// 1.3: 운동 기록 스탬프(`metrics.*`)가 종목 이름을 찍도록 건강 운동 종류(`activityType` · `activityName`)를 함께 저장한다.
+/// 두 칸은 선택이라 1.2 파일(두 칸 없음)도 그대로 읽히고, 1.2 앱은 모르는 칸을 무시한다.
+/// 속성 이름 · 타입은 저장 파일(JSON)에 들어가므로 바꾸지 않는다. 값이 없는 칸은 파일에 쓰지 않는다
+/// (자동 Codable 은 nil 인 선택 칸을 `encodeIfPresent` / `decodeIfPresent` 로 다룬다).
 struct WorkoutMetrics: Hashable, Codable {
     /// 운동 시간 (초)
     var duration: TimeInterval?
@@ -62,17 +65,28 @@ struct WorkoutMetrics: Hashable, Codable {
     var activeCalories: Int?
     /// 평균 심박 (BPM)
     var averageHeartRate: Int?
+    /// 건강 운동 종류 코드 (`HKWorkoutActivityType.rawValue`, 1.3)
+    var activityType: Int?
+    /// 스탬프에 바로 찍는 짧은 종목 이름 (예: `TENNIS` · `DANCE` · 기록 앱 이름, 1.3)
+    var activityName: String?
 
     static let empty = WorkoutMetrics()
 
-    var isEmpty: Bool { duration == nil && activeCalories == nil && averageHeartRate == nil }
+    /// 숫자(시간 · 칼로리 · 심박)가 하나라도 있는지
+    var hasNumbers: Bool { duration != nil || activeCalories != nil || averageHeartRate != nil }
 
-    /// 저장 · 표시 전에 정리: 0 이하 값은 "없음"(nil)으로, 전부 없으면 nil
+    /// 숫자도 종목도 없음
+    var isEmpty: Bool { !hasNumbers && activityType == nil && activityName == nil }
+
+    /// 저장 · 표시 전에 정리: 0 이하 값은 "없음"(nil)으로, 빈 종목 이름도 nil, 전부 없으면 nil
     var cleaned: WorkoutMetrics? {
         var result = self
         if let value = duration, !(value > 0) { result.duration = nil }
         if let value = activeCalories, value <= 0 { result.activeCalories = nil }
         if let value = averageHeartRate, value <= 0 { result.averageHeartRate = nil }
+        if let name = activityName?.trimmingCharacters(in: .whitespacesAndNewlines) {
+            result.activityName = name.isEmpty ? nil : name
+        }
         return result.isEmpty ? nil : result
     }
 

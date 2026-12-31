@@ -75,14 +75,14 @@ struct StampEditorView: View {
                         media: canvasMedia,
                         stamps: $stamps,
                         selectedID: $selectedID,
-                        context: liveContext,
+                        context: editingContext,
                         height: canvasHeight(available: proxy.size.height)
                     )
                     .padding(.top, DCSpacing.s)
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: DCSpacing.l) {
-                            StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: liveContext)
+                            StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: editingContext)
                             StampEditorExtras(extras: $extras, day: context.day, referenceTime: context.time)
                         }
                         .padding(.horizontal, DCSpacing.screen)
@@ -160,6 +160,14 @@ struct StampEditorView: View {
         live.metrics = extras.stampMetrics
         live.category = context.category ?? extras.healthCategory
         return live
+    }
+
+    /// 편집 화면(캔버스 · 고르기 칸)용: 운동 기록 스탬프에 값이 없으면 아주 흐린 안내 문구를 보여 준다.
+    /// 9:16 내보내기는 `liveContext`(안내 없음 → 아무것도 그리지 않는다)를 쓴다.
+    private var editingContext: StampContext {
+        var editing = liveContext
+        editing.metricsHint = .guide
+        return editing
     }
 
     private var backButton: some View {
