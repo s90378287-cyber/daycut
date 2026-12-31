@@ -597,6 +597,17 @@
         }
       }
     },
+    "기본": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plain"
+          }
+        }
+      }
+    },
     "기본 문구로": {
       "extractionState": "manual",
       "localizations": {
@@ -1114,6 +1125,17 @@
         }
       }
     },
+    "라벨": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label"
+          }
+        }
+      }
+    },
     "라이트": {
       "extractionState": "manual",
       "localizations": {
@@ -1253,6 +1275,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tongue out"
+          }
+        }
+      }
+    },
+    "메모": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MEMO"
           }
         }
       }
@@ -2797,6 +2830,17 @@
         }
       }
     },
+    "오늘의 한 줄": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today's line"
+          }
+        }
+      }
+    },
     "오디오": {
       "extractionState": "manual",
       "localizations": {
@@ -3255,6 +3299,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "The earlier photo or video will be deleted."
+          }
+        }
+      }
+    },
+    "인용": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quote"
           }
         }
       }
@@ -4324,6 +4379,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Memo: %@"
+          }
+        }
+      }
+    },
+    "한 줄 메모를 쓰면 표시돼요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows up after you write a one-line memo"
           }
         }
       }

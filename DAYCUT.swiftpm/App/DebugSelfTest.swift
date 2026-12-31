@@ -58,6 +58,7 @@ enum DebugSelfTest {
             ("localization", localizationChecks),
             ("frameStamps", frameStampChecks),
             ("metricsStamps", metricsStampChecks),
+            ("memoStamps", memoStampChecks),
             ("habits", habitChecks),
             ("widget", widgetChecks),
             ("health", healthChecks),
@@ -111,8 +112,8 @@ enum DebugSelfTest {
         let ids = StampPreset.all.map(\.id)
         guard Set(ids).count == ids.count else { return "duplicate preset id" }
         guard StampPreset.korean.count == 10, StampPreset.english.count == 10 else { return "preset counts" }
-        // 편집기 탭 6개: 스티커(그래픽) · 종목 · 날짜 · 운동 기록(1.3) · 한글 · ENGLISH (프레임은 탭이 아니라 맨 위 프레임 줄)
-        guard StampPreset.Group.tabs.map(\.title) == ["스티커", "종목", "날짜", "운동 기록", "한글", "ENGLISH"] else { return "tab titles" }
+        // 편집기 탭 7개: 스티커(그래픽) · 종목 · 날짜 · 운동 기록(1.3) · 메모(1.3) · 한글 · ENGLISH (프레임은 탭이 아니라 맨 위 프레임 줄)
+        guard StampPreset.Group.tabs.map(\.title) == ["스티커", "종목", "날짜", "운동 기록", "메모", "한글", "ENGLISH"] else { return "tab titles" }
         for group in StampPreset.Group.allCases where StampPreset.listed(in: group, selectedID: nil, category: nil).isEmpty {
             return "empty tab \(group.rawValue)"
         }

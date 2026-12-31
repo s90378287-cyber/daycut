@@ -158,15 +158,17 @@ struct StampEditorView: View {
     private var liveContext: StampContext {
         var live = context
         live.metrics = extras.stampMetrics
+        live.memo = extras.stampMemo
         live.category = context.category ?? extras.healthCategory
         return live
     }
 
-    /// 편집 화면(캔버스 · 고르기 칸)용: 운동 기록 스탬프에 값이 없으면 아주 흐린 안내 문구를 보여 준다.
+    /// 편집 화면(캔버스 · 고르기 칸)용: 운동 기록 · 메모 스탬프에 값이 없으면 아주 흐린 안내 문구를 보여 준다.
     /// 9:16 내보내기는 `liveContext`(안내 없음 → 아무것도 그리지 않는다)를 쓴다.
     private var editingContext: StampContext {
         var editing = liveContext
         editing.metricsHint = .guide
+        editing.memoHint = .guide
         return editing
     }
 

@@ -305,6 +305,8 @@ enum StampPieceCache {
         let key = [
             stamp.presetID, stamp.ink.hex, stamp.position.isLeading ? "L" : "R", text,
             context.category?.rawValue ?? "-", context.day.key, "\(context.countInMonth)",
+            // 운동 기록 · 메모 스탬프: 값이 없을 때의 안내 방식도 그림을 바꾼다 (메모 글자는 위 text 에 들어 있다)
+            "\(context.metricsHint)", "\(context.memoHint)",
             String(format: "%.4f", canvasScale), String(format: "%.1f", pixelScale),
         ].joined(separator: "|") as NSString
         if let cached = cache.object(forKey: key) { return cached.piece }
