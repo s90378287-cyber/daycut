@@ -21,6 +21,9 @@ struct CutDetailView: View {
     @State private var busyMessage: String?
     @State private var errorMessage: String?
     @State private var shareOutput: StoryExporter.Output?
+    /// 키보드가 떠 있는 동안(한 줄 메모 고치기)은 아래 고정 버튼을 숨긴다 — 안 그러면 버튼 막대가 키보드 위로 올라와
+    /// 메모 [저장] · [취소] 를 가린다 (PR #35 CI: 메모 저장을 누르니 9:16 저장/공유가 눌림)
+    @State private var isKeyboardVisible = false
 
     /// 스탬프를 바꾸면 저장소의 최신 값을 보여 준다
     private var current: WorkoutCut {
@@ -34,6 +37,9 @@ struct CutDetailView: View {
         )
     }
 
+    /// 키보드가 뜰 때 맞춰 보일 메모 카드 자리
+    private static let memoAnchor = "detail.memoCard"
+
     /// 미리보기 오버레이를 다시 그릴 조건 (스탬프 · 불러온 운동 데이터 · 종목)
     private struct OverlayKey: Equatable {
         let stamps: [StampSelection]
@@ -42,6 +48,7 @@ struct CutDetailView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: DCSpacing.m) {
                     StampCanvas(media: canvasMedia, overlay: overlay, height: DCLayout.detailCanvasHeight)
@@ -52,6 +59,7 @@ struct CutDetailView: View {
                     CutMemoCard(memo: current.memo) { text in
                         try store.updateMemo(text, for: current)
                     }
+                    .id(Self.memoAnchor)
                     CutHealthCard(
                         cut: current,
                         onImport: { candidate in
@@ -68,7 +76,20 @@ struct CutDetailView: View {
             }
             .scrollIndicators(.hidden)
             .background(DCColor.background.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) { actions }
+            .safeAreaInset(edge: .bottom) {
+                if !isKeyboardVisible { actions }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                isKeyboardVisible = true
+                // 메모 입력칸과 그 아래 [취소] · [저장] 이 키보드 위에 다 보이게 메모 카드 아래 끝을 맞춘다
+                withAnimation(.easeOut(duration: 0.25)) {
+                    proxy.scrollTo(Self.memoAnchor, anchor: .bottom)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                isKeyboardVisible = false
+            }
+            }
             .navigationTitle(L10n.monthDay(cut.day))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(DCColor.background, for: .navigationBar)
