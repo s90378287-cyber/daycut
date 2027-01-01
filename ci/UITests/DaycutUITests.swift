@@ -779,6 +779,9 @@ final class DaycutUITests: XCTestCase {
         var found = hittableSoon(8)
         for round in 0..<2 where !found {
             if round == 1 {
+                // 홈 버튼 → 첫 페이지 (앱 보관함에서도 돌아온다). 그래도 뒤쪽이면 오른쪽으로 넘겨 맨 앞까지
+                XCUIDevice.shared.press(.home)
+                usleep(1_500_000)
                 for _ in 0..<6 { springboard.swipeRight(); usleep(600_000) }
                 found = hittableSoon(5)
             }
@@ -898,13 +901,14 @@ final class DaycutUITests: XCTestCase {
                 }
                 return box
             }
-            // 누를 수 있고 가운데가 고르기 칸의 보이는 부분 안에 있으면 보이는 것으로 본다
+            // 누를 수 있고 버튼 전체(위아래)가 고르기 칸의 보이는 부분([저장] 막대 위) 안에 있으면 보이는 것으로 본다.
+            // 칸보다 큰 버튼만 가운데가 안에 있으면 된다
             func isReachable() -> Bool {
                 let box = visibleBox()
                 let frame = target.frame
-                let center = CGPoint(x: frame.midX, y: frame.midY)
-                return target.isHittable && center.x >= box.minX && center.x <= box.maxX
-                    && center.y >= box.minY && center.y <= box.maxY
+                guard target.isHittable, frame.midX >= box.minX, frame.midX <= box.maxX else { return false }
+                if frame.height >= box.height { return frame.midY >= box.minY && frame.midY <= box.maxY }
+                return frame.minY >= box.minY && frame.maxY <= box.maxY
             }
             var scrolled = false
             for _ in 0..<25 {
