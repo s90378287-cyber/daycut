@@ -674,17 +674,25 @@ final class DaycutUITests: XCTestCase {
 
         // 켜면 알림 권한을 묻는다 (테스트 G 에서 이미 거부했으면 묻지 않고 바로 안내) → [허용 안 함] 이면 꺼진 채로 안내
         let innerSwitch = toggle.switches.firstMatch
-        if innerSwitch.exists {
-            innerSwitch.tap()
-        } else {
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let deny = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["허용 안 함", "Don’t Allow", "Don't Allow"])).firstMatch
-        if deny.waitForExistence(timeout: 15) {
-            deny.tap()
+        let deniedNotice = element("settings.autoRecapDeniedNotice")
+        // 느린 러너에서는 시트가 막 뜬 직후 누른 것이 빠질 수 있다(2027-01-01 PR #34 H: 권한 묻기도 안내도 없이 꺼진 그대로) →
+        // 권한 묻기 · 안내가 모두 없고 토글도 꺼져 있으면 한 번만 다시 누른다
+        for attempt in 1...2 {
+            if innerSwitch.exists {
+                innerSwitch.tap()
+            } else {
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            }
+            if deny.waitForExistence(timeout: 15) {
+                deny.tap()
+            }
+            if deniedNotice.waitForExistence(timeout: 20) { break }
+            guard attempt == 1, (toggle.value as? String) == "0", !deny.exists else { break }
+            print("[uitest] auto recap toggle tap missed; tapping once more")
         }
-        XCTAssertTrue(element("settings.autoRecapDeniedNotice").waitForExistence(timeout: 20), "권한을 거부했는데 자동 리캡 안내가 없어요")
+        XCTAssertTrue(deniedNotice.exists, "권한을 거부했는데 자동 리캡 안내가 없어요")
         XCTAssertTrue(waitFor { (toggle.value as? String) == "0" }, "권한을 거부했는데 자동 리캡이 켜져 있어요")
         XCTAssertFalse(element("settings.autoRecapCadence.weekly").exists, "꺼져 있는데 주기 고르기가 보여요")
         shot("auto-recap-denied")
@@ -758,14 +766,30 @@ final class DaycutUITests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let icon = springboard.icons["DAYCUT"]
         XCTAssertTrue(icon.waitForExistence(timeout: 30), "홈 화면에 DAYCUT 아이콘이 없어요")
-        // 새로 설치한 앱은 뒤쪽 페이지에 있을 수 있다 → 보일 때까지 옆으로 넘긴다
-        var pages = 0
-        while !icon.isHittable && pages < 5 {
-            springboard.swipeLeft()
-            usleep(800_000)
-            pages += 1
+        // 새로 설치한 앱은 뒤쪽 페이지에 있을 수 있다 → 페이지마다 잠깐 기다렸다가(홈으로 가는 움직임이 끝나야 누를 수 있다) 옆으로 넘긴다.
+        // 맨 끝(앱 보관함)까지 넘어가면 첫 페이지로 돌아와 한 번 더 찾는다 (2027-01-01 PR #34 E: 0.8초만 보고 넘겨 앱 보관함에서 끝남)
+        func hittableSoon(_ seconds: Double) -> Bool {
+            let end = Date().addingTimeInterval(seconds)
+            repeat {
+                if icon.isHittable { return true }
+                usleep(500_000)
+            } while Date() < end
+            return false
         }
-        XCTAssertTrue(icon.isHittable, "DAYCUT 아이콘이 화면에 보이지 않아요")
+        var found = hittableSoon(8)
+        for round in 0..<2 where !found {
+            if round == 1 {
+                for _ in 0..<6 { springboard.swipeRight(); usleep(600_000) }
+                found = hittableSoon(5)
+            }
+            var pages = 0
+            while !found && pages < 5 {
+                springboard.swipeLeft()
+                pages += 1
+                found = hittableSoon(4)
+            }
+        }
+        XCTAssertTrue(found, "DAYCUT 아이콘이 화면에 보이지 않아요")
         shot("springboard")
     }
 
@@ -863,9 +887,20 @@ final class DaycutUITests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 15), "버튼이 없어요: \(target.identifier)", file: file, line: line)
         let controls = app.scrollViews["stamp.controls"].firstMatch
         if controls.exists {
-            // 누를 수 있고 가운데가 고르기 칸 안에 있으면 보이는 것으로 본다
+            // 고르기 칸 중 실제로 보이는 부분: 칸은 아래 [저장] · [9:16 바로 저장/공유] 막대 밑까지 이어지므로 막대 위까지만 본다.
+            // (막대 밑에 가린 버튼을 누르면 [저장] 이 눌려 컷이 저장된다 — 2027-01-01 PR #34 C1 · C3: 첫 화면의 둘째 탭 줄이 막대 밑)
+            let saveBar = app.buttons["stamp.save"].firstMatch
+            func visibleBox() -> CGRect {
+                var box = controls.frame
+                if saveBar.exists {
+                    let barTop = saveBar.frame.minY - 4
+                    if barTop > box.minY, barTop < box.maxY { box.size.height = barTop - box.minY }
+                }
+                return box
+            }
+            // 누를 수 있고 가운데가 고르기 칸의 보이는 부분 안에 있으면 보이는 것으로 본다
             func isReachable() -> Bool {
-                let box = controls.frame
+                let box = visibleBox()
                 let frame = target.frame
                 let center = CGPoint(x: frame.midX, y: frame.midY)
                 return target.isHittable && center.x >= box.minX && center.x <= box.maxX
@@ -875,19 +910,25 @@ final class DaycutUITests: XCTestCase {
             for _ in 0..<25 {
                 if isReachable() { break }
                 scrolled = true
-                let box = controls.frame
+                let box = visibleBox()
                 let frame = target.frame
                 let below = frame.midY > box.midY
                 let distance = below ? frame.maxY - box.maxY : box.minY - frame.minY
                 // 크게 한 번에 끌거나, 가까우면 짧게 끌어 칸 안에 맞춘다
                 let span: CGFloat = distance > box.height * 0.5 ? 0.6 : 0.1
-                let start = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.85 : 0.15))
-                let end = controls.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: below ? 0.85 - span : 0.15 + span))
+                // 끄는 자리도 보이는 부분 안에서 고른다 (막대 위에서 끌기 시작하지 않게)
+                let origin = controls.coordinate(withNormalizedOffset: .zero)
+                let left = box.width * 0.02
+                let top = box.minY - controls.frame.minY
+                let startY = top + box.height * (below ? 0.85 : 0.15)
+                let endY = top + box.height * (below ? 0.85 - span : 0.15 + span)
+                let start = origin.withOffset(CGVector(dx: left, dy: startY))
+                let end = origin.withOffset(CGVector(dx: left, dy: endY))
                 start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 usleep(600_000)
             }
             XCTAssertTrue(isReachable(),
-                          "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(target.frame) / \(controls.frame) hittable=\(target.isHittable)",
+                          "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(target.frame) / \(visibleBox()) hittable=\(target.isHittable)",
                           file: file, line: line)
             // 끈 뒤 아직 미끄러지는 중에 누르면 탭이 스크롤 멈춤으로만 쓰인다 → 자리가 멈출 때까지 기다린다
             if scrolled {
