@@ -92,8 +92,7 @@ extension StampRenderer {
     /// 아이콘은 글자 대문자 높이 가운데에 맞추고, 아이콘 · 글자 중 아래로 더 내려간 쪽이
     /// 아래 여백(`Watermark.bottom`) 줄에 닿게 놓는다. 오른쪽 끝은 오른쪽 여백(`Watermark.right`).
     static func watermarkLayout() -> WatermarkLayout {
-        // 1.4: 굵기를 한 단계 낮춘 미니멀 산세리프 (결과물 사진을 덜 방해하게)
-        let font = UIFont.systemFont(ofSize: Watermark.fontSize, weight: .semibold)
+        let font = UIFont.systemFont(ofSize: Watermark.fontSize, weight: .bold)
         let text = NSAttributedString(string: Watermark.text, attributes: [
             .font: font,
             .foregroundColor: Watermark.textColor,

@@ -910,26 +910,41 @@ final class DaycutUITests: XCTestCase {
                 if frame.height >= box.height { return frame.midY >= box.minY && frame.midY <= box.maxY }
                 return frame.minY >= box.minY && frame.maxY <= box.maxY
             }
+            // 끌기가 버튼 누르기로 잘못 쓰이면 스탬프가 붙는다 (2027-01-01 PR #35 C1: 다시 연 편집기에서 종목 스티커가
+            // 왼쪽 첫 칸부터 차례로 20개까지 붙음) → 끌 때마다 "붙인 스탬프 N개" 가 그대로인지 보고, 바뀌면 바로 멈춘다
+            let countLabel = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "붙인 스탬프")).firstMatch
+            func attachedCount() -> String { countLabel.exists ? countLabel.label : "-" }
             var scrolled = false
-            for _ in 0..<25 {
+            for attempt in 0..<25 {
                 if isReachable() { break }
                 scrolled = true
+                let countBefore = attachedCount()
                 let box = visibleBox()
                 let frame = target.frame
                 let below = frame.midY > box.midY
                 let distance = below ? frame.maxY - box.maxY : box.minY - frame.minY
                 // 크게 한 번에 끌거나, 가까우면 짧게 끌어 칸 안에 맞춘다
                 let span: CGFloat = distance > box.height * 0.5 ? 0.6 : 0.1
-                // 끄는 자리도 보이는 부분 안에서 고른다 (막대 위에서 끌기 시작하지 않게)
+                // 끄는 자리도 보이는 부분 안에서 고른다 (막대 위에서 끌기 시작하지 않게).
+                // 가로는 왼쪽 끝 3pt — 내용 여백(16pt) 안쪽이라 버튼 · 타일 위가 아니다
                 let origin = controls.coordinate(withNormalizedOffset: .zero)
-                let left = box.width * 0.02
+                let left: CGFloat = 3
                 let top = box.minY - controls.frame.minY
                 let startY = top + box.height * (below ? 0.85 : 0.15)
                 let endY = top + box.height * (below ? 0.85 - span : 0.15 + span)
                 let start = origin.withOffset(CGVector(dx: left, dy: startY))
                 let end = origin.withOffset(CGVector(dx: left, dy: endY))
-                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+                // 오래 누른 채 시작하지 않는다 (누르기로 읽히지 않게)
+                start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 usleep(600_000)
+                let countAfter = attachedCount()
+                if countAfter != countBefore {
+                    shot("zz-drag-added-stamp")
+                    XCTFail("고르기 칸을 끄는 중에 스탬프가 붙었어요 (끌기 \(attempt + 1)번째, \(countBefore) → \(countAfter)): "
+                            + "시작 \(start.screenPoint) 끝 \(end.screenPoint) 칸 \(box) 칸 전체 \(controls.frame) 대상 \(target.identifier) \(target.frame)",
+                            file: file, line: line)
+                    return
+                }
             }
             XCTAssertTrue(isReachable(),
                           "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(target.frame) / \(visibleBox()) hittable=\(target.isHittable)",
