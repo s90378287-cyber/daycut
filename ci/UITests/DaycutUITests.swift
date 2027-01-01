@@ -910,15 +910,13 @@ final class DaycutUITests: XCTestCase {
                 if frame.height >= box.height { return frame.midY >= box.minY && frame.midY <= box.maxY }
                 return frame.minY >= box.minY && frame.maxY <= box.maxY
             }
-            // 끌기가 버튼 누르기로 잘못 쓰이면 스탬프가 붙는다 (2027-01-01 PR #35 C1: 다시 연 편집기에서 종목 스티커가
-            // 왼쪽 첫 칸부터 차례로 20개까지 붙음) → 끌 때마다 "붙인 스탬프 N개" 가 그대로인지 보고, 바뀌면 바로 멈춘다
-            let countLabel = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "붙인 스탬프")).firstMatch
-            func attachedCount() -> String { countLabel.exists ? countLabel.label : "-" }
+            // 끌기가 버튼 누르기로 잘못 쓰이면 스탬프가 붙는다 (2027-01-01 PR #35 첫 CI C1: 다시 연 편집기에서 종목 스티커가
+            // 왼쪽 첫 칸부터 차례로 20개까지 붙음) → 끌기는 왼쪽 끝 3pt 에서 짧게 눌러 시작한다 (두 번째 CI 부터 C1 통과).
+            // 끌 때마다 스탬프 수를 읽는 확인은 느린 러너에서 화면 조회가 두 번씩 늘어 뺐다 — C1 의 스탬프 개수 확인이 잡는다
             var scrolled = false
-            for attempt in 0..<25 {
+            for _ in 0..<25 {
                 if isReachable() { break }
                 scrolled = true
-                let countBefore = attachedCount()
                 let box = visibleBox()
                 let frame = target.frame
                 let below = frame.midY > box.midY
@@ -937,14 +935,6 @@ final class DaycutUITests: XCTestCase {
                 // 오래 누른 채 시작하지 않는다 (누르기로 읽히지 않게)
                 start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 usleep(600_000)
-                let countAfter = attachedCount()
-                if countAfter != countBefore {
-                    shot("zz-drag-added-stamp")
-                    XCTFail("고르기 칸을 끄는 중에 스탬프가 붙었어요 (끌기 \(attempt + 1)번째, \(countBefore) → \(countAfter)): "
-                            + "시작 \(start.screenPoint) 끝 \(end.screenPoint) 칸 \(box) 칸 전체 \(controls.frame) 대상 \(target.identifier) \(target.frame)",
-                            file: file, line: line)
-                    return
-                }
             }
             XCTAssertTrue(isReachable(),
                           "고르기 칸에서 버튼을 보이게 하지 못했어요: \(target.identifier) \(target.frame) / \(visibleBox()) hittable=\(target.isHittable)",
