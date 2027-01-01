@@ -911,7 +911,8 @@ final class DaycutUITests: XCTestCase {
                 return frame.minY >= box.minY && frame.maxY <= box.maxY
             }
             // 끌기가 버튼 누르기로 잘못 쓰이면 스탬프가 붙는다 (2027-01-01 PR #35 첫 CI C1: 다시 연 편집기에서 종목 스티커가
-            // 왼쪽 첫 칸부터 차례로 20개까지 붙음) → 끌기는 왼쪽 끝 3pt 에서 짧게 눌러 시작한다 (두 번째 CI 부터 C1 통과).
+            // 왼쪽 첫 칸부터 차례로 20개까지 붙음) → 끌기는 짧게 눌러 시작한다. 왼쪽 끝은 화면 가장자리 뒤로가기 제스처 자리라
+            // 끌어도 스크롤이 안 될 때가 있어(PR #35 네 번째 CI C1 1회차: 25번 끌어도 그대로) 오른쪽 여백(끝에서 6pt)에서 끈다.
             // 끌 때마다 스탬프 수를 읽는 확인은 느린 러너에서 화면 조회가 두 번씩 늘어 뺐다 — C1 의 스탬프 개수 확인이 잡는다
             var scrolled = false
             for _ in 0..<25 {
@@ -924,9 +925,9 @@ final class DaycutUITests: XCTestCase {
                 // 크게 한 번에 끌거나, 가까우면 짧게 끌어 칸 안에 맞춘다
                 let span: CGFloat = distance > box.height * 0.5 ? 0.6 : 0.1
                 // 끄는 자리도 보이는 부분 안에서 고른다 (막대 위에서 끌기 시작하지 않게).
-                // 가로는 왼쪽 끝 3pt — 내용 여백(16pt) 안쪽이라 버튼 · 타일 위가 아니다
+                // 가로는 오른쪽 끝에서 6pt — 내용 여백(16pt) 안쪽이라 버튼 · 타일 위가 아니다
                 let origin = controls.coordinate(withNormalizedOffset: .zero)
-                let left: CGFloat = 3
+                let left: CGFloat = max(0, box.maxX - controls.frame.minX - 6)
                 let top = box.minY - controls.frame.minY
                 let startY = top + box.height * (below ? 0.85 : 0.15)
                 let endY = top + box.height * (below ? 0.85 - span : 0.15 + span)
