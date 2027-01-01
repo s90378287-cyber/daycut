@@ -5,6 +5,7 @@ import SwiftUI
 /// - 메모가 있으면 글을 보여 주고, 누르면 고친다. 없으면 "한 줄 메모 남기기" 칸만 보인다.
 /// - 고치는 중에는 1~3줄 입력칸 + [저장] · [취소]. 저장은 `CutStore.updateMemo` (앞뒤 공백 정리 · 빈 글자는 지움).
 /// - 메모는 이 화면에만 보이고 9:16 카드 · 월간 영상에는 그리지 않는다.
+/// - 1.4: 평소에는 한 줄 행(아이콘 + 메모 + 연필), 누르면 그 자리에서 입력칸으로 펼쳐진다.
 struct CutMemoCard: View {
     /// 지금 저장된 메모 (없으면 nil)
     let memo: String?
@@ -18,16 +19,14 @@ struct CutMemoCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DCSpacing.s) {
-            HStack {
-                Text(L10n.s("한 줄 메모"))
-                    .font(DCFont.bodyStrong)
-                    .foregroundStyle(DCColor.textPrimary)
-                Spacer()
-                if isEditing {
+            if isEditing {
+                HStack {
+                    Text(L10n.s("한 줄 메모"))
+                        .font(DCFont.caption)
+                        .foregroundStyle(DCColor.textSecondary)
+                    Spacer()
                     CutMemoCounter(text: draft)
                 }
-            }
-            if isEditing {
                 editor
             } else {
                 display
@@ -39,19 +38,20 @@ struct CutMemoCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(DCSpacing.m)
+        .padding(.horizontal, DCSpacing.m)
+        .padding(.vertical, isEditing ? DCSpacing.m : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
-                .fill(DCColor.surface)
+                .fill(DCColor.cellSurface)
         )
         .overlay(
             RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
-                .strokeBorder(isEditing ? DCColor.accentInk : DCColor.line, lineWidth: 1)
+                .strokeBorder(isEditing ? DCColor.accentInk : Color.clear, lineWidth: 1)
         )
     }
 
-    /// 저장된 메모 (없으면 남기기 안내). 누르면 고치기.
+    /// 저장된 메모 한 줄 (없으면 남기기 안내). 누르면 고치기.
     private var display: some View {
         Button {
             draft = memo ?? ""
@@ -59,13 +59,17 @@ struct CutMemoCard: View {
             isEditing = true
             isFocused = true
         } label: {
-            HStack(alignment: .top, spacing: DCSpacing.s) {
+            HStack(spacing: DCSpacing.s) {
+                Image(systemName: "text.quote")
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textSecondary)
+                    .frame(width: 20)
                 if let memo {
                     Text(memo)
                         .font(DCFont.body)
                         .foregroundStyle(DCColor.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 } else {
                     Text(L10n.s("오늘 운동 한 줄 (선택)"))
                         .font(DCFont.body)
@@ -73,9 +77,10 @@ struct CutMemoCard: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "pencil")
-                    .font(DCFont.bodyStrong)
-                    .foregroundStyle(DCColor.textSecondary)
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textTertiary)
             }
+            .frame(minHeight: DCLayout.compactRowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

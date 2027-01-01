@@ -973,8 +973,18 @@ final class DaycutUITests: XCTestCase {
         XCTFail("글자 칸에 입력 커서가 들어가지 않았어요: \(field.identifier)", file: file, line: line)
     }
 
+    /// 1.4: 삭제는 상세 오른쪽 위 `···` 메뉴(`detail.more`) 안에 있다 → 메뉴를 열고 [삭제] → 확인 창 [삭제]
     private func deleteFromDetail() {
-        element("detail.delete").tap()
+        let more = element("detail.more")
+        XCTAssertTrue(waitFor { more.exists && more.isHittable }, "상세 화면의 더 보기(···) 버튼이 없어요")
+        more.tap()
+        var delete = element("detail.delete")
+        if !waitFor({ delete.exists && delete.isHittable }) {
+            // 메뉴 항목은 식별자 대신 이름으로만 잡히기도 한다
+            delete = app.buttons["삭제"].firstMatch
+        }
+        XCTAssertTrue(delete.waitForExistence(timeout: 15), "더 보기 메뉴에 삭제가 없어요")
+        delete.tap()
         // 확인 창의 "삭제" (상세 화면의 삭제 버튼과 이름이 같아 식별자로 구분한다)
         let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "삭제", "detail.delete")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 15), "삭제 확인 창이 없어요")
@@ -1039,14 +1049,23 @@ final class DaycutUITests: XCTestCase {
     /// 입력 커서가 들어간 칸에 글자를 쓰고, 칸 값에 `expect` 가 들어갈 때까지 기다린다.
     /// 느린 시뮬레이터에서는 커서 · 키보드가 떠 있는데도 `typeText` 가 통째로 빠질 때가 있다(2026-12-31 PR #33 C 1회차,
     /// `uitest/C-20-zz-fail.png`). 그때(칸 값이 쓰기 전과 같으면)만 칸을 다시 눌러 한 번 더 쓴다 — 일부라도 써졌으면 다시 쓰지 않는다(두 번 쓰이지 않게).
+    /// 글자를 쓰고 `expect` 가 칸에 들어갔는지 본다. 느린 러너에서 한글 입력이 통째로 빠지거나
+    /// 일부만 들어가면(예: "스탬프 메모" → "스", main run 53101384284) 한 번만 지우고 다시 쓴다.
+    /// (테스트가 쓰는 칸은 모두 빈 칸에서 시작한다.)
     private func typeText(_ text: String, into field: XCUIElement, expect: String) -> Bool {
         let before = field.value as? String ?? ""
         field.typeText(text)
         if waitFor(timeout: 15, { (field.value as? String ?? "").contains(expect) }) { return true }
-        guard (field.value as? String ?? "") == before else { return false }
-        print("[uitest] typeText dropped in \(field.identifier); typing once more")
+        let now = field.value as? String ?? ""
         if (field.value(forKey: "hasKeyboardFocus") as? Bool) != true { field.tap() }
         sleep(1)
+        if now == before {
+            print("[uitest] typeText dropped in \(field.identifier); typing once more")
+        } else {
+            print("[uitest] typeText partial in \(field.identifier): \(now); clearing and typing once more")
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: now.count + 2))
+            sleep(1)
+        }
         field.typeText(text)
         return waitFor(timeout: 15) { (field.value as? String ?? "").contains(expect) }
     }

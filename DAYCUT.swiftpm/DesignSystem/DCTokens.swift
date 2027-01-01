@@ -12,6 +12,8 @@ struct DCPalette {
     var surface: Color { Color(palette.surface) }
     /// 한 단계 다른 면 (꺼진 버튼 바탕 등)
     var surfaceRaised: Color { Color(palette.surfaceRaised) }
+    /// 캘린더 빈 날짜 칸 (테두리 없는 은은한 면)
+    var cellSurface: Color { Color(palette.cellSurface) }
     /// 구분선
     var line: Color { Color(palette.textPrimary).opacity(palette.lineOpacity) }
     /// 기본 글자
@@ -42,6 +44,10 @@ enum DCColor {
     static var surface: Color { current.surface }
     /// 한 단계 다른 면 (꺼진 버튼 바탕 등)
     static var surfaceRaised: Color { current.surfaceRaised }
+    /// 캘린더 빈 날짜 칸 (테두리 없는 은은한 면)
+    static var cellSurface: Color { current.cellSurface }
+    /// 사진 위 글자 · 아이콘을 읽히게 까는 어두운 그라데이션(스크림) 시작 색
+    static let scrim = Color.black.opacity(0.55)
     /// 구분선
     static var line: Color { current.line }
     /// 기본 글자
@@ -81,6 +87,11 @@ enum DCFont {
     static let wordmark = Font.system(size: 15, weight: .black).width(.condensed)
     /// 배지 "14 CUTS"
     static let badge = Font.system(size: 12, weight: .heavy).monospacedDigit()
+    /// 작은 영문 라벨 · 인라인 배지 ("1 CUT" · "3일", 1.4)
+    static let label = Font.system(size: 12, weight: .semibold).monospacedDigit()
+    /// 미니멀 탭 글자 (스탬프 편집기 언더라인 탭, 1.4)
+    static let tab = Font.system(size: 14, weight: .semibold)
+    static let tabSelected = Font.system(size: 14, weight: .bold)
     /// 요일 머리글 "S M T …"
     static let weekdayHeader = Font.system(size: 11, weight: .semibold)
     /// 캘린더 날짜 숫자
@@ -117,13 +128,23 @@ enum DCLayout {
     static let calendarCellAspect: CGFloat = 3.0 / 4.0
     /// 기록 추가 화면 9:16 미리보기 높이
     static let addCanvasHeight: CGFloat = 420
-    /// 상세 화면 9:16 미리보기 높이
-    static let detailCanvasHeight: CGFloat = 460
+    /// 상세 화면 9:16 미리보기 높이 (1.4: 미디어가 주인공 — 세로 비율이 온전히 크게)
+    static let detailCanvasHeight: CGFloat = 540
+    /// 컷 상세 메모 · Apple 건강 한 줄 행 높이 (1.4)
+    static let compactRowHeight: CGFloat = 48
+    /// 색 동그라미 (스탬프 편집기, 1.4)
+    static let swatchSize: CGFloat = 28
+    /// 언더라인 탭 밑줄 두께
+    static let tabUnderline: CGFloat = 2
+    /// 오늘 칸 테두리 두께
+    static let todayStroke: CGFloat = 1.5
     /// 스탬프 편집 · 월간 결산 9:16 미리보기 높이
     static let stampCanvasHeight: CGFloat = 440
     /// 스탬프 편집 캔버스의 가장 작은 높이 (작은 화면) · 화면 높이 중 캔버스 몫
     static let stampEditorMinCanvasHeight: CGFloat = 300
-    static let stampEditorCanvasShare: CGFloat = 0.6
+    static let stampEditorCanvasShare: CGFloat = 0.62
+    /// 스탬프 편집 캔버스의 가장 큰 높이 (1.4: 아래 버튼을 한 줄로 줄인 만큼 미리보기를 키운다)
+    static let stampEditorMaxCanvasHeight: CGFloat = 470
     /// 미리보기용 스탬프 오버레이를 그리는 크기 (1080×1920 의 절반, 같은 배치로 줄어든다)
     static let stampPreviewRenderSize = CGSize(width: 540, height: 960)
     /// 주요 버튼 높이

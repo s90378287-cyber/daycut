@@ -194,7 +194,7 @@ struct StampEditorView: View {
 
     /// 캔버스 높이: 화면이 작으면 아래 고르기 칸이 보이도록 줄인다
     private func canvasHeight(available: CGFloat) -> CGFloat {
-        min(DCLayout.stampCanvasHeight, max(DCLayout.stampEditorMinCanvasHeight, available * DCLayout.stampEditorCanvasShare))
+        min(DCLayout.stampEditorMaxCanvasHeight, max(DCLayout.stampEditorMinCanvasHeight, available * DCLayout.stampEditorCanvasShare))
     }
 
     private var canvasMedia: StampCanvas.Media {
@@ -206,8 +206,19 @@ struct StampEditorView: View {
         }
     }
 
+    /// 아래 버튼 한 줄 (1.4): [9:16 바로 저장/공유] 아이콘 버튼 + [저장] — 두 줄로 쌓지 않아 미리보기 자리가 넓어진다
     private var bottomBar: some View {
-        VStack(spacing: DCSpacing.s) {
+        HStack(spacing: DCSpacing.s) {
+            Button {
+                Task { await share() }
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .buttonStyle(DCSecondaryButtonStyle(height: DCLayout.primaryButtonHeight))
+            .frame(width: DCLayout.primaryButtonHeight)
+            .accessibilityLabel(L10n.s("9:16 바로 저장/공유"))
+            .accessibilityIdentifier("stamp.share")
+
             Button {
                 Task { await save() }
             } label: {
@@ -215,14 +226,6 @@ struct StampEditorView: View {
             }
             .buttonStyle(DCPrimaryButtonStyle())
             .accessibilityIdentifier("stamp.save")
-
-            Button {
-                Task { await share() }
-            } label: {
-                Label(L10n.s("9:16 바로 저장/공유"), systemImage: "square.and.arrow.up")
-            }
-            .buttonStyle(DCSecondaryButtonStyle())
-            .accessibilityIdentifier("stamp.share")
         }
         .disabled(busyMessage != nil)
         .padding(.horizontal, DCSpacing.screen)
