@@ -337,7 +337,7 @@ jobs:
           for f in sorted(glob.glob("uitest/*.png")):
               base = os.path.basename(f)[:-4]
               key = base.split("-", 2)[2] if base.count("-") >= 2 else base
-              steps.append((f"{base[:4]} {names.get(key, key)}", f))
+              steps.append((f"{'-'.join(base.split('-')[:2])} {names.get(key, key)}", f))
           status = {"success": "✅ 통과", "failure": "❌ 실패", "skipped": "⏭️ 건너뜀"}.get(outcome, outcome or "-")
           selftest = open("selftest.txt").read().strip() if os.path.exists("selftest.txt") else "(없음)"
           lines = [
