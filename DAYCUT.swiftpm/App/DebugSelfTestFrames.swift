@@ -86,24 +86,22 @@ extension DebugSelfTest {
         let lateEntry = WorkoutCut(day: CutDay(year: 2026, month: 12, day: 20), media: media, createdAt: frameClock(8, 30))
         guard sameDay.recordedTime == frameClock(8, 30), lateEntry.recordedTime == nil else { return "recorded time" }
 
-        // 프레임은 조각(옮기는 스탬프)이 아니고, 붙이면 기본 워터마크 대신 자체 DAYCUT 표기
+        // 프레임은 조각(옮기는 스탬프)이 아니다. 프레임을 붙여도 기본 워터마크는 늘 얹는다
         let editorial = frameStamp(.editorial)
         guard StampRenderer.block(for: editorial, context: timed, scale: 1) == nil,
               StampRenderer.piece(for: editorial, context: timed, canvasScale: 1, pixelScale: 1) == nil
         else { return "frame should not render as a movable piece" }
-        guard !StampRenderer.showsDefaultWatermark([StampSelection.default, editorial]),
-              StampRenderer.showsDefaultWatermark([StampSelection.default]), StampRenderer.showsDefaultWatermark([])
-        else { return "watermark rule" }
 
-        let watermarkBox = StampRenderer.watermarkRect(canvasSize: frameCanvas).insetBy(dx: -14, dy: -14)
+        // 기본 워터마크 자리 (캡슐 + 그림자 번짐 여유)
+        let watermarkBox = StampRenderer.watermarkCapsuleRect(canvasSize: frameCanvas).insetBy(dx: -24, dy: -24)
         var overlays: [StampFrame: SelfTestPixels] = [:]
         for frame in StampFrame.allCases {
             guard let image = StampRenderer.exportOverlayImage([frameStamp(frame)], context: timed, watermark: true, canvasSize: frameCanvas),
                   let pixels = SelfTestPixels(image)
             else { return "\(frame.rawValue) overlay missing" }
             guard pixels.width == 1080, pixels.height == 1920 else { return "\(frame.rawValue) overlay size \(pixels.width)x\(pixels.height)" }
-            // 기본 워터마크(라임 테두리)는 없다
-            guard !pixels.contains(in: watermarkBox, where: isFrameLime) else { return "\(frame.rawValue) carries the default watermark" }
+            // 기본 워터마크(라임 필름 프레임)가 있다
+            guard pixels.contains(in: watermarkBox, where: isFrameLime) else { return "\(frame.rawValue) is missing the default watermark" }
             // 자체 DAYCUT 표기는 있다 (에디토리얼 · 스포츠: 오른쪽 아래 / 레트로: 왼쪽 아래)
             let brandArea = frame == .retroFilm
                 ? CGRect(x: 80, y: 1560, width: 500, height: 120)
@@ -111,8 +109,10 @@ extension DebugSelfTest {
             guard pixels.containsNearWhite(in: brandArea) else { return "\(frame.rawValue) DAYCUT mark missing" }
             // 인스타 스토리 위 · 아래 UI 자리(위 140 · 아래 200)에는 글자를 두지 않는다 (스포츠 데이터 그라데이션은 예외)
             if frame != .sportsData {
+                // 아래 띠는 기본 워터마크 자리만 빼고 본다 (워터마크 왼쪽 · 워터마크 위)
                 guard pixels.maxAlpha(in: CGRect(x: 0, y: 0, width: 1080, height: 140)) < 40,
-                      pixels.maxAlpha(in: CGRect(x: 0, y: 1720, width: 1080, height: 200)) < 40
+                      pixels.maxAlpha(in: CGRect(x: 0, y: 1720, width: watermarkBox.minX, height: 200)) < 40,
+                      pixels.maxAlpha(in: CGRect(x: watermarkBox.minX, y: 1720, width: 1080 - watermarkBox.minX, height: max(0, watermarkBox.minY - 1720))) < 40
                 else { return "\(frame.rawValue) draws in the story UI area" }
             }
             overlays[frame] = pixels

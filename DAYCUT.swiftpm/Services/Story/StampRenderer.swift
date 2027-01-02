@@ -34,11 +34,9 @@ enum StampRenderer {
 
     /// 내보내기용 9:16 영상 카드 오버레이: 스탬프들 + (켜져 있으면) 워터마크. 그릴 것이 없으면 nil.
     /// 편집 화면 · 상세 미리보기는 워터마크 없는 `overlayImage` 를 쓴다.
-    /// 프레임 스탬프에는 DAYCUT 표기가 들어 있어, 프레임을 붙인 컷에는 기본 워터마크를 얹지 않는다 (`showsDefaultWatermark`).
     static func exportOverlayImage(
         _ stamps: [StampSelection], context: StampContext, watermark: Bool, canvasSize: CGSize
     ) -> UIImage? {
-        let watermark = watermark && showsDefaultWatermark(stamps)
         guard !stamps.isEmpty || watermark else { return nil }
         return renderTransparent(canvasSize) { _ in
             drawStamps(stamps, context: context, canvasSize: canvasSize)

@@ -52,7 +52,7 @@ struct StampEditCanvas: View {
                 }
             }
             // 내보내기처럼 스탬프 위 겹에 고정 (손가락 입력은 아래 스탬프로 통과)
-            if FeatureFlags.exportWatermark && StampRenderer.showsDefaultWatermark(stamps) {
+            if FeatureFlags.exportWatermark {
                 WatermarkPreviewLayer()
                     .frame(width: size.width, height: size.height)
             }

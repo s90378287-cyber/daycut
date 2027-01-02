@@ -18,15 +18,10 @@ extension StampRenderer {
         static let brand = "DAYCUT"
     }
 
-    // MARK: - 종류 판별 · 워터마크
+    // MARK: - 종류 판별
 
     static func isFrame(_ selection: StampSelection) -> Bool {
         StampFrame(presetID: selection.presetID) != nil
-    }
-
-    /// 기본 워터마크를 얹을지: 프레임 스탬프는 자체 DAYCUT 표기가 있어 기본 워터마크를 대신한다.
-    static func showsDefaultWatermark(_ stamps: [StampSelection]) -> Bool {
-        !stamps.contains(where: isFrame)
     }
 
     // MARK: - 그리기
