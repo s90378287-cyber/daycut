@@ -1,0 +1,21 @@
+Test Case '-[DaycutUITests.DaycutUITests testAEmptyHomeAndMonthNavigation]' started.
+Test Case '-[DaycutUITests.DaycutUITests testAEmptyHomeAndMonthNavigation]' passed (41.338 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testBAddCutScreenOpensAndCloses]' started.
+Test Case '-[DaycutUITests.DaycutUITests testBAddCutScreenOpensAndCloses]' passed (67.330 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testC1PhotoSaveRelaunchDetailDelete]' started.
+Test Case '-[DaycutUITests.DaycutUITests testC1PhotoSaveRelaunchDetailDelete]' passed (1731.829 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testC2StampEditorTour]' started.
+Test Case '-[DaycutUITests.DaycutUITests testC2StampEditorTour]' passed (2611.264 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testC3MonthlyRecapVideo]' started.
+Test Case '-[DaycutUITests.DaycutUITests testC3MonthlyRecapVideo]' passed (565.027 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testDThemeChangesAndPersists]' started.
+Test Case '-[DaycutUITests.DaycutUITests testDThemeChangesAndPersists]' passed (170.510 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testEAppIconOnHomeScreen]' started.
+Test Case '-[DaycutUITests.DaycutUITests testEAppIconOnHomeScreen]' passed (29.193 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testFEnglishLanguageSmoke]' started.
+Test Case '-[DaycutUITests.DaycutUITests testFEnglishLanguageSmoke]' passed (172.822 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testGSettingsReminder]' started.
+Test Case '-[DaycutUITests.DaycutUITests testGSettingsReminder]' passed (105.502 seconds).
+Test Case '-[DaycutUITests.DaycutUITests testHSettingsAutoRecap]' started.
+Test Case '-[DaycutUITests.DaycutUITests testHSettingsAutoRecap]' passed (148.022 seconds).
+** TEST SUCCEEDED **
