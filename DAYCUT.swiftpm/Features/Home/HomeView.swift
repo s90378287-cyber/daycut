@@ -27,6 +27,36 @@ struct HomeView: View {
     /// 컷이 있는 날 (연속 기록 · 알림 예약)
     private var recordedDays: Set<CutDay> { Set(store.cuts.map(\.day)) }
 
+    // MARK: - 달 이동 (화살표 · 스와이프 공용)
+
+    /// 이전 달로
+    private func showPreviousMonth() {
+        month = month.adding(months: -1)
+    }
+
+    /// 다음 달로 — 이번 달보다 뒤로는 가지 않는다. 옮겼으면 true
+    @discardableResult
+    private func showNextMonth() -> Bool {
+        guard month < CutMonth.current() else { return false }
+        month = month.adding(months: 1)
+        return true
+    }
+
+    /// 달력 좌우 스와이프: 가로로 50pt 이상, 세로보다 1.5배 넘게 밀었을 때만.
+    /// 오른쪽 = 이전 달, 왼쪽 = 다음 달(이번 달까지만). 실제로 옮길 때만 짧은 애니메이션 + 가벼운 햅틱
+    private func handleCalendarSwipe(_ value: DragGesture.Value) {
+        let dx = value.translation.width
+        let dy = value.translation.height
+        guard abs(dx) >= 50, abs(dx) > abs(dy) * 1.5 else { return }
+        if dx > 0 {
+            withAnimation(.easeInOut(duration: 0.2)) { showPreviousMonth() }
+        } else {
+            guard month < CutMonth.current() else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { showNextMonth() }
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
     var body: some View {
         let monthCuts = store.cuts(in: month)
 
@@ -37,8 +67,8 @@ struct HomeView: View {
                     cutCount: monthCuts.count,
                     streak: StreakCalculator.summary(days: recordedDays, today: CutDay.today()),
                     canGoForward: month < CutMonth.current(),
-                    onPrevious: { month = month.adding(months: -1) },
-                    onNext: { month = month.adding(months: 1) },
+                    onPrevious: { showPreviousMonth() },
+                    onNext: { showNextMonth() },
                     onTheme: { isThemeOpen = true },
                     onSettings: { isSettingsOpen = true }
                 )
@@ -54,6 +84,11 @@ struct HomeView: View {
                         addTarget = day
                     }
                 }
+                // 좌우로 밀어 이전/다음 달 — 세로 스크롤 · 날짜 칸 누르기와 함께 쓰이도록 simultaneousGesture
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 20)
+                        .onEnded(handleCalendarSwipe)
+                )
 
                 if monthCuts.isEmpty {
                     EmptyMonthHint(isCurrentMonth: month == CutMonth.current())
