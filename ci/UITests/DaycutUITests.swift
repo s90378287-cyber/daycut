@@ -646,6 +646,15 @@ final class DaycutUITests: XCTestCase {
         // 켜면 권한을 묻는다 → [허용 안 함] 이면 꺼진 채로 돌아오고 설정 앱 안내가 보인다
         // SwiftUI 토글은 글자 쪽을 눌러도 바뀌지 않을 수 있어 스위치(오른쪽 끝)를 누른다
         let innerSwitch = toggle.switches.firstMatch
+        // 시트가 올라오는 중에 누르면 빗나가 권한도 묻지 않는다 (느린 러너 · 재시도 없음, 2027-01-02 PR #41 G :659 —
+        // 실패 화면: 스위치 꺼짐 · 권한 창 없음) → 누를 수 있고 자리가 두 번 연달아 같을 때(시트가 멈춤)까지 기다린다
+        let switchTarget = innerSwitch.exists ? innerSwitch : toggle
+        var lastFrame = CGRect.null
+        XCTAssertTrue(waitFor {
+            let frame = switchTarget.frame
+            defer { lastFrame = frame }
+            return switchTarget.isHittable && frame == lastFrame
+        }, "알림 스위치가 멈추지 않아 누를 수 없어요")
         if innerSwitch.exists {
             innerSwitch.tap()
         } else {
