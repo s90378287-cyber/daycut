@@ -43,13 +43,14 @@ enum AutoRecapSettings {
 /// - 권한은 설정에서 "자동 리캡"을 켤 때만 묻는다 (오늘의 컷 알림과 같은 알림 권한). 꺼져 있으면 아무것도 예약하지 않는다.
 /// - 알림은 늘 하나(`daycut.weekly-recap`)만 예약한다 — 다시 맞출 때 같은 식별자로 바꿔 넣으니 겹치지 않는다.
 /// - 예약 대상: 막 끝난 기간(아직 알릴 시각 전이면) 또는 지금 기간. 컷이 하나도 없는 기간 · 마지막으로 본 기간은 알리지 않는다.
-///   알릴 시각(다음 기간 첫날 10:00)이 지난 기간은 다시 예약하지 않아 같은 기간을 두 번 알리지 않는다.
+///   알릴 시각(다음 기간 첫날 21:00 — 매주면 월요일 오후 9시)이 지난 기간은 다시 예약하지 않아 같은 기간을 두 번 알리지 않는다.
 /// - 알림을 누르면 그 기간 리캡 화면이 열리고 영상을 바로 만든다 (`RecapNotificationDelegate` → `RecapRouter`).
 enum AutoRecapScheduler {
     static let identifier = "daycut.weekly-recap"
     static let periodInfoKey = "period"
-    /// 알림 시각 (다음 기간 첫날 hour:00)
-    static let notifyHour = 10
+    /// 알림 시각 (다음 기간 첫날 hour:00). 21시 = 오후 9시:
+    /// 오늘의 컷 알림(기본 오후 8시)과 1시간 떨어지고, 일요일 밤 운동까지 지난주 컷에 다 들어간 뒤에 알린다 (1.5, 예전 10시)
+    static let notifyHour = 21
 
     struct Plan: Equatable {
         let period: RecapPeriod

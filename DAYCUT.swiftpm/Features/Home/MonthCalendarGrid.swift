@@ -47,7 +47,7 @@ struct MonthCalendarGrid: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(isFuture)
-                    .accessibilityLabel(accessibilityLabel(day: day, hasCut: cut != nil, isToday: day == today))
+                    .accessibilityLabel(accessibilityLabel(day: day, cut: cut, isToday: day == today))
                     .accessibilityIdentifier("calendar.day.\(day.key)")
                 }
             }
@@ -55,10 +55,12 @@ struct MonthCalendarGrid: View {
         .accessibilityIdentifier("home.calendar")
     }
 
-    private func accessibilityLabel(day: CutDay, hasCut: Bool, isToday: Bool) -> String {
+    /// "12월 3일, 오늘, 기록 있음, 테니스" — 종목은 컷에 골라 둔 것만 (1.5: 컷 상세에서 바꾸면 같이 바뀐다)
+    private func accessibilityLabel(day: CutDay, cut: WorkoutCut?, isToday: Bool) -> String {
         var parts = [L10n.monthDay(day)]
         if isToday { parts.append(L10n.s("오늘")) }
-        parts.append(hasCut ? L10n.s("기록 있음") : L10n.s("기록 없음"))
+        parts.append(cut != nil ? L10n.s("기록 있음") : L10n.s("기록 없음"))
+        if let category = cut?.category { parts.append(category.title) }
         return parts.joined(separator: ", ")
     }
 }
