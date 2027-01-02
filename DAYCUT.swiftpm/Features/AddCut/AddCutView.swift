@@ -9,6 +9,11 @@ import UniformTypeIdentifiers
 /// 영상은 1초 · 2초 · 3초 중 길이를 고르고 시작 위치를 옮겨 하이라이트 구간을 자른다.
 /// 운동 종목은 골라도 되고 안 골라도 된다. [다음] 을 누르면 스탬프 편집(화면 3)으로 넘어가 거기서 저장한다.
 /// 스탬프 편집은 스탬프 없이 시작하고, 한 줄 메모 · Apple 건강 운동 데이터도 거기서 함께 쓴다 (1.2).
+///
+/// 1.5 구도 맞추기: 9:16 미리보기에서 두 손가락으로 확대하고 끌어서 위치를 맞춘다 (회전 없음, `CutFraming`).
+/// [다음] 을 누를 때 맞춘 구도대로 9:16 으로 굽는다 — 사진은 바로 잘라 두고, 영상은 고른 구간만 잘라 임시 파일로 내보낸다
+/// (`MediaFraming`). 스탬프 편집 · 저장은 구운 사진 · 영상을 원본처럼 쓴다. 기본 구도면 예전처럼 원본 그대로.
+/// [초기화] (확대 · 이동했을 때만 보임) 로 원래 구도로 돌아간다.
 struct AddCutView: View {
     @Environment(CutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -27,6 +32,27 @@ struct AddCutView: View {
     @State private var showsCamera = false
     @State private var confirmsReplace = false
     @State private var showsStampEditor = false
+    /// 1.5 구도 (저장 전 한 번). 고른 사진 · 영상이 바뀌면 기본 구도로 돌아간다
+    @State private var framing = CutFraming.identity
+    /// 핀치 · 끌기를 시작할 때의 구도
+    @State private var gestureBase: CutFraming?
+    /// 고른 사진 · 영상의 화면 크기 (회전 반영). 모르면 구도를 맞출 수 없다
+    @State private var mediaSize: CGSize?
+    /// [다음] 때 구운 사진 (구도를 맞췄을 때만)
+    @State private var framedPhoto: UIImage?
+    /// [다음] 때 구운 영상 — 어떤 구도 · 구간으로 구웠는지 함께 둬서 그대로면 다시 굽지 않는다
+    @State private var framedVideo: FramedVideo?
+    @State private var isFramingMedia = false
+
+    private struct FramedVideo {
+        struct Key: Equatable {
+            let framing: CutFraming
+            let start: Double
+            let length: Double
+        }
+        let key: Key
+        let url: URL
+    }
 
     init(initialDay: CutDay) {
         _day = State(initialValue: initialDay)
@@ -58,6 +84,8 @@ struct AddCutView: View {
             .overlay {
                 if isLoadingMedia {
                     DCBusyOverlay(message: L10n.s("불러오는 중…"))
+                } else if isFramingMedia {
+                    DCBusyOverlay(message: L10n.s("맞춘 구도로 자르는 중…"))
                 }
             }
             .navigationDestination(isPresented: $showsStampEditor) {
@@ -87,6 +115,10 @@ struct AddCutView: View {
         .onChange(of: trimStart) { _, _ in
             trimPlayer?.update(start: trimStart, length: trimLength)
         }
+        .onChange(of: framing) { _, _ in
+            // 구도를 바꾸면 구워 둔 사진은 버린다 (영상은 키가 달라져 [다음] 때 다시 굽는다)
+            framedPhoto = nil
+        }
         .onChange(of: trimLength) { _, newLength in
             if case .video(_, let duration) = media {
                 trimStart = TrimMath.clampedStart(trimStart, length: newLength, duration: duration)
@@ -110,7 +142,7 @@ struct AddCutView: View {
         }
         .confirmationDialog(L10n.s("이 날의 컷을 바꿀까요?"), isPresented: $confirmsReplace, titleVisibility: .visible) {
             Button(L10n.s("바꾸기"), role: .destructive) {
-                showsStampEditor = true
+                Task { await openStampEditor() }
             }
             Button(L10n.s("취소"), role: .cancel) {}
         } message: {
@@ -160,6 +192,14 @@ struct AddCutView: View {
             mediaCanvas
                 .frame(maxWidth: .infinity)
 
+            if canFrame {
+                Label(L10n.s("두 손가락으로 벌려 확대하고, 끌어서 위치를 맞춰요"), systemImage: "arrow.up.left.and.arrow.down.right")
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("addCut.framingHint")
+            }
+
             switch media {
             case .video(_, let duration):
                 VideoTrimControls(duration: duration, start: $trimStart, length: $trimLength)
@@ -176,21 +216,25 @@ struct AddCutView: View {
         }
     }
 
+    /// 9:16 미리보기 칸 크기
+    private var canvasSize: CGSize {
+        CGSize(width: DCLayout.addCanvasHeight * DCLayout.storyAspect, height: DCLayout.addCanvasHeight)
+    }
+
+    /// 고른 사진 · 영상이 있고 크기를 알 때만 구도를 맞출 수 있다
+    private var canFrame: Bool { media != nil && mediaSize != nil }
+
     private var mediaCanvas: some View {
         RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
             .fill(DCColor.surface)
-            .frame(width: DCLayout.addCanvasHeight * DCLayout.storyAspect, height: DCLayout.addCanvasHeight)
+            .frame(width: canvasSize.width, height: canvasSize.height)
             .overlay {
                 switch media {
                 case .photo(let image):
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: DCLayout.addCanvasHeight * DCLayout.storyAspect, height: DCLayout.addCanvasHeight)
-                        .clipped()
+                    framed(Image(uiImage: image).resizable().scaledToFill())
                 case .video:
                     if let trimPlayer {
-                        PlayerLayerView(player: trimPlayer.player)
+                        framed(PlayerLayerView(player: trimPlayer.player))
                     }
                 case nil:
                     VStack(spacing: DCSpacing.s) {
@@ -210,7 +254,79 @@ struct AddCutView: View {
                     .foregroundStyle(DCColor.textSecondary)
                     .padding(DCSpacing.s)
             }
+            .contentShape(Rectangle())
+            .gesture(framingGesture, including: canFrame ? .all : .subviews)
+            // 칸 하나를 한 요소로 (UI 테스트가 칸 전체를 핀치 · 끈다). 값 = 지금 구도
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.s("9:16 미리보기"))
+            .accessibilityValue(framingDescription)
+            .accessibilityAdjustableAction { direction in
+                guard canFrame, let mediaSize else { return }
+                let step: CGFloat = direction == .increment ? 1.25 : 0.8
+                framing = CutFraming(scale: framing.scale * step, offset: framing.offset).clamped(media: mediaSize)
+            }
             .accessibilityIdentifier("addCut.canvas")
+            .overlay(alignment: .topLeading) {
+                if canFrame && !framing.isIdentity {
+                    framingResetButton
+                }
+            }
+    }
+
+    /// 맞춘 구도대로 사진 · 영상을 놓는다 (기본 구도 = 예전과 같은 꽉 채우기 가운데)
+    private func framed<Content: View>(_ content: Content) -> some View {
+        let rect = framing.displayRect(media: mediaSize ?? canvasSize, frame: canvasSize)
+        return content
+            .frame(width: rect.width, height: rect.height)
+            .position(x: rect.midX, y: rect.midY)
+            .frame(width: canvasSize.width, height: canvasSize.height)
+            .clipped()
+            .allowsHitTesting(false)
+    }
+
+    /// 두 손가락 확대 + 끌어 옮기기 (동시에). 빈 곳이 생기지 않는 만큼만 움직인다
+    private var framingGesture: some Gesture {
+        MagnifyGesture()
+            .simultaneously(with: DragGesture(minimumDistance: 4))
+            .onChanged { value in
+                guard let mediaSize else { return }
+                let base = gestureBase ?? framing
+                if gestureBase == nil { gestureBase = framing }
+                framing = base.adjusted(
+                    magnification: value.first?.magnification ?? 1,
+                    translation: value.second?.translation ?? .zero,
+                    frame: canvasSize,
+                    media: mediaSize
+                )
+            }
+            .onEnded { _ in
+                gestureBase = nil
+            }
+    }
+
+    private var framingDescription: String {
+        guard canFrame else { return media == nil ? L10n.s("사진·영상 없음") : "" }
+        if framing.isIdentity { return L10n.s("기본 구도") }
+        return L10n.f("확대 %lld%%, 위치 옮김", Int((framing.scale * 100).rounded()))
+    }
+
+    private var framingResetButton: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                framing = .identity
+            }
+        } label: {
+            Label(L10n.s("초기화"), systemImage: "arrow.counterclockwise")
+                .font(DCFont.badge)
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, DCSpacing.s)
+                .padding(.vertical, DCSpacing.xs)
+                .background(Capsule().fill(DCColor.scrim))
+        }
+        .buttonStyle(.plain)
+        .padding(DCSpacing.s)
+        .accessibilityLabel(L10n.s("구도 초기화"))
+        .accessibilityIdentifier("addCut.framingReset")
     }
 
     private var sourceButtons: some View {
@@ -250,25 +366,81 @@ struct AddCutView: View {
             if store.cut(on: day) != nil {
                 confirmsReplace = true
             } else {
-                showsStampEditor = true
+                Task { await openStampEditor() }
             }
         } label: {
             Label(L10n.s("다음: 스탬프"), systemImage: "arrow.right")
         }
         .buttonStyle(DCPrimaryButtonStyle())
-        .disabled(media == nil || isLoadingMedia || !store.canSave)
+        .disabled(media == nil || isLoadingMedia || isFramingMedia || !store.canSave)
         .accessibilityIdentifier("addCut.next")
         .padding(.horizontal, DCSpacing.screen)
         .padding(.vertical, DCSpacing.s)
         .background(DCColor.background.ignoresSafeArea(edges: .bottom))
     }
 
-    /// 스탬프 편집 화면에 넘길 원본 (영상은 고른 구간)
+    /// [다음]: 구도를 맞췄으면 9:16 으로 구운 뒤 스탬프 편집으로 (기본 구도면 바로)
+    private func openStampEditor() async {
+        guard !isFramingMedia else { return }
+        do {
+            try await prepareFramedMedia()
+            showsStampEditor = true
+        } catch {
+            print("[addCut] framing failed: \(error)")
+            trimPlayer?.restart()
+            errorMessage = L10n.s("맞춘 구도로 자르지 못했어요. [초기화] 후 다시 해 주세요.")
+        }
+    }
+
+    /// 맞춘 구도대로 굽는다. 사진은 바로 잘라 두고, 영상은 고른 구간만 잘라 임시 파일로 (같은 구도 · 구간이면 다시 굽지 않는다)
+    private func prepareFramedMedia() async throws {
+        guard !framing.isIdentity, let mediaSize else {
+            framedPhoto = nil
+            discardFramedVideo()
+            return
+        }
+        let target = self.framing.clamped(media: mediaSize)
+        switch media {
+        case .photo(let image):
+            if framedPhoto == nil {
+                framedPhoto = MediaFraming.croppedPhoto(image, framing: target)
+            }
+        case .video(let url, let duration):
+            let length = min(trimLength, duration)
+            let key = FramedVideo.Key(
+                framing: target,
+                start: TrimMath.clampedStart(trimStart, length: trimLength, duration: duration),
+                length: length
+            )
+            guard framedVideo?.key != key else { return }
+            isFramingMedia = true
+            defer { isFramingMedia = false }
+            trimPlayer?.player.pause()
+            let output = try await MediaFraming.exportFramedVideo(
+                from: url, start: key.start, length: key.length, framing: target
+            )
+            discardFramedVideo()
+            framedVideo = FramedVideo(key: key, url: output)
+        case nil:
+            break
+        }
+    }
+
+    private func discardFramedVideo() {
+        MediaTempFiles.remove(framedVideo?.url)
+        framedVideo = nil
+    }
+
+    /// 스탬프 편집 화면에 넘길 원본 (영상은 고른 구간). 구도를 맞췄으면 [다음] 때 구운 9:16 사진 · 영상
     private var editorSource: StoryExporter.CardSource? {
         switch media {
         case .photo(let image):
-            return .photo(image)
+            return .photo(framing.isIdentity ? image : (framedPhoto ?? image))
         case .video(let url, let duration):
+            if !framing.isIdentity, let framedVideo {
+                // 구운 영상은 고른 구간만 담고 있다 → 처음부터 그 길이만큼
+                return .video(url: framedVideo.url, start: 0, length: framedVideo.key.length)
+            }
             return .video(
                 url: url,
                 start: TrimMath.clampedStart(trimStart, length: trimLength, duration: duration),
@@ -299,6 +471,7 @@ struct AddCutView: View {
         trimPlayer?.stop()
         trimPlayer = nil
         MediaTempFiles.remove(media?.temporaryVideoURL)
+        discardFramedVideo()
         dismiss()
     }
 
@@ -348,11 +521,17 @@ struct AddCutView: View {
         trimPlayer = nil
         MediaTempFiles.remove(media?.temporaryVideoURL)
         media = nil
+        mediaSize = nil
+        framing = .identity
+        gestureBase = nil
+        framedPhoto = nil
+        discardFramedVideo()
     }
 
     private func setPhoto(_ image: UIImage) {
         clearMedia()
         media = .photo(image)
+        mediaSize = MediaFraming.pixelSize(of: image)
     }
 
     private func setVideo(_ url: URL) async {
@@ -362,7 +541,10 @@ struct AddCutView: View {
             errorMessage = L10n.s("영상 길이를 읽지 못했어요. 다른 영상을 골라 주세요.")
             return
         }
+        // 회전을 반영한 화면 크기 (구도 맞추기). 읽지 못하면 구도 없이 예전처럼 꽉 채우기만
+        let displaySize = try? await MediaFraming.displaySize(of: url)
         clearMedia()
+        mediaSize = displaySize.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
         let length = TrimMath.defaultLength(forDuration: duration)
         trimLength = length
         trimStart = 0

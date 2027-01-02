@@ -5,7 +5,7 @@ import UIKit
 ///
 /// - 기본 꺼짐. 켤 때만 알림 권한을 묻는다(오늘의 컷 알림과 같은 권한). 거부되면 꺼진 채로 설정 앱 열기를 안내한다.
 /// - 주기: 매주(기본) · 2주마다 · 매월. 무료는 매주만 고를 수 있고, 나머지는 잠금 + "준비 중" 안내(`FeatureFlags.autoRecapExtendedCadence`).
-/// - 켜 두면 기간이 끝난 다음 날 10:00 에 알림 하나(`daycut.weekly-recap`) → 누르면 그 기간 리캡을 바로 만든다.
+/// - 켜 두면 기간이 끝난 다음 날 21:00(매주면 월요일 오후 9시, `AutoRecapScheduler.notifyHour`)에 알림 하나(`daycut.weekly-recap`) → 누르면 그 기간 리캡을 바로 만든다.
 /// - [지난 기간 리캡 보기]: 알림을 놓쳐도 막 끝난 기간 리캡을 연다.
 struct AutoRecapSection: View {
     @Environment(CutStore.self) private var store
@@ -35,7 +35,7 @@ struct AutoRecapSection: View {
                     Text(L10n.s("자동 리캡"))
                         .font(DCFont.bodyStrong)
                         .foregroundStyle(DCColor.textPrimary)
-                    Text(L10n.s("기간이 끝나면 모인 컷을 9:16 영상으로 이어 보라고 알려 드려요"))
+                    Text(L10n.s("매주 월요일 오후 9시에 지난주 컷을 9:16 영상으로 이어 보라고 알려 드려요"))
                         .font(DCFont.caption)
                         .foregroundStyle(DCColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

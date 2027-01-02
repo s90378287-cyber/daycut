@@ -78,27 +78,30 @@ extension DebugSelfTest {
               RecapPeriod(key: "yearly:2026-01-01") == nil, RecapPeriod(key: "oops") == nil, RecapPeriod(key: "") == nil
         else { return "bad keys should not parse" }
 
-        // MARK: 알릴 시각 = 다음 기간 첫날 10:00 (기기 시간대)
+        // MARK: 알릴 시각 = 다음 기간 첫날 21:00 (기기 시간대, 1.5 — 매주면 월요일 오후 9시, 오늘의 컷 알림 20:00 과 1시간 간격)
         func at(_ d: CutDay, _ hour: Int, _ minute: Int = 0) -> Date {
             calendar.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: hour, minute: minute)) ?? Date()
         }
-        guard week.notificationDate(hour: 10, calendar: calendar) == at(day(2026, 12, 28), 10),
-              december.notificationDate(hour: 10, calendar: calendar) == at(day(2027, 1, 1), 10)
+        guard AutoRecapScheduler.notifyHour == 21, AutoRecapScheduler.notifyHour != ReminderSettings.defaultHour else {
+            return "auto recap hour \(AutoRecapScheduler.notifyHour)"
+        }
+        guard week.notificationDate(hour: 21, calendar: calendar) == at(day(2026, 12, 28), 21),
+              december.notificationDate(hour: 21, calendar: calendar) == at(day(2027, 1, 1), 21)
         else { return "notification date" }
 
         // MARK: 알림 계획 · 같은 기간 중복 방지
         func plan(_ days: [CutDay], lastSeen: String?, now: Date, cadence: RecapCadence = .weekly) -> AutoRecapScheduler.Plan? {
             AutoRecapScheduler.plan(
-                cadence: cadence, recordedDays: Set(days), lastSeenKey: lastSeen, now: now, hour: 10, calendar: calendar
+                cadence: cadence, recordedDays: Set(days), lastSeenKey: lastSeen, now: now, calendar: calendar
             )
         }
-        // 이번 주에 컷이 있으면 다음 주 월요일 10:00 에 이번 주를 알린다
+        // 이번 주에 컷이 있으면 다음 주 월요일 21:00 에 이번 주를 알린다 (기본 시각 그대로)
         let midWeek = at(day(2026, 12, 23), 12)
-        guard plan([day(2026, 12, 22)], lastSeen: nil, now: midWeek) == AutoRecapScheduler.Plan(period: week, fireDate: at(day(2026, 12, 28), 10)) else {
+        guard plan([day(2026, 12, 22)], lastSeen: nil, now: midWeek) == AutoRecapScheduler.Plan(period: week, fireDate: at(day(2026, 12, 28), 21)) else {
             return "plan current week"
         }
         // 다시 맞춰도 같은 계획 (식별자 하나라 바꿔 넣기만 한다)
-        guard plan([day(2026, 12, 22)], lastSeen: nil, now: at(day(2026, 12, 26), 21)) == plan([day(2026, 12, 22)], lastSeen: nil, now: midWeek),
+        guard plan([day(2026, 12, 22)], lastSeen: nil, now: at(day(2026, 12, 26), 22)) == plan([day(2026, 12, 22)], lastSeen: nil, now: midWeek),
               AutoRecapScheduler.identifier == "daycut.weekly-recap"
         else { return "plan should be stable" }
         // 컷이 없는 기간은 알리지 않는다
@@ -107,19 +110,19 @@ extension DebugSelfTest {
         }
         // 이미 본 기간은 알리지 않는다
         guard plan([day(2026, 12, 22)], lastSeen: week.key, now: midWeek) == nil else { return "seen period should not notify" }
-        // 다음 주 월요일 09:00 (알릴 시각 전): 막 끝난 주를 그대로 알린다
-        let mondayEarly = at(day(2026, 12, 28), 9)
+        // 다음 주 월요일 20:59 (알릴 시각 전): 막 끝난 주를 그대로 알린다
+        let mondayEarly = at(day(2026, 12, 28), 20, 59)
         guard plan([day(2026, 12, 22)], lastSeen: nil, now: mondayEarly)?.period == week else { return "previous week before fire time" }
-        // 월요일 10:00 이 지나면 지난주는 다시 알리지 않는다 (이미 알렸다) → 이번 주 컷이 없으면 계획 없음
-        let mondayLate = at(day(2026, 12, 28), 10, 1)
+        // 월요일 21:00 이 지나면 지난주는 다시 알리지 않는다 (이미 알렸다) → 이번 주 컷이 없으면 계획 없음
+        let mondayLate = at(day(2026, 12, 28), 21, 1)
         guard plan([day(2026, 12, 22)], lastSeen: nil, now: mondayLate) == nil else { return "passed period should not notify twice" }
         // 이번 주에도 컷이 있으면 이번 주(다음 월요일)를 알린다
         guard plan([day(2026, 12, 22), day(2026, 12, 28)], lastSeen: nil, now: mondayLate)?.period == newYearWeek,
               plan([day(2026, 12, 22), day(2026, 12, 28)], lastSeen: week.key, now: mondayEarly)?.period == newYearWeek
         else { return "next period plan" }
-        // 매월: 12월 31일 밤 → 1월 1일 10:00 에 12월을 알린다
+        // 매월: 12월 31일 밤 → 1월 1일 21:00 에 12월을 알린다
         guard plan([day(2026, 12, 3)], lastSeen: nil, now: at(day(2026, 12, 31), 23), cadence: .monthly)
-                == AutoRecapScheduler.Plan(period: december, fireDate: at(day(2027, 1, 1), 10))
+                == AutoRecapScheduler.Plan(period: december, fireDate: at(day(2027, 1, 1), 21))
         else { return "monthly plan" }
 
         // MARK: 마지막으로 본 기간 (더 예전 기간을 열어도 최근 것을 덮지 않는다)

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 캘린더에서 기록이 있는 날을 누르면 보이는 화면:
-/// 그날의 9:16 컷(스탬프 포함), 종목, 한 줄 메모, Apple 건강 운동 데이터, 스탬프 바꾸기, 9:16 저장/공유, 다시 남기기, 삭제
+/// 그날의 9:16 컷(스탬프 포함), 종목(누르면 바꾸기 — `CutCategoryButton`, 1.5), 한 줄 메모, Apple 건강 운동 데이터, 스탬프 바꾸기, 9:16 저장/공유, 다시 남기기, 삭제
 ///
 /// 1.4: 9:16 미디어가 주인공 — 미리보기를 크게 두고, 메모 · Apple 건강은 한 줄 행으로 줄였다.
 /// 아래에는 [스탬프 바꾸기] · [9:16 저장/공유] 두 버튼만, 다시 남기기 · 삭제는 오른쪽 위 `···` 메뉴(`detail.more`)에 있다.
@@ -160,7 +160,7 @@ struct CutDetailView: View {
 
     // MARK: - 정보 · 버튼
 
-    /// 날짜 한 줄 + 종목 · 이번 달 N번째 · 영상 길이를 작은 글자 한 줄로 (배지 · 칩 없이)
+    /// 날짜 한 줄 + 종목(누르면 바꾸기, 1.5) · 이번 달 N번째 · 영상 길이를 작은 글자 한 줄로 (배지 · 칩 없이)
     private var info: some View {
         VStack(alignment: .leading, spacing: DCSpacing.xs) {
             Text(StampFormat.dateLine(current.day))
@@ -169,15 +169,12 @@ struct CutDetailView: View {
                 .foregroundStyle(DCColor.textPrimary)
                 .accessibilityIdentifier("detail.date")
             HStack(spacing: DCSpacing.xs) {
-                if let category = current.category {
-                    Image(systemName: category.symbolName)
-                        .font(DCFont.caption)
-                        .foregroundStyle(DCColor.accentInk)
-                        .accessibilityHidden(true)
-                    Text(category.title)
-                        .foregroundStyle(DCColor.textPrimary)
-                    separator
+                // 1.5: 종목은 버튼 — 누르면 기록 추가와 같은 종목 고르기 시트 → 바로 저장.
+                // 날짜 + 종목 스탬프 · 프레임 · 달력은 저장소의 새 종목을 읽어 같이 바뀐다
+                CutCategoryButton(category: current.category) { category in
+                    try store.updateCategory(category, for: current)
                 }
+                separator
                 Text(L10n.f("이번 달 %lld번째", store.countInMonth(upTo: current.day)))
                 if current.media.kind == .video {
                     separator

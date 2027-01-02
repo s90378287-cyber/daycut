@@ -130,6 +130,8 @@ enum DCLayout {
     static let addCanvasHeight: CGFloat = 420
     /// 상세 화면 9:16 미리보기 높이 (1.4: 미디어가 주인공 — 세로 비율이 온전히 크게)
     static let detailCanvasHeight: CGFloat = 540
+    /// 컷 상세 종목 바꾸기 시트 높이 (1.5)
+    static let categorySheetHeight: CGFloat = 240
     /// 컷 상세 메모 · Apple 건강 한 줄 행 높이 (1.4)
     static let compactRowHeight: CGFloat = 48
     /// 색 동그라미 (스탬프 편집기, 1.4)

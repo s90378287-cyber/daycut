@@ -123,7 +123,8 @@ final class DaycutUITests: XCTestCase {
     func testC1PhotoSaveRelaunchDetailDelete() throws {
         // 느린 러너에서 자정을 넘길 수 있다 → 컷은 처음 누른 날(recordDate)에 남으므로 캘린더 칸은 이 날짜로 확인한다
         let recordDate = Date()
-        let (todayCell, startCount) = openNewCutEditor(recordDate: recordDate)
+        // 1.5: 기록 추가 미리보기에서 핀치로 구도를 맞춘 뒤(초기화도 확인) [다음] → 맞춘 구도로 구워 저장한다
+        let (todayCell, startCount) = openNewCutEditor(recordDate: recordDate, adjustsFraming: true)
         let canvas = element("stamp.canvas")
         assertNewCutStartsEmpty()
         shot("stamp-start-empty")
@@ -235,7 +236,10 @@ final class DaycutUITests: XCTestCase {
         relaunchedCell.tap()
         let detailDate = element("detail.date")
         XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "상세 화면이 열리지 않았어요")
-        XCTAssertTrue(app.staticTexts["헬스"].exists, "고른 종목(헬스)이 상세에 없어요")
+        // 1.5: 종목은 정보 줄의 버튼(`detail.category`) — 라벨에 고른 종목이 보인다
+        let categoryButton = element("detail.category")
+        XCTAssertTrue(categoryButton.waitForExistence(timeout: 15), "상세에 종목 버튼이 없어요")
+        XCTAssertTrue(categoryButton.label.contains("헬스"), "고른 종목(헬스)이 상세에 없어요: \(categoryButton.label)")
         XCTAssertTrue(element("detail.share").exists, "9:16 저장/공유 버튼이 없어요")
         // Apple 건강 버튼은 보이기만 확인한다 (누르지 않는다 — 시뮬레이터에서는 HealthKit 을 검증하지 않는다)
         XCTAssertTrue(element("detail.healthImport").exists, "Apple 건강에서 운동 불러오기 버튼이 없어요")
@@ -272,6 +276,30 @@ final class DaycutUITests: XCTestCase {
         element("detail.memoSave").tap()
         XCTAssertTrue(waitForLabelContaining(memo, "하체 끝", timeout: 15), "저장한 메모가 상세에 보이지 않아요: \(memo.label)")
         shot("detail")
+
+        // 1.5 종목 바꾸기: 종목 버튼 → 기록 추가와 같은 종목 고르기 시트 → 러닝 → 바로 저장되고 시트가 닫힌다
+        XCTAssertTrue(waitFor { categoryButton.isHittable }, "종목 버튼을 누를 수 없어요")
+        categoryButton.tap()
+        let runningChip = element("addCut.category.running")
+        XCTAssertTrue(runningChip.waitForExistence(timeout: 15), "종목 버튼을 눌러도 종목 고르기 시트가 열리지 않았어요")
+        XCTAssertTrue(element("addCut.category.gym").isSelected, "종목 시트에 지금 종목(헬스)이 골라져 있지 않아요")
+        shot("detail-category-sheet")
+        XCTAssertTrue(waitFor { runningChip.isHittable }, "종목 시트의 러닝 칩을 누를 수 없어요")
+        runningChip.tap()
+        XCTAssertTrue(waitFor { !runningChip.exists }, "종목을 골라도 시트가 닫히지 않았어요")
+        XCTAssertTrue(waitForLabelContaining(categoryButton, "러닝", timeout: 15), "바꾼 종목(러닝)이 상세에 보이지 않아요: \(categoryButton.label)")
+        XCTAssertFalse(categoryButton.label.contains("헬스"), "종목을 바꿨는데 헬스가 남아 있어요: \(categoryButton.label)")
+        // 메모 · 스탬프는 그대로 (종목만 바뀐다)
+        XCTAssertTrue(memo.label.contains("하체 끝"), "종목을 바꿨더니 메모가 바뀌었어요: \(memo.label)")
+        shot("detail-category-changed")
+        // 상세를 닫으면 달력 칸에도 새 종목 — 다시 열어 삭제한다
+        element("detail.close").tap()
+        XCTAssertTrue(waitForLabelContaining(relaunchedCell, "러닝", timeout: 15), "바꾼 종목이 달력 칸에 없어요: \(relaunchedCell.label)")
+        XCTAssertFalse(relaunchedCell.label.contains("헬스"), "달력 칸에 예전 종목이 남아 있어요: \(relaunchedCell.label)")
+        relaunchedCell.tap()
+        XCTAssertTrue(detailDate.waitForExistence(timeout: 15), "상세 화면이 다시 열리지 않았어요")
+        XCTAssertTrue(waitForLabelContaining(element("detail.category"), "러닝", timeout: 15), "다시 연 상세에 바꾼 종목이 없어요")
+
         deleteFromDetail()
         XCTAssertTrue(waitForLabelContaining(relaunchedCell, "기록 없음", timeout: 15), "삭제해도 오늘 칸에 기록이 남아 있어요")
         XCTAssertEqual(cutCount(), startCount, "삭제 후 컷 수가 그대로예요")
@@ -560,7 +588,9 @@ final class DaycutUITests: XCTestCase {
 
     /// 앱을 켜고 오늘 칸을 비운 뒤(이전 실행이 남긴 테스트 기록) → 기록 추가 → 헬스 → 사진첩 첫 사진 → [다음] → 스탬프 편집 화면까지.
     /// 오늘 칸(recordDate 기준)과 시작할 때 컷 수를 돌려준다. C1 · C2 · C3 가 각자 처음부터 부른다 (실패하면 그 테스트만 다시 돈다).
-    private func openNewCutEditor(recordDate: Date, file: StaticString = #filePath, line: UInt = #line) -> (XCUIElement, Int) {
+    private func openNewCutEditor(
+        recordDate: Date, adjustsFraming: Bool = false, file: StaticString = #filePath, line: UInt = #line
+    ) -> (XCUIElement, Int) {
         app.launch()
         let todayCell = element("calendar.day.\(Self.todayKey(recordDate))")
         XCTAssertTrue(todayCell.waitForExistence(timeout: 30), "캘린더에 오늘 칸이 없어요", file: file, line: line)
@@ -577,10 +607,37 @@ final class DaycutUITests: XCTestCase {
         library.tap()
         pickFirstPhoto(file: file, line: line)
         shot("add-cut-picked")
+        if adjustsFraming { adjustFraming(file: file, line: line) }
         element("addCut.next").tap()
 
         XCTAssertTrue(element("stamp.canvas").waitForExistence(timeout: 15), "스탬프 편집 화면이 열리지 않았어요", file: file, line: line)
         return (todayCell, startCount)
+    }
+
+    /// 1.5 구도 맞추기: 고른 사진 · 영상 미리보기를 핀치로 키우면 [초기화] 가 보이고, 누르면 기본 구도로 돌아간다.
+    /// 다시 키워 둔 채로 돌아간다 ([다음] 에서 맞춘 구도로 굽는다).
+    private func adjustFraming(file: StaticString = #filePath, line: UInt = #line) {
+        let canvas = element("addCut.canvas")
+        let reset = element("addCut.framingReset")
+        XCTAssertTrue(element("addCut.framingHint").waitForExistence(timeout: 15), "구도 맞추기 안내가 없어요", file: file, line: line)
+        XCTAssertTrue(waitFor { (canvas.value as? String) == "기본 구도" }, "고른 직후 구도가 기본이 아니에요: \(canvas.value as? String ?? "")", file: file, line: line)
+        XCTAssertFalse(reset.exists, "확대 · 이동 전에 초기화 버튼이 보여요", file: file, line: line)
+
+        canvas.pinch(withScale: 2.0, velocity: 1.5)
+        XCTAssertTrue(waitFor { (canvas.value as? String ?? "").contains("확대") }, "핀치로 미리보기가 커지지 않았어요: \(canvas.value as? String ?? "")", file: file, line: line)
+        XCTAssertTrue(reset.waitForExistence(timeout: 15), "확대했는데 초기화 버튼이 없어요", file: file, line: line)
+        shot("add-cut-framed")
+        reset.tap()
+        XCTAssertTrue(waitFor { (canvas.value as? String) == "기본 구도" }, "초기화를 눌러도 기본 구도로 돌아가지 않았어요: \(canvas.value as? String ?? "")", file: file, line: line)
+        XCTAssertTrue(waitFor { !reset.exists }, "기본 구도인데 초기화 버튼이 남아 있어요", file: file, line: line)
+
+        // 다시 키우고 끌어 옮겨 둔다
+        canvas.pinch(withScale: 1.6, velocity: 1.5)
+        XCTAssertTrue(waitFor { (canvas.value as? String ?? "").contains("확대") }, "두 번째 핀치가 먹지 않았어요", file: file, line: line)
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6)))
+        XCTAssertTrue(reset.waitForExistence(timeout: 15), "다시 키웠는데 초기화 버튼이 없어요", file: file, line: line)
+        shot("add-cut-framed-again")
     }
 
     /// 시스템 사진 고르기에서 첫 사진(또는 영상)을 누르고 [다음] 이 켜질 때까지 기다린다.

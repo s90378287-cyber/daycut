@@ -188,6 +188,20 @@ final class CutStore {
         cuts = updated
     }
 
+    /// 이미 남긴 컷의 종목만 바꾼다 (1.5 컷 상세의 종목 버튼). nil 이면 종목을 비운다.
+    /// 사진 · 영상 · 스탬프 · 메모 · 운동 데이터는 그대로 둔다 — 날짜 + 종목 스탬프 · 프레임의 종목 글자는
+    /// 그릴 때 `StampContext.category` 를 읽으므로 따로 고치지 않아도 새 종목으로 바뀐다.
+    func updateCategory(_ category: WorkoutCategory?, for cut: WorkoutCut) throws {
+        guard canSave, let repository else { throw StoreError.storageUnavailable }
+        guard let index = cuts.firstIndex(where: { $0.id == cut.id }) else { return }
+        guard cuts[index].category != category else { return }
+        var updated = cuts
+        updated[index].category = category
+        updated[index].updatedAt = Date()
+        try repository.saveAll(updated)
+        cuts = updated
+    }
+
     /// Apple 건강에서 고른 운동 데이터를 컷에 저장한다 (nil · 빈 값이면 지운다).
     /// 종목을 아직 고르지 않은 컷이면 건강 운동 종류로 맞춘 종목(`category`)도 채운다 — 이미 고른 종목은 바꾸지 않는다.
     func updateHealthMetrics(_ metrics: WorkoutMetrics?, category: WorkoutCategory? = nil, for cut: WorkoutCut) throws {

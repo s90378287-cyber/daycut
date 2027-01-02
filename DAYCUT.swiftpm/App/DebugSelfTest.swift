@@ -62,6 +62,7 @@ enum DebugSelfTest {
             ("habits", habitChecks),
             ("widget", widgetChecks),
             ("health", healthChecks),
+            ("framing", framingMathChecks),
         ]
         for (name, check) in syncChecks {
             record(name, check())
@@ -72,6 +73,9 @@ enum DebugSelfTest {
             ("video", videoTrimRoundTrip),
             ("corrupt", corruptIndexIsProtected),
             ("stampUpdate", stampUpdateRoundTrip),
+            ("cutCategory", cutCategoryUpdateRoundTrip),
+            ("framedPhoto", framedPhotoRoundTrip),
+            ("framedVideo", framedVideoRoundTrip),
             ("cutExtras", cutExtrasRoundTrip),
             ("photoCard", photoCardExport),
             ("emptyStampCard", emptyStampCardExport),
