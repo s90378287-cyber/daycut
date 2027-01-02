@@ -68,7 +68,7 @@ extension DebugSelfTest {
         // MARK: 건강 운동 종류 → 종목 (맞지 않으면 nil)
         let mapping: [(HKWorkoutActivityType, WorkoutCategory?)] = [
             (.traditionalStrengthTraining, .gym), (.running, .running), (.tennis, .tennis), (.yoga, .yoga),
-            (.pilates, .pilates), (.barre, .pilates), (.cycling, .cycling), (.hiking, .hiking), (.swimming, .swimming),
+            (.pilates, .pilates), (.barre, .ballet), (.cycling, .cycling), (.hiking, .hiking), (.swimming, .swimming),
             (.walking, .walking), (.pickleball, .pickleball), (.archery, nil), (.other, nil),
         ]
         for (activity, expected) in mapping where WorkoutCategory(healthActivity: activity) != expected {
