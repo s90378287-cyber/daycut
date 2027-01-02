@@ -185,14 +185,15 @@ final class DaycutUITests: XCTestCase {
         print("[uitest] pinched and rotated: \(movedValue)")
         shot("stamp-moved")
 
-        // 날짜 탭: 날짜만 스탬프를 세 번째로 붙인다 (종목 스티커 탭은 빠짐).
+        // 날짜 탭: 한글 날짜 스티커를 세 번째로 붙인다 (종목 스티커 탭은 빠짐).
         // 격자(스티커) 탭이 아닌 한 줄 탭을 마지막으로 남겨야, 다시 연 편집기(마지막 스탬프의 탭으로 시작)에서
-        // 고르기 칸을 끌 때 격자 칸이 눌려 스탬프가 더 붙지 않는다 (PR #40 첫 실행: 기분 스티커 → 다시 열었더니 14개)
+        // 고르기 칸을 끌 때 격자 칸이 눌려 스탬프가 더 붙지 않는다 (PR #40 첫 실행: 기분 스티커 → 다시 열었더니 14개).
+        // 날짜 줄은 가로 스크롤이라 처음부터 화면 안에 있는 맨 앞 칸(한글)을 쓴다 (date.only 는 x 395 — 화면 밖, 둘째 실행 :194)
         tapControl(element("stamp.group.dateSport"))
-        let dateOnly = element("stamp.preset.date.only")
-        XCTAssertTrue(dateOnly.waitForExistence(timeout: 10), "날짜 탭에 날짜만 스탬프가 없어요")
-        tapControl(dateOnly)
-        XCTAssertTrue(waitFor { dateOnly.isSelected }, "날짜만 스탬프가 선택되지 않았어요")
+        let koreanDate = element("stamp.preset.date.korean")
+        XCTAssertTrue(koreanDate.waitForExistence(timeout: 10), "날짜 탭에 한글 날짜 스티커가 없어요")
+        tapControl(koreanDate)
+        XCTAssertTrue(waitFor { koreanDate.isSelected }, "한글 날짜 스티커가 선택되지 않았어요")
         XCTAssertTrue(element("stamp.item.2").waitForExistence(timeout: 15), "세 번째 스탬프(날짜)가 붙지 않았어요")
         XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "날짜 스탬프를 붙였는데 no zero day 가 바뀌었어요")
 
