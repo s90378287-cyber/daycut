@@ -16,9 +16,9 @@ struct RecapPreviewBanner: View {
         } label: {
             HStack(spacing: DCSpacing.m) {
                 Image(systemName: "film.stack")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(isReady ? DCColor.accentInk : DCColor.textTertiary)
-                    .frame(width: 40)
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(isReady && cutCount > 0 ? DCColor.accentInk : DCColor.textTertiary)
+                    .frame(width: 28)
 
                 VStack(alignment: .leading, spacing: DCSpacing.xxs) {
                     HStack(spacing: DCSpacing.s) {
@@ -34,15 +34,18 @@ struct RecapPreviewBanner: View {
                          : L10n.f("지금까지 모인 %lld컷을 9:16 영상으로 이어 붙여요.", cutCount))
                         .font(DCFont.caption)
                         .foregroundStyle(DCColor.textTertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textTertiary)
             }
-            .padding(DCSpacing.m)
-            .background(RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous).fill(DCColor.surface))
-            .overlay(
-                RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
-                    .strokeBorder(DCColor.line, lineWidth: 1)
-            )
+            .padding(.horizontal, DCSpacing.m)
+            .padding(.vertical, DCSpacing.s + 2)
+            .background(RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous).fill(DCColor.cellSurface))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isReady || cutCount == 0)

@@ -107,6 +107,8 @@ enum StoryExporter {
         var stamps: [StampSelection] = []
         /// 스탬프 글자(이번 달 N번째 · 종목)를 만들 정보
         var context: StampContext? = nil
+        /// 인트로 카드 배경으로 쓸 그 컷의 썸네일 (1.4, 없으면 nil)
+        var coverURL: URL? = nil
     }
 
     /// 한 달 치 컷 → 월간 영상 재료. 스탬프 글자의 "이번 달 N번째"는 그달 날짜순 순번이다.
@@ -125,7 +127,8 @@ enum StoryExporter {
                 context: StampContext(
                     day: cut.day, countInMonth: count, category: cut.category, time: cut.recordedTime, metrics: cut.stampMetrics,
                     memo: cut.stampMemo
-                )
+                ),
+                coverURL: fileURL(cut.media.thumbnailPath)
             )
         }
     }
@@ -165,7 +168,11 @@ enum StoryExporter {
         var segments: [StoryComposer.Segment] = []
         if settings.includeIntro {
             segments.append(StoryComposer.Segment(
-                media: .still(StoryRenderer.titleCard(title: period.title, cutCount: items.count, canvasSize: canvasSize), duration: timing.intro)
+                media: .still(StoryRenderer.titleCard(
+                    title: period.title, cutCount: items.count,
+                    cover: introCover(items), summary: introSummary(items),
+                    canvasSize: canvasSize
+                ), duration: timing.intro)
             ))
         }
         for item in items {
@@ -191,6 +198,47 @@ enum StoryExporter {
             }
         }
         return segments
+    }
+
+    /// 인트로 배경: 가장 최근 컷부터 읽히는 썸네일 하나 (없으면 nil → 어두운 바탕)
+    static func introCover(_ items: [RecapItem]) -> UIImage? {
+        for item in items.sorted(by: { $0.day > $1.day }) {
+            if let url = item.coverURL, let image = UIImage(contentsOfFile: url.path) {
+                return image
+            }
+        }
+        return nil
+    }
+
+    /// 인트로 요약 한 줄 (고정 영어): 가장 많이 남긴 종목(같으면 먼저 남긴 종목) · 불러온 운동 시간 합.
+    /// 종목 · 운동 시간이 하나도 없으면 nil (가짜 숫자 없음). 예: "GYM · TOTAL 8H 20M", "TENNIS"
+    static func introSummary(_ items: [RecapItem]) -> String? {
+        var counts: [WorkoutCategory: Int] = [:]
+        var order: [WorkoutCategory] = []
+        var totalSeconds: TimeInterval = 0
+        for item in items.sorted(by: { $0.day < $1.day }) {
+            guard let context = item.context else { continue }
+            if let category = context.category, category != .other {
+                if counts[category] == nil { order.append(category) }
+                counts[category, default: 0] += 1
+            }
+            if let duration = context.metrics.cleaned?.duration, duration > 0 {
+                totalSeconds += duration
+            }
+        }
+        var parts: [String] = []
+        // 처음 남긴 순서대로 보며 더 많은 종목만 바꾼다 → 같은 수면 먼저 남긴 종목
+        var top: WorkoutCategory?
+        for category in order where (counts[category] ?? 0) > (top.flatMap { counts[$0] } ?? 0) {
+            top = category
+        }
+        if let top {
+            parts.append(top.englishTitle)
+        }
+        if totalSeconds > 0 {
+            parts.append("TOTAL " + MetricsStampFormat.duration(totalSeconds))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// 월간 영상을 만든다. 액터에 묶이지 않으니 화면에서는 `Task.detached` 로 부른다 (`RecapView`).

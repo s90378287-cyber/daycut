@@ -15,7 +15,7 @@ struct StampEditorExtras: View {
     @State private var isEditingMemo = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DCSpacing.m) {
+        VStack(alignment: .leading, spacing: DCSpacing.s) {
             memoCard
             CutHealthCard(
                 day: day,
@@ -42,41 +42,34 @@ struct StampEditorExtras: View {
         Button {
             isEditingMemo = true
         } label: {
-            VStack(alignment: .leading, spacing: DCSpacing.s) {
-                HStack {
-                    Text(L10n.s("한 줄 메모"))
-                        .font(DCFont.bodyStrong)
+            // 1.4: 컷 상세와 같은 한 줄 행 (아이콘 + 메모 + 연필)
+            HStack(spacing: DCSpacing.s) {
+                Image(systemName: "text.quote")
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textSecondary)
+                    .frame(width: 20)
+                if let memo = extras.memo {
+                    Text(memo)
+                        .font(DCFont.body)
                         .foregroundStyle(DCColor.textPrimary)
-                    Spacer()
-                    CutMemoCounter(text: extras.memo ?? "")
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                } else {
+                    Text(L10n.s("오늘 운동 한 줄 (선택)"))
+                        .font(DCFont.body)
+                        .foregroundStyle(DCColor.textTertiary)
                 }
-                HStack(alignment: .top, spacing: DCSpacing.s) {
-                    if let memo = extras.memo {
-                        Text(memo)
-                            .font(DCFont.body)
-                            .foregroundStyle(DCColor.textPrimary)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Text(L10n.s("오늘 운동 한 줄 (선택)"))
-                            .font(DCFont.body)
-                            .foregroundStyle(DCColor.textTertiary)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "pencil")
-                        .font(DCFont.bodyStrong)
-                        .foregroundStyle(DCColor.textSecondary)
-                }
+                Spacer(minLength: 0)
+                Image(systemName: "pencil")
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textTertiary)
             }
-            .padding(DCSpacing.m)
+            .padding(.horizontal, DCSpacing.m)
+            .frame(minHeight: DCLayout.compactRowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
-                    .fill(DCColor.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
-                    .strokeBorder(DCColor.line, lineWidth: 1)
+                    .fill(DCColor.cellSurface)
             )
             .contentShape(Rectangle())
         }

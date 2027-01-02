@@ -2,6 +2,9 @@ import SwiftUI
 
 /// 캘린더에서 기록이 있는 날을 누르면 보이는 화면:
 /// 그날의 9:16 컷(스탬프 포함), 종목, 한 줄 메모, Apple 건강 운동 데이터, 스탬프 바꾸기, 9:16 저장/공유, 다시 남기기, 삭제
+///
+/// 1.4: 9:16 미디어가 주인공 — 미리보기를 크게 두고, 메모 · Apple 건강은 한 줄 행으로 줄였다.
+/// 아래에는 [스탬프 바꾸기] · [9:16 저장/공유] 두 버튼만, 다시 남기기 · 삭제는 오른쪽 위 `···` 메뉴(`detail.more`)에 있다.
 struct CutDetailView: View {
     @Environment(CutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -18,6 +21,9 @@ struct CutDetailView: View {
     @State private var busyMessage: String?
     @State private var errorMessage: String?
     @State private var shareOutput: StoryExporter.Output?
+    /// 키보드가 떠 있는 동안(한 줄 메모 고치기)은 아래 고정 버튼을 숨긴다 — 안 그러면 버튼 막대가 키보드 위로 올라와
+    /// 메모 [저장] · [취소] 를 가린다 (PR #35 CI: 메모 저장을 누르니 9:16 저장/공유가 눌림)
+    @State private var isKeyboardVisible = false
 
     /// 스탬프를 바꾸면 저장소의 최신 값을 보여 준다
     private var current: WorkoutCut {
@@ -31,6 +37,9 @@ struct CutDetailView: View {
         )
     }
 
+    /// 키보드가 뜰 때 맞춰 보일 메모 카드 자리
+    private static let memoAnchor = "detail.memoCard"
+
     /// 미리보기 오버레이를 다시 그릴 조건 (스탬프 · 불러온 운동 데이터 · 종목)
     private struct OverlayKey: Equatable {
         let stamps: [StampSelection]
@@ -39,15 +48,18 @@ struct CutDetailView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: DCSpacing.l) {
+                VStack(spacing: DCSpacing.m) {
                     StampCanvas(media: canvasMedia, overlay: overlay, height: DCLayout.detailCanvasHeight)
                         .accessibilityIdentifier("detail.canvas")
 
                     info
+                        .padding(.top, DCSpacing.xs)
                     CutMemoCard(memo: current.memo) { text in
                         try store.updateMemo(text, for: current)
                     }
+                    .id(Self.memoAnchor)
                     CutHealthCard(
                         cut: current,
                         onImport: { candidate in
@@ -57,12 +69,27 @@ struct CutDetailView: View {
                             try store.updateHealthMetrics(nil, for: current)
                         }
                     )
-                    actions
                 }
                 .padding(.horizontal, DCSpacing.screen)
-                .padding(.vertical, DCSpacing.l)
+                .padding(.top, DCSpacing.s)
+                .padding(.bottom, DCSpacing.l)
             }
+            .scrollIndicators(.hidden)
             .background(DCColor.background.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) {
+                if !isKeyboardVisible { actions }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                isKeyboardVisible = true
+                // 메모 입력칸과 그 아래 [취소] · [저장] 이 키보드 위에 다 보이게 메모 카드 아래 끝을 맞춘다
+                withAnimation(.easeOut(duration: 0.25)) {
+                    proxy.scrollTo(Self.memoAnchor, anchor: .bottom)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                isKeyboardVisible = false
+            }
+            }
             .navigationTitle(L10n.monthDay(cut.day))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(DCColor.background, for: .navigationBar)
@@ -70,6 +97,9 @@ struct CutDetailView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.s("닫기")) { dismiss() }
                         .accessibilityIdentifier("detail.close")
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    moreMenu
                 }
             }
             .navigationDestination(isPresented: $showsStampEditor) {
@@ -130,27 +160,54 @@ struct CutDetailView: View {
 
     // MARK: - 정보 · 버튼
 
+    /// 날짜 한 줄 + 종목 · 이번 달 N번째 · 영상 길이를 작은 글자 한 줄로 (배지 · 칩 없이)
     private var info: some View {
-        VStack(alignment: .leading, spacing: DCSpacing.s) {
+        VStack(alignment: .leading, spacing: DCSpacing.xs) {
             Text(StampFormat.dateLine(current.day))
                 .font(DCFont.bodyStrong.monospacedDigit())
+                .tracking(0.6)
                 .foregroundStyle(DCColor.textPrimary)
                 .accessibilityIdentifier("detail.date")
-            HStack(spacing: DCSpacing.s) {
-                DCBadge(text: L10n.f("이번 달 %lld번째", store.countInMonth(upTo: current.day)), filled: false)
+            HStack(spacing: DCSpacing.xs) {
                 if let category = current.category {
-                    DCChip(title: category.title, symbolName: category.symbolName, isSelected: false)
+                    Image(systemName: category.symbolName)
+                        .font(DCFont.caption)
+                        .foregroundStyle(DCColor.accentInk)
+                        .accessibilityHidden(true)
+                    Text(category.title)
+                        .foregroundStyle(DCColor.textPrimary)
+                    separator
                 }
+                Text(L10n.f("이번 달 %lld번째", store.countInMonth(upTo: current.day)))
                 if current.media.kind == .video {
-                    DCBadge(text: L10n.f("%.1f초", current.media.duration), filled: false)
+                    separator
+                    Text(L10n.f("%.1f초", current.media.duration))
                 }
             }
+            .font(DCFont.caption.monospacedDigit())
+            .foregroundStyle(DCColor.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var separator: some View {
+        Text("·")
+            .foregroundStyle(DCColor.textTertiary)
+            .accessibilityHidden(true)
+    }
+
+    /// 아래 고정 버튼 두 개: [스탬프 바꾸기] (보조) · [9:16 저장/공유] (주)
     private var actions: some View {
-        VStack(spacing: DCSpacing.s) {
+        HStack(spacing: DCSpacing.s) {
+            Button {
+                showsStampEditor = true
+            } label: {
+                Label(L10n.s("스탬프 바꾸기"), systemImage: "seal")
+            }
+            .buttonStyle(DCSecondaryButtonStyle(height: DCLayout.primaryButtonHeight))
+            .disabled(editorSource == nil || !store.canSave)
+            .accessibilityIdentifier("detail.editStamp")
+
             Button {
                 Task { await share() }
             } label: {
@@ -159,39 +216,39 @@ struct CutDetailView: View {
             .buttonStyle(DCPrimaryButtonStyle())
             .disabled(editorSource == nil || busyMessage != nil)
             .accessibilityIdentifier("detail.share")
+        }
+        .padding(.horizontal, DCSpacing.screen)
+        .padding(.top, DCSpacing.s)
+        .padding(.bottom, DCSpacing.xs)
+        .background(DCColor.background.ignoresSafeArea(edges: .bottom))
+    }
 
-            HStack(spacing: DCSpacing.s) {
-                Button {
-                    showsStampEditor = true
-                } label: {
-                    Label(L10n.s("스탬프 바꾸기"), systemImage: "seal")
-                }
-                .buttonStyle(DCSecondaryButtonStyle())
-                .disabled(editorSource == nil || !store.canSave)
-                .accessibilityIdentifier("detail.editStamp")
-
-                Button {
-                    onRetake()
-                } label: {
-                    Label(L10n.s("다시 남기기"), systemImage: "arrow.triangle.2.circlepath")
-                }
-                .buttonStyle(DCSecondaryButtonStyle())
-                .disabled(!store.canSave)
-                .accessibilityIdentifier("detail.retake")
+    /// 오른쪽 위 `···`: 이 날 다시 남기기 · 삭제 (자주 쓰지 않는 동작)
+    private var moreMenu: some View {
+        Menu {
+            Button {
+                onRetake()
+            } label: {
+                Label(L10n.s("다시 남기기"), systemImage: "arrow.triangle.2.circlepath")
             }
+            .disabled(!store.canSave)
+            .accessibilityIdentifier("detail.retake")
 
             Button(role: .destructive) {
                 confirmsDelete = true
             } label: {
-                Text(L10n.s("삭제"))
-                    .font(DCFont.bodyStrong)
-                    .foregroundStyle(DCColor.warning)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
+                Label(L10n.s("삭제"), systemImage: "trash")
             }
             .disabled(!store.canSave)
             .accessibilityIdentifier("detail.delete")
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(DCFont.bodyStrong)
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
         }
+        .accessibilityLabel(L10n.s("더 보기"))
+        .accessibilityIdentifier("detail.more")
     }
 
     // MARK: - 미디어

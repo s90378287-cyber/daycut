@@ -51,9 +51,14 @@ struct RecapView: View {
         )
     }
 
-    private var items: [StoryExporter.RecapItem] {
+    /// 이 기간의 컷 (날짜순)
+    private var periodCuts: [WorkoutCut] {
         let cuts = period.month.map { store.cuts(in: $0) } ?? store.cuts.filter { period.contains($0.day) }
-        return StoryExporter.recapItems(for: cuts) { store.fileURL($0) }
+        return cuts.sorted { $0.day < $1.day }
+    }
+
+    private var items: [StoryExporter.RecapItem] {
+        StoryExporter.recapItems(for: periodCuts) { store.fileURL($0) }
     }
 
     var body: some View {
@@ -158,9 +163,15 @@ struct RecapView: View {
                     .minimumScaleFactor(0.5)
                     .accessibilityIdentifier("recap.period")
             }
+            // 1.4: 배지 두 개 대신 작은 인라인 글자 한 줄
             HStack(spacing: DCSpacing.s) {
-                DCBadge(text: count == 1 ? "1 CUT" : "\(count) CUTS")
-                DCBadge(text: L10n.f("약 %.0f초 · 9:16", seconds.rounded(.up)), filled: false)
+                Text(count == 1 ? "1 CUT" : "\(count) CUTS")
+                    .font(DCFont.label)
+                    .tracking(0.8)
+                    .foregroundStyle(count == 0 ? DCColor.textTertiary : DCColor.accentInk)
+                Text(L10n.f("약 %.0f초 · 9:16", seconds.rounded(.up)))
+                    .font(DCFont.label)
+                    .foregroundStyle(DCColor.textSecondary)
             }
             if let month = period.month {
                 if month == CutMonth.current() {
@@ -193,7 +204,7 @@ struct RecapView: View {
                 if let player {
                     VideoPlayer(player: player.player)
                         .accessibilityIdentifier("recap.player")
-                } else {
+                } else if collageCuts.isEmpty {
                     VStack(spacing: DCSpacing.s) {
                         Image(systemName: "film.stack")
                             .font(.system(size: 30, weight: .light))
@@ -202,9 +213,20 @@ struct RecapView: View {
                             .multilineTextAlignment(.center)
                     }
                     .foregroundStyle(DCColor.textTertiary)
+                } else {
+                    RecapCollagePreview(
+                        thumbnailURLs: collageCuts.compactMap { store.fileURL($0.media.thumbnailPath) },
+                        cutCount: items.count,
+                        seconds: StoryExporter.estimatedSeconds(items, settings: settings)
+                    )
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous))
+    }
+
+    /// 만들기 전 미리보기 콜라주에 쓸 컷: 가장 최근 4컷 (날짜순)
+    private var collageCuts: [WorkoutCut] {
+        Array(periodCuts.suffix(4))
     }
 
     // MARK: - 버튼
