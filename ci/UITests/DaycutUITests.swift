@@ -846,7 +846,12 @@ final class DaycutUITests: XCTestCase {
         func hittableSoon(_ seconds: Double) -> Bool {
             let end = Date().addingTimeInterval(seconds)
             repeat {
-                if icon.isHittable { return true }
+                // 움직이는 중에는 아이콘 자리가 비어 isHittable 이 오류로 남는다(PR #43: "Activation point invalid")
+                // → 화면 안에 자리가 잡혔을 때만 묻는다
+                let frame = icon.exists ? icon.frame : .zero
+                if !frame.isEmpty, springboard.frame.contains(CGPoint(x: frame.midX, y: frame.midY)), icon.isHittable {
+                    return true
+                }
                 usleep(500_000)
             } while Date() < end
             return false

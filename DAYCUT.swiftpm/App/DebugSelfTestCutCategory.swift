@@ -40,16 +40,16 @@ extension DebugSelfTest {
             func context(_ category: WorkoutCategory?) -> StampContext {
                 StampContext(day: day, countInMonth: 1, category: category)
             }
+            // (날짜 + 종목 배지는 칸 크기가 정해져 있어 크기는 같다 — 그린 픽셀로 비교한다, PR #43 첫 실행)
             let size = CGSize(width: 360, height: 640)
-            guard let gymBlock = StampRenderer.block(for: stamps[0], context: context(.gym), scale: 1),
-                  let tennisBlock = StampRenderer.block(for: stamps[0], context: context(changed.category), scale: 1)
-            else { return "date+sport block missing" }
-            guard gymBlock.size.width != tennisBlock.size.width else {
-                return "date+sport stamp did not follow the new category (\(gymBlock.size) vs \(tennisBlock.size))"
+            guard StampRenderer.block(for: stamps[0], context: context(changed.category), scale: 1) != nil else {
+                return "date+sport block missing"
             }
-            let gymOverlay = StampRenderer.overlayImage(stamps, context: context(.gym), canvasSize: size).pngData()
-            let tennisOverlay = StampRenderer.overlayImage(stamps, context: context(changed.category), canvasSize: size).pngData()
-            guard gymOverlay != nil, gymOverlay != tennisOverlay else { return "overlay not redrawn for new category" }
+            let gymOverlay = StampRenderer.overlayImage([stamps[0]], context: context(.gym), canvasSize: size).pngData()
+            let tennisOverlay = StampRenderer.overlayImage([stamps[0]], context: context(changed.category), canvasSize: size).pngData()
+            guard gymOverlay != nil, gymOverlay != tennisOverlay else {
+                return "date+sport stamp did not follow the new category"
+            }
 
             // 4) nil → 종목 빼기 (날짜 + 종목 스탬프는 종목 없음 = WORKOUT 로 그려진다)
             try reopened.updateCategory(nil, for: changed)

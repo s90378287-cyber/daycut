@@ -234,19 +234,12 @@ extension DebugSelfTest {
         )
         guard let audioFormat else { throw VideoWriteError(description: "audio format") }
 
-        func waitReady(_ input: AVAssetWriterInput) async throws {
-            var waited = 0
-            while !input.isReadyForMoreMediaData {
-                waited += 1
-                guard waited < 2_000 else { throw VideoWriteError(description: "writer input stuck") }
-                try await Task.sleep(nanoseconds: 5_000_000)
-            }
-        }
-
+        // 영상 · 소리를 각자 받을 수 있을 때 넣는다. 한쪽만 기다리면 writer 가 다른 쪽을 기다려 멈춘다
+        // (PR #43 첫 실행: "writer input stuck"). 둘 다 받을 수 없을 때만 잠깐 쉰다.
         let fps = 30
         let samplesPerFrame = sampleRate / fps
-        for frame in 0..<(seconds * fps) {
-            try await waitReady(video)
+        let frameCount = seconds * fps
+        func appendVideoFrame(_ frame: Int) throws {
             guard let pool = adaptor.pixelBufferPool else { throw VideoWriteError(description: "no pixel buffer pool") }
             var buffer: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
@@ -262,9 +255,10 @@ extension DebugSelfTest {
             guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(fps))) else {
                 throw writer.error ?? VideoWriteError(description: "append frame \(frame)")
             }
+        }
 
-            // 같은 길이만큼 조용한 소리
-            try await waitReady(audio)
+        // 영상 한 장 길이만큼 조용한 소리
+        func appendAudioChunk(_ frame: Int) throws {
             let bytes = samplesPerFrame * 2
             var block: CMBlockBuffer?
             CMBlockBufferCreateWithMemoryBlock(
@@ -283,8 +277,34 @@ extension DebugSelfTest {
                 throw writer.error ?? VideoWriteError(description: "append audio \(frame)")
             }
         }
-        video.markAsFinished()
-        audio.markAsFinished()
+        var nextVideo = 0
+        var nextAudio = 0
+        var idle = 0
+        while nextVideo < frameCount || nextAudio < frameCount {
+            var progressed = false
+            if nextVideo < frameCount, video.isReadyForMoreMediaData {
+                try appendVideoFrame(nextVideo)
+                nextVideo += 1
+                progressed = true
+                if nextVideo == frameCount { video.markAsFinished() }
+            }
+            if nextAudio < frameCount, audio.isReadyForMoreMediaData {
+                try appendAudioChunk(nextAudio)
+                nextAudio += 1
+                progressed = true
+                if nextAudio == frameCount { audio.markAsFinished() }
+            }
+            if progressed {
+                idle = 0
+            } else {
+                idle += 1
+                guard idle < 4_000, writer.status == .writing else {
+                    throw writer.error ?? VideoWriteError(description: "writer input stuck (video \(nextVideo), audio \(nextAudio))")
+                }
+                try await Task.sleep(nanoseconds: 5_000_000)
+            }
+        }
+
         await writer.finishWriting()
         guard writer.status == .completed else {
             throw writer.error ?? VideoWriteError(description: "finishWriting status \(writer.status.rawValue)")
