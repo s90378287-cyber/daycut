@@ -184,7 +184,8 @@ extension WorkoutCategory {
         case .running: self = .running
         case .tennis: self = .tennis
         case .yoga: self = .yoga
-        case .pilates, .barre: self = .pilates
+        case .pilates: self = .pilates
+        case .barre: self = .ballet
         case .cycling: self = .cycling
         case .hiking: self = .hiking
         case .swimming: self = .swimming
