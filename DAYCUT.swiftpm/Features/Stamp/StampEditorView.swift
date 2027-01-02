@@ -27,7 +27,7 @@ struct StampEditorView: View {
     /// 편집을 시작할 때의 메모 · 운동 데이터 (이것과 다르면 바뀐 내용이 있다)
     @State private var baselineExtras: CutExtras
     @State private var selectedID: UUID?
-    @State private var group: StampPreset.Group
+    @State private var tab: StampEditorTab
     @State private var player: TrimLoopPlayer?
     @State private var busyMessage: String?
     @State private var errorMessage: String?
@@ -62,7 +62,8 @@ struct StampEditorView: View {
         _extras = State(initialValue: initialExtras)
         _baselineExtras = State(initialValue: initialExtras.cleaned)
         _selectedID = State(initialValue: resolved.last?.id)
-        _group = State(initialValue: resolved.last.flatMap { StampPreset.preset(id: $0.presetID)?.group } ?? .english)
+        // 마지막 스탬프의 탭으로 시작 (종목 스티커 → 날짜 탭). 스탬프가 없거나 프레임뿐이면 문구 탭
+        _tab = State(initialValue: resolved.last.flatMap { StampPreset.preset(id: $0.presetID) }.flatMap { StampEditorTab(group: $0.group) } ?? .phrase)
     }
 
     var body: some View {
@@ -82,7 +83,7 @@ struct StampEditorView: View {
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: DCSpacing.l) {
-                            StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: editingContext)
+                            StampControls(stamps: $stamps, selectedID: $selectedID, tab: $tab, context: editingContext)
                             StampEditorExtras(extras: $extras, day: context.day, referenceTime: context.time)
                         }
                         .padding(.horizontal, DCSpacing.screen)

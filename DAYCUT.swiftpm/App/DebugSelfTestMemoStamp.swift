@@ -47,10 +47,11 @@ extension DebugSelfTest {
             return "memo presets model"
         }
         guard StampPreset.Group.memo.rawValue == "memo",
-              StampPreset.Group.tabs.firstIndex(of: .memo) == StampPreset.Group.tabs.firstIndex(of: .metrics).map({ $0 + 1 }),
+              StampEditorTab.allCases.firstIndex(of: .memo) == StampEditorTab.allCases.firstIndex(of: .metrics).map({ $0 + 1 }),
+              StampEditorTab(group: .memo) == .memo,
               StampPreset.listed(in: .memo, selectedID: nil, category: nil).map(\.id) == ids,
               ids.allSatisfy({ StampPreset.preset(id: $0) != nil })
-        else { return "memo tab \(StampPreset.Group.tabs.map(\.rawValue))" }
+        else { return "memo tab \(StampEditorTab.allCases.map(\.rawValue))" }
 
         // MARK: 글자 — 메모가 있으면 메모(80자까지), 공백뿐이면 없음
         let long = WorkoutCut.cleanedMemo(memoLongSample) ?? ""

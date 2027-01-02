@@ -112,8 +112,26 @@ enum DebugSelfTest {
         let ids = StampPreset.all.map(\.id)
         guard Set(ids).count == ids.count else { return "duplicate preset id" }
         guard StampPreset.korean.count == 10, StampPreset.english.count == 10 else { return "preset counts" }
-        // 편집기 탭 7개: 스티커(그래픽) · 종목 · 날짜 · 운동 기록(1.3) · 메모(1.3) · 한글 · ENGLISH (프레임은 탭이 아니라 맨 위 프레임 줄)
-        guard StampPreset.Group.tabs.map(\.title) == ["스티커", "종목", "날짜", "운동 기록", "메모", "한글", "ENGLISH"] else { return "tab titles" }
+        // 편집기 탭 5개 한 줄: 날짜 · 문구(ENGLISH + 한글) · 운동 기록 · 메모 · 스티커 (종목 스티커는 탭에 없음, 프레임은 맨 위 프레임 줄)
+        guard StampEditorTab.allCases.map(\.title) == ["날짜", "문구", "운동 기록", "메모", "스티커"] else { return "tab titles" }
+        guard StampEditorTab.allCases.map(\.rawValue) == ["dateSport", "phrase", "metrics", "memo", "sticker"] else { return "tab ids" }
+        // 문구 탭 = ENGLISH 목록 다음 한글 목록 (영문 → 한글), 직접 쓰기는 두 묶음 그대로
+        let phrase = StampEditorTab.phrase.presets(selectedID: nil, category: nil).map(\.id)
+        let englishListed = StampPreset.listed(in: .english, selectedID: nil, category: nil).map(\.id)
+        let koreanListed = StampPreset.listed(in: .korean, selectedID: nil, category: nil).map(\.id)
+        guard phrase == englishListed + koreanListed, phrase.first == "en.done", phrase.contains("ko.ounwan"),
+              StampPreset.preset(id: "en.stillMoving")?.allowsCustomText == true, StampPreset.preset(id: "ko.todayCut")?.allowsCustomText == true
+        else { return "phrase tab \(phrase)" }
+        // 묶음 → 탭: 종목 스티커는 날짜 탭으로 열고(빈 화면 없이), 프레임은 탭 없음. 탭에 없는 묶음은 종목 · 프레임뿐
+        guard StampEditorTab(group: .sport) == .dateSport, StampEditorTab(group: .frame) == nil,
+              StampEditorTab(group: .english) == .phrase, StampEditorTab(group: .korean) == .phrase,
+              Set(StampEditorTab.allCases.flatMap(\.groups)) == Set(StampPreset.Group.allCases).subtracting([.sport, .frame])
+        else { return "tab for group" }
+        // 종목 스티커는 탭에서만 빠지고 프리셋 · 읽기 · 그리기는 그대로 (이미 붙인 컷)
+        guard let gym = StampPreset.preset(id: "sp.gym"), gym.group == .sport, !gym.allowsCustomText,
+              StampRenderer.block(for: StampSelection(presetID: "sp.gym", tone: .white, position: .topLeading),
+                                  context: StampContext(day: CutDay(year: 2026, month: 12, day: 3), countInMonth: 1, category: .gym), scale: 1) != nil
+        else { return "sport sticker should still render" }
         for group in StampPreset.Group.allCases where StampPreset.listed(in: group, selectedID: nil, category: nil).isEmpty {
             return "empty tab \(group.rawValue)"
         }
