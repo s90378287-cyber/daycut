@@ -5,7 +5,7 @@ import XCTest
 /// - testA: 빈 홈 (이번 달 제목 · 0 CUTS · 빈 안내 · 컷이 없으면 결산 배너 비활성) + 달 이동
 /// - testB: 기록 추가 화면 열기 · 종목 선택 · 닫기 (아직 고른 사진이 없으면 [다음] 비활성)
 /// - testC1 · C2 · C3: 사진첩에서 고르기 → [다음] → 스탬프 편집 (새 컷은 스탬프 없이 시작). 셋 다 앱을 새로 켜서 시작하고, 실패하면 그 테스트만 다시 돈다.
-///   - C1: 스탬프(done · no zero day 색 · 위치 · 직접 쓴 문구 · 상단 고정 · 끌기 · 핀치 · 회전 · 기분 스티커) + 한 줄 메모 → 저장 →
+///   - C1: 스탬프(done · no zero day 색 · 위치 · 직접 쓴 문구 · 상단 고정 · 끌기 · 핀치 · 회전 · 날짜) + 한 줄 메모 → 저장 →
 ///         캘린더 · 연속 기록 → 앱 재시작 후 유지 → 상세(스탬프 · 메모 그대로, 메모 고치기) → 삭제
 ///   - C2: 스탬프 편집 둘러보기 (날짜 붙이기 · 바꾸기 · 지우기 → 빈 상태, 운동 기록 · 메모 탭, 스와이프 뒤로가기 막힘 · 나가기 확인,
 ///         한글 · 스티커 · 종목 · 포인트 색 · 날짜 · 붙인 스탬프 칩 · × 삭제 · 프레임) → 저장하지 않고 나가기 → 기록이 생기지 않음
@@ -117,7 +117,7 @@ final class DaycutUITests: XCTestCase {
     // MARK: - C1 사진 기록 저장 · 재시작 유지 · 상세 · 삭제
 
     /// 사진 고르기 → 새 컷은 빈 상태(기본 날짜 스탬프 없음) → done · no zero day(블랙 · 오른쪽 위 · 직접 쓴 문구 LEG DAY · 상단 고정 ·
-    /// 끌어 옮기기 · 핀치 · 회전) · 기분 스티커 → 스탬프 화면 한 줄 메모(입력 시트) → 저장 → 캘린더 · 연속 기록 →
+    /// 끌어 옮기기 · 핀치 · 회전) · 날짜 스탬프 → 스탬프 화면 한 줄 메모(입력 시트) → 저장 → 캘린더 · 연속 기록 →
     /// 앱 재시작 후 유지 → 상세(종목 · 공유 · Apple 건강 버튼) → 스탬프 다시 열기(3개 · 자리 · 문구 · 색 · 고정 · 메모 그대로) →
     /// 상세 메모 고치기 → 삭제
     func testC1PhotoSaveRelaunchDetailDelete() throws {
@@ -185,14 +185,16 @@ final class DaycutUITests: XCTestCase {
         print("[uitest] pinched and rotated: \(movedValue)")
         shot("stamp-moved")
 
-        // 스티커 탭: 기분 스티커(놀람)를 세 번째로 붙인다 (종목 스티커 탭은 1.4 에서 빠짐)
-        tapControl(element("stamp.group.sticker"))
-        let shock = element("stamp.preset.st.shock")
-        XCTAssertTrue(shock.waitForExistence(timeout: 10), "스티커 목록이 없어요")
-        tapControl(shock)
-        XCTAssertTrue(waitFor { shock.isSelected }, "기분 스티커가 선택되지 않았어요")
-        XCTAssertTrue(element("stamp.item.2").waitForExistence(timeout: 15), "세 번째 스탬프(기분 스티커)가 붙지 않았어요")
-        XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "스티커를 붙였는데 no zero day 가 바뀌었어요")
+        // 날짜 탭: 날짜만 스탬프를 세 번째로 붙인다 (종목 스티커 탭은 빠짐).
+        // 격자(스티커) 탭이 아닌 한 줄 탭을 마지막으로 남겨야, 다시 연 편집기(마지막 스탬프의 탭으로 시작)에서
+        // 고르기 칸을 끌 때 격자 칸이 눌려 스탬프가 더 붙지 않는다 (PR #40 첫 실행: 기분 스티커 → 다시 열었더니 14개)
+        tapControl(element("stamp.group.dateSport"))
+        let dateOnly = element("stamp.preset.date.only")
+        XCTAssertTrue(dateOnly.waitForExistence(timeout: 10), "날짜 탭에 날짜만 스탬프가 없어요")
+        tapControl(dateOnly)
+        XCTAssertTrue(waitFor { dateOnly.isSelected }, "날짜만 스탬프가 선택되지 않았어요")
+        XCTAssertTrue(element("stamp.item.2").waitForExistence(timeout: 15), "세 번째 스탬프(날짜)가 붙지 않았어요")
+        XCTAssertEqual(element("stamp.item.1").value as? String, movedValue, "날짜 스탬프를 붙였는데 no zero day 가 바뀌었어요")
 
         // 한 줄 메모: 스탬프 화면의 메모 카드를 누르면 입력 시트가 뜬다 → [완료] 후 [저장] 하면 스탬프와 함께 저장된다 (상세에서 확인)
         let editorMemo = element("stamp.memo")
