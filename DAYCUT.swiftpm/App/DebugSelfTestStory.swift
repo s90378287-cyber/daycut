@@ -17,9 +17,9 @@ extension DebugSelfTest {
         p.r < 90 && p.g > 110 && p.b > 130
     }
 
-    /// 1080×1920 워터마크 자리 (그림자 · 글자 끝 여유 포함)
+    /// 1080×1920 워터마크 자리 (캡슐 + 캡슐 그림자 번짐 여유 포함)
     private static var watermarkArea: CGRect {
-        StampRenderer.watermarkRect(canvasSize: canvas).insetBy(dx: -14, dy: -14)
+        StampRenderer.watermarkCapsuleRect(canvasSize: canvas).insetBy(dx: -24, dy: -24)
     }
 
     /// 워터마크 필름 프레임의 라임(#D6FF00)
@@ -42,6 +42,14 @@ extension DebugSelfTest {
         guard rect.minX > 760, rect.width > 120, rect.width < 300, rect.height >= 20, rect.height <= 30 else {
             return "watermark rect \(rect)"
         }
+        // 가독성: 38pt 흰색 100% 글자 + 아이콘 · 글자를 감싸는 반투명 다크 캡슐(가로 20 · 세로 12 여백, 캔버스 안)
+        let capsule = StampRenderer.watermarkCapsuleRect(canvasSize: canvas)
+        guard W.fontSize == 38, W.textColor == .white,
+              abs(capsule.minX - (rect.minX - W.capsulePadding.width)) < 0.5, abs(capsule.maxX - (rect.maxX + W.capsulePadding.width)) < 0.5,
+              abs(capsule.minY - (rect.minY - W.capsulePadding.height)) < 0.5, abs(capsule.maxY - (rect.maxY + W.capsulePadding.height)) < 0.5,
+              capsule.maxX < 1080 - 24, capsule.maxY < 1920 - 24,
+              StampRenderer.watermarkLayout().capsuleRadius <= capsule.height / 2
+        else { return "watermark capsule \(capsule) around \(rect)" }
         // 아이콘 비율: 높이는 "DAYCUT" 대문자 높이에 맞추고(±4) 가로가 조금 넓다. 아이콘 가운데 = 글자 가운데
         let layout = StampRenderer.watermarkLayout()
         guard W.iconSize.width >= 34, W.iconSize.width <= 38, W.iconSize.height >= 24, W.iconSize.height <= 26,
@@ -83,6 +91,11 @@ extension DebugSelfTest {
             .flatMap({ SelfTestPixels($0) })
         else { return "watermark-only overlay missing" }
         guard only.containsNearWhite(in: watermarkArea) else { return "watermark text/body missing" }
+        // 캡슐 바탕: 아이콘 · 글자가 없는 왼쪽 끝 안쪽은 반투명 어두운 색 (불투명 아님)
+        let capsuleProbe = only.pixel(Int(capsule.minX + 10), Int(capsule.midY))
+        guard capsuleProbe.a > 100, capsuleProbe.a < 215, capsuleProbe.r < 40, capsuleProbe.g < 40, capsuleProbe.b < 40 else {
+            return "watermark capsule fill \(capsuleProbe)"
+        }
         guard only.contains(in: watermarkArea, where: isLime) else { return "watermark lime frame missing" }
         guard only.containsOpaqueDark(in: watermarkArea) || only.contains(in: watermarkArea, where: { $0.a > 200 && $0.r < 60 && $0.g < 60 })
         else { return "watermark sprocket/play mark missing" }
