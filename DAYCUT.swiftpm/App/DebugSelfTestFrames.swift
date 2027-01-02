@@ -39,7 +39,8 @@ extension DebugSelfTest {
         }
         guard StampPreset.frames.allSatisfy({ $0.group == .frame && $0.frame != nil }) else { return "frame presets not frame" }
         guard !FeatureFlags.proStampLock else { return "pro lock should be off until StoreKit" }
-        guard !StampPreset.Group.tabs.contains(.frame), StampPreset.Group.tabs.count == 7 else { return "frame should not be a tab" }
+        guard StampEditorTab(group: .frame) == nil, !StampEditorTab.allCases.flatMap(\.groups).contains(.frame), StampEditorTab.allCases.count == 5
+        else { return "frame should not be a tab" }
         guard StampFrame(presetID: "frame.retroFilm") == .retroFilm, StampFrame(presetID: "en.done") == nil,
               StampFrame(presetID: "frame.unknown") == nil
         else { return "frame preset id parsing" }

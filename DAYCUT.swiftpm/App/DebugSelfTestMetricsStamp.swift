@@ -44,8 +44,8 @@ extension DebugSelfTest {
             return "metrics presets model"
         }
         guard StampPreset.Group.metrics.rawValue == "metrics",
-              StampPreset.Group.tabs == [.sticker, .sport, .dateSport, .metrics, .memo, .korean, .english]
-        else { return "metrics tab order \(StampPreset.Group.tabs.map(\.rawValue))" }
+              StampEditorTab.allCases == [.dateSport, .phrase, .metrics, .memo, .sticker], StampEditorTab(group: .metrics) == .metrics
+        else { return "metrics tab order \(StampEditorTab.allCases.map(\.rawValue))" }
         guard StampPreset.listed(in: .metrics, selectedID: nil, category: nil).map(\.id) == ids else { return "metrics listed" }
 
         // MARK: 글자 형식 (화면 언어와 상관없이 영문 대문자)
