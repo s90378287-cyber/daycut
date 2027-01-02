@@ -22,7 +22,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 150
+    timeout-minutes: 210
     defaults:
       run:
         working-directory: DAYCUT.swiftpm
@@ -181,7 +181,7 @@ jobs:
 
       - name: Automated tap-through test (UI test)
         id: uitest
-        timeout-minutes: 110
+        timeout-minutes: 170
         working-directory: ${{ github.workspace }}
         run: |
           # XcodeGen: Homebrew 는 Intel 러너용 미리 빌드한 병(bottle)이 없어 소스에서 빌드하다 가끔 실패한다 →
@@ -216,7 +216,6 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd-ui" \
             -resultBundlePath "$RUNNER_TEMP/UITests.xcresult" \
-            -retry-tests-on-failure -test-iterations 2 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/uitest.log" \
             | grep -E "Test Case|error:|XCTAssert|\*\* TEST|\*\* BUILD" || true
           echo "Swift files compiled for UI test app: $(grep -cE '^SwiftCompile .*DAYCUT\.swiftpm/.*\.swift' "$RUNNER_TEMP/uitest.log" || true)"
