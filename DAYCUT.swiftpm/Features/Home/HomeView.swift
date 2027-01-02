@@ -27,22 +27,51 @@ struct HomeView: View {
     /// 컷이 있는 날 (연속 기록 · 알림 예약)
     private var recordedDays: Set<CutDay> { Set(store.cuts.map(\.day)) }
 
+    // MARK: - 달 이동 (화살표 · 스와이프 공용)
+
+    /// 이전 달로
+    private func showPreviousMonth() {
+        month = month.adding(months: -1)
+    }
+
+    /// 다음 달로 — 이번 달보다 뒤로는 가지 않는다. 옮겼으면 true
+    @discardableResult
+    private func showNextMonth() -> Bool {
+        guard month < CutMonth.current() else { return false }
+        month = month.adding(months: 1)
+        return true
+    }
+
+    /// 달력 좌우 스와이프: 가로로 50pt 이상, 세로보다 1.5배 넘게 밀었을 때만.
+    /// 오른쪽 = 이전 달, 왼쪽 = 다음 달(이번 달까지만). 실제로 옮길 때만 짧은 애니메이션 + 가벼운 햅틱
+    private func handleCalendarSwipe(_ value: DragGesture.Value) {
+        let dx = value.translation.width
+        let dy = value.translation.height
+        guard abs(dx) >= 50, abs(dx) > abs(dy) * 1.5 else { return }
+        if dx > 0 {
+            withAnimation(.easeInOut(duration: 0.2)) { showPreviousMonth() }
+        } else {
+            guard month < CutMonth.current() else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { showNextMonth() }
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
     var body: some View {
         let monthCuts = store.cuts(in: month)
 
         ScrollView {
-            VStack(alignment: .leading, spacing: DCSpacing.l) {
+            VStack(alignment: .leading, spacing: DCSpacing.m) {
                 MonthHeader(
                     month: month,
                     cutCount: monthCuts.count,
+                    streak: StreakCalculator.summary(days: recordedDays, today: CutDay.today()),
                     canGoForward: month < CutMonth.current(),
-                    onPrevious: { month = month.adding(months: -1) },
-                    onNext: { month = month.adding(months: 1) },
+                    onPrevious: { showPreviousMonth() },
+                    onNext: { showNextMonth() },
                     onTheme: { isThemeOpen = true },
                     onSettings: { isSettingsOpen = true }
                 )
-
-                StreakBadge(summary: StreakCalculator.summary(days: recordedDays, today: CutDay.today()))
 
                 if let problem = store.storageProblem {
                     StorageProblemCard(message: problem)
@@ -55,6 +84,11 @@ struct HomeView: View {
                         addTarget = day
                     }
                 }
+                // 좌우로 밀어 이전/다음 달 — 세로 스크롤 · 날짜 칸 누르기와 함께 쓰이도록 simultaneousGesture
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 20)
+                        .onEnded(handleCalendarSwipe)
+                )
 
                 if monthCuts.isEmpty {
                     EmptyMonthHint(isCurrentMonth: month == CutMonth.current())
@@ -65,8 +99,8 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, DCSpacing.screen)
-            .padding(.top, DCSpacing.s)
-            .padding(.bottom, DCSpacing.xl)
+            .padding(.top, DCSpacing.xs)
+            .padding(.bottom, DCSpacing.l)
         }
         .scrollIndicators(.hidden)
         .background(DCColor.background.ignoresSafeArea())
@@ -80,8 +114,8 @@ struct HomeView: View {
             .disabled(!store.canSave)
             .accessibilityIdentifier("home.addCutButton")
             .padding(.horizontal, DCSpacing.screen)
-            .padding(.top, DCSpacing.s)
-            .padding(.bottom, DCSpacing.s)
+            .padding(.top, DCSpacing.xs)
+            .padding(.bottom, DCSpacing.xs)
             .background(DCColor.background.ignoresSafeArea(edges: .bottom))
         }
         .fullScreenCover(item: $addTarget) { day in
@@ -212,10 +246,12 @@ extension HomeView {
     }
 }
 
-/// 상단: 워드마크, 연/월 이동, 이번 달 컷 수 배지
+/// 상단 (1.4): 왼쪽 `DAYCUT.` 워드마크 · 오른쪽 테마 · 설정 아이콘만 한 줄,
+/// 그 아래 연/월 이동 줄 오른쪽에 연속 기록 · 이번 달 컷 수를 작은 인라인 글자로 (큰 배지 · 전체 폭 바 없이)
 private struct MonthHeader: View {
     let month: CutMonth
     let cutCount: Int
+    let streak: StreakSummary
     let canGoForward: Bool
     let onPrevious: () -> Void
     let onNext: () -> Void
@@ -223,44 +259,26 @@ private struct MonthHeader: View {
     let onSettings: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DCSpacing.s) {
-            HStack {
+        VStack(alignment: .leading, spacing: DCSpacing.xs) {
+            HStack(spacing: DCSpacing.xxs) {
                 Text("DAYCUT.")
                     .font(DCFont.wordmark)
                     .tracking(1.2)
                     .foregroundStyle(DCColor.textPrimary)
                 Spacer()
-                Text("RECORD DAILY. RELIVE MONTHLY.")
-                    .font(DCFont.caption)
-                    .tracking(0.8)
-                    .foregroundStyle(DCColor.textTertiary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Button(action: onTheme) {
-                    Image(systemName: "paintpalette.fill")
-                        .font(DCFont.bodyStrong)
-                        .foregroundStyle(DCColor.accentInk)
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(DCColor.surface))
-                }
-                .accessibilityLabel(L10n.s("테마 바꾸기"))
-                .accessibilityIdentifier("home.theme")
-                Button(action: onSettings) {
-                    Image(systemName: "gearshape.fill")
-                        .font(DCFont.bodyStrong)
-                        .foregroundStyle(DCColor.accentInk)
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(DCColor.surface))
-                }
-                .accessibilityLabel(L10n.s("설정"))
-                .accessibilityIdentifier("home.settings")
+                iconButton("paintpalette", action: onTheme)
+                    .accessibilityLabel(L10n.s("테마 바꾸기"))
+                    .accessibilityIdentifier("home.theme")
+                iconButton("gearshape", action: onSettings)
+                    .accessibilityLabel(L10n.s("설정"))
+                    .accessibilityIdentifier("home.settings")
             }
 
-            HStack(alignment: .center, spacing: DCSpacing.s) {
+            HStack(alignment: .center, spacing: DCSpacing.xxs) {
                 Button(action: onPrevious) {
                     Image(systemName: "chevron.left")
                         .font(DCFont.bodyStrong)
-                        .frame(width: 32, height: 32)
+                        .frame(width: 28, height: 36)
                 }
                 .accessibilityLabel(L10n.s("이전 달"))
                 .accessibilityIdentifier("home.previousMonth")
@@ -268,51 +286,72 @@ private struct MonthHeader: View {
                 Text(month.title)
                     .font(DCFont.monthTitle)
                     .foregroundStyle(DCColor.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .accessibilityValue(L10n.monthYear(month))
                     .accessibilityIdentifier("home.monthTitle")
 
                 Button(action: onNext) {
                     Image(systemName: "chevron.right")
                         .font(DCFont.bodyStrong)
-                        .frame(width: 32, height: 32)
+                        .frame(width: 28, height: 36)
                 }
                 .disabled(!canGoForward)
                 .accessibilityLabel(L10n.s("다음 달"))
                 .accessibilityIdentifier("home.nextMonth")
 
-                Spacer()
+                Spacer(minLength: DCSpacing.s)
 
-                DCBadge(text: cutCount == 1 ? "1 CUT" : "\(cutCount) CUTS")
-                    .accessibilityIdentifier("home.cutCount")
+                HStack(spacing: DCSpacing.s) {
+                    StreakInline(summary: streak)
+                    Text(cutCount == 1 ? "1 CUT" : "\(cutCount) CUTS")
+                        .font(DCFont.label)
+                        .tracking(0.8)
+                        .foregroundStyle(cutCount == 0 ? DCColor.textTertiary : DCColor.accentInk)
+                        .accessibilityIdentifier("home.cutCount")
+                }
+                .fixedSize()
             }
             .foregroundStyle(DCColor.textPrimary)
         }
     }
+
+    /// 테두리 · 바탕 없는 작은 아이콘 버튼 (누르는 자리는 36pt)
+    private func iconButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(DCColor.textSecondary)
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+        }
+    }
 }
 
-/// 연속 기록 배지: "12일 연속" (가장 긴 기록이 더 길면 함께). 0이면 숨긴다.
-private struct StreakBadge: View {
+/// 연속 기록 인라인 표시: 불꽃 + "12일" (가장 긴 기록이 더 길면 흐리게 "최고 20일"). 0이면 숨긴다.
+/// 읽어 주는 이름은 예전 배지와 같은 "12일 연속" (UI 테스트 · VoiceOver).
+private struct StreakInline: View {
     let summary: StreakSummary
 
     var body: some View {
         if summary.current > 0 {
-            HStack(spacing: DCSpacing.s) {
+            HStack(spacing: DCSpacing.xxs) {
                 Image(systemName: "flame.fill")
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(DCColor.accentInk)
-                Text(L10n.f("%lld일 연속", summary.current))
-                    .font(DCFont.bodyStrong.monospacedDigit())
+                Text(L10n.f("%lld일", summary.current))
+                    .font(DCFont.label)
                     .foregroundStyle(DCColor.textPrimary)
                 if summary.longest > summary.current {
                     Text(L10n.f("최고 %lld일", summary.longest))
-                        .font(DCFont.caption.monospacedDigit())
-                        .foregroundStyle(DCColor.textSecondary)
+                        .font(DCFont.label)
+                        .foregroundStyle(DCColor.textTertiary)
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, DCSpacing.m)
-            .padding(.vertical, DCSpacing.s)
-            .background(Capsule().fill(DCColor.surface))
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary.longest > summary.current
+                ? L10n.f("%lld일 연속", summary.current) + ", " + L10n.f("최고 %lld일", summary.longest)
+                : L10n.f("%lld일 연속", summary.current))
             .accessibilityIdentifier("home.streak")
         }
     }

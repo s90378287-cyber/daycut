@@ -3,6 +3,8 @@ import SwiftUI
 /// Apple 건강 카드 (1.2, 선택). 컷 상세와 스탬프 편집기가 함께 쓴다.
 ///
 /// - 불러온 값이 있으면 "1시간 30분 · 612 kcal · 평균 148 BPM" 한 줄을 보여 준다.
+/// - 1.4: 큰 카드 대신 한 줄 행 — 값이 없으면 행 전체가 [Apple 건강에서 운동 불러오기],
+///   값이 있으면 하트 + 요약 한 줄 + 오른쪽 작은 아이콘 버튼(다른 운동 불러오기 · 지우기).
 /// - [Apple 건강에서 운동 불러오기]를 눌렀을 때만 읽기 권한을 요청하고, 그날 운동을 가까운 순으로 보여 준다.
 ///   하나 고르면 `onImport` — 컷 상세는 `CutStore.updateHealthMetrics` 로 바로 저장, 스탬프 편집기는 편집 중인 값만 바꾸고
 ///   [저장] 때 스탬프와 함께 저장한다. 어느 쪽이든 프레임 스탬프(스포츠 데이터 등) 데이터 행이 바로 채워진다.
@@ -59,72 +61,90 @@ struct CutHealthCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DCSpacing.s) {
-            HStack(spacing: DCSpacing.xs) {
-                Image(systemName: "heart.fill")
-                    .foregroundStyle(DCColor.accentInk)
-                Text(L10n.s("Apple 건강"))
-                    .font(DCFont.bodyStrong)
-                    .foregroundStyle(DCColor.textPrimary)
-                Spacer()
-                if metrics != nil {
-                    Button(L10n.s("지우기")) { clear() }
-                        .font(DCFont.caption)
-                        .foregroundStyle(DCColor.textSecondary)
+        VStack(alignment: .leading, spacing: DCSpacing.xs) {
+            Group {
+                if let line = metrics?.summaryLine {
+                    HStack(spacing: DCSpacing.s) {
+                        heartIcon
+                        Text(line)
+                            .font(DCFont.body.monospacedDigit())
+                            .foregroundStyle(DCColor.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .accessibilityLabel(L10n.s("Apple 건강") + ", " + line)
+                            .accessibilityIdentifier("\(idPrefix).healthMetrics")
+                        Spacer(minLength: 0)
+                        Button {
+                            Task { await load() }
+                        } label: {
+                            rowIcon(isLoading ? nil : "arrow.triangle.2.circlepath")
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isLoading)
+                        .accessibilityLabel(L10n.s("다른 운동 불러오기"))
+                        .accessibilityIdentifier("\(idPrefix).healthImport")
+                        Button {
+                            clear()
+                        } label: {
+                            rowIcon("xmark")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.s("지우기"))
                         .accessibilityIdentifier("\(idPrefix).healthClear")
+                    }
+                } else {
+                    Button {
+                        Task { await load() }
+                    } label: {
+                        HStack(spacing: DCSpacing.s) {
+                            heartIcon
+                            Text(L10n.s("Apple 건강에서 운동 불러오기"))
+                                .font(DCFont.body)
+                                .foregroundStyle(DCColor.textPrimary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            Spacer(minLength: 0)
+                            if isLoading {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "chevron.right")
+                                    .font(DCFont.caption)
+                                    .foregroundStyle(DCColor.textTertiary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isLoading)
+                    .accessibilityIdentifier("\(idPrefix).healthImport")
                 }
             }
+            .padding(.horizontal, DCSpacing.m)
+            .frame(minHeight: DCLayout.compactRowHeight)
+            .background(
+                RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
+                    .fill(DCColor.cellSurface)
+            )
 
             if let note {
                 Text(note)
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DCSpacing.xs)
             }
-
-            if let line = metrics?.summaryLine {
-                Text(line)
-                    .font(DCFont.body.monospacedDigit())
-                    .foregroundStyle(DCColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("\(idPrefix).healthMetrics")
-            }
-
-            Button {
-                Task { await load() }
-            } label: {
-                HStack(spacing: DCSpacing.s) {
-                    if isLoading {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "arrow.down.heart")
-                    }
-                    Text(metrics == nil ? L10n.s("Apple 건강에서 운동 불러오기") : L10n.s("다른 운동 불러오기"))
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(DCSecondaryButtonStyle())
-            .disabled(isLoading)
-            .accessibilityIdentifier("\(idPrefix).healthImport")
 
             if let message {
                 Text(message)
                     .font(DCFont.caption)
                     .foregroundStyle(DCColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DCSpacing.xs)
                     .accessibilityIdentifier("\(idPrefix).healthMessage")
             }
         }
-        .padding(DCSpacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
-                .fill(DCColor.surface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DCRadius.card, style: .continuous)
-                .strokeBorder(DCColor.line, lineWidth: 1)
-        )
         .sheet(isPresented: $showsPicker) {
             ThemedRoot {
                 HealthWorkoutPicker(day: day, candidates: candidates) { candidate in
@@ -133,6 +153,29 @@ struct CutHealthCard: View {
             }
             .presentationDetents([.medium, .large])
         }
+    }
+
+    private var heartIcon: some View {
+        Image(systemName: "heart.fill")
+            .font(DCFont.caption)
+            .foregroundStyle(DCColor.accentInk)
+            .frame(width: 20)
+            .accessibilityHidden(true)
+    }
+
+    /// 행 오른쪽 작은 아이콘 버튼 모양 (nil = 불러오는 중)
+    private func rowIcon(_ symbol: String?) -> some View {
+        Group {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(DCFont.caption)
+                    .foregroundStyle(DCColor.textSecondary)
+            } else {
+                ProgressView()
+            }
+        }
+        .frame(width: 32, height: 32)
+        .contentShape(Rectangle())
     }
 
     /// 버튼을 눌렀을 때만: 읽기 권한 요청 → 그날 운동 읽기

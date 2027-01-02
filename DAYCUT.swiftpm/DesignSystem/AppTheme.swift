@@ -163,6 +163,8 @@ struct AppTheme: Equatable {
         let background: ThemeRGB
         let surface: ThemeRGB
         let surfaceRaised: ThemeRGB
+        /// 캘린더 빈 날짜 칸 (테두리 없이 아주 은은한 면, 1.4)
+        let cellSurface: ThemeRGB
         let textPrimary: ThemeRGB
         /// 보조 글자 · 선은 기본 글자색에 투명도를 준다
         let textSecondaryOpacity: Double
@@ -173,6 +175,7 @@ struct AppTheme: Equatable {
             background: ThemeRGB(red: 0.055, green: 0.055, blue: 0.055),
             surface: ThemeRGB(red: 0.11, green: 0.11, blue: 0.11),
             surfaceRaised: ThemeRGB(red: 0.17, green: 0.17, blue: 0.17),
+            cellSurface: ThemeRGB(red: 0.086, green: 0.086, blue: 0.094),
             textPrimary: ThemeRGB(red: 0.96, green: 0.96, blue: 0.94),
             textSecondaryOpacity: 0.58,
             textTertiaryOpacity: 0.28,
@@ -183,6 +186,7 @@ struct AppTheme: Equatable {
             background: ThemeRGB(red: 0.965, green: 0.957, blue: 0.94),
             surface: ThemeRGB(red: 1.0, green: 1.0, blue: 1.0),
             surfaceRaised: ThemeRGB(red: 0.89, green: 0.885, blue: 0.87),
+            cellSurface: ThemeRGB(red: 0.949, green: 0.949, blue: 0.957),
             textPrimary: ThemeRGB(red: 0.07, green: 0.07, blue: 0.07),
             textSecondaryOpacity: 0.6,
             textTertiaryOpacity: 0.32,

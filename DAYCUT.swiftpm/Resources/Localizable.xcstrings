@@ -78,6 +78,29 @@
         }
       }
     },
+    "%lld일": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld일 연속": {
       "extractionState": "manual",
       "localizations": {
@@ -1000,6 +1023,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moon & hearts"
+          }
+        }
+      }
+    },
+    "더 보기": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
           }
         }
       }
@@ -2544,6 +2578,17 @@
         }
       }
     },
+    "약 %lld초": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "about %lld sec"
+          }
+        }
+      }
+    },
     "어질어질": {
       "extractionState": "manual",
       "localizations": {
@@ -2650,6 +2695,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap Make video\nto preview it here"
+          }
+        }
+      }
+    },
+    "영상 만들기를 누르면 여기서 재생돼요": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap Make video to play it here"
           }
         }
       }
@@ -3597,17 +3653,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear"
-          }
-        }
-      }
-    },
-    "직접": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom"
           }
         }
       }

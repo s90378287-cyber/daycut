@@ -3,7 +3,8 @@ import UIKit
 
 #if DEBUG
 /// 자체 점검 (DEBUG 전용) — 1.3 자동 리캡: 기간 계산(주간 · 2주 · 매월 경계, 해 넘김 · 윤년) · 키 · 알림 계획
-/// (같은 기간 중복 알림 방지 · 마지막으로 본 기간) · 잠긴 주기 · 알림 글 ko/en · 기간 인트로 카드 글자 넘침.
+/// (같은 기간 중복 알림 방지 · 마지막으로 본 기간) · 잠긴 주기 · 알림 글 ko/en · 기간 인트로 카드 글자 넘침 ·
+/// 1.4 인트로 카드(대표 컷 배경 · 요약 한 줄).
 /// 실제 알림 예약 · 권한 요청은 하지 않는다.
 extension DebugSelfTest {
     static func recapPeriodChecks() -> String? {
@@ -174,7 +175,84 @@ extension DebugSelfTest {
             }
         }
         guard hasTitleInk else { return "period title not drawn" }
+
+        // MARK: 1.4 인트로 카드: 대표 컷 배경(흐림 + 딤) · 요약 한 줄
+        if let failure = introCardChecks() { return failure }
         return nil
+    }
+
+    /// 인트로 요약(가장 많이 남긴 종목 · 불러온 운동 시간 합, 없으면 nil) · 사진 배경 카드 · 사진 없는 카드는 예전 어두운 바탕
+    private static func introCardChecks() -> String? {
+        func item(_ d: Int, _ category: WorkoutCategory?, minutes: Double? = nil) -> StoryExporter.RecapItem {
+            let cutDay = CutDay(year: 2027, month: 1, day: d)
+            var metrics = WorkoutMetrics.empty
+            metrics.duration = minutes.map { $0 * 60 }
+            return StoryExporter.RecapItem(
+                day: cutDay, kind: .photo, fileURL: URL(fileURLWithPath: "/dev/null"), duration: 0,
+                context: StampContext(day: cutDay, countInMonth: d, category: category, metrics: metrics)
+            )
+        }
+        let mixed = [item(1, .tennis), item(2, .gym, minutes: 60), item(3, .gym, minutes: 20), item(4, nil)]
+        guard StoryExporter.introSummary(mixed) == "GYM · TOTAL 1H 20M" else {
+            return "intro summary \(StoryExporter.introSummary(mixed) ?? "nil")"
+        }
+        // 같은 수면 먼저 남긴 종목, 운동 시간이 없으면 종목만
+        guard StoryExporter.introSummary([item(1, .tennis), item(2, .gym)]) == "TENNIS" else { return "intro summary tie" }
+        // 종목 · 운동 시간이 하나도 없으면 요약 없음 (가짜 숫자 없음)
+        guard StoryExporter.introSummary([item(1, nil), item(2, .other)]) == nil, StoryExporter.introSummary([]) == nil else {
+            return "intro summary without data"
+        }
+        // 썸네일을 못 읽으면 배경 없음
+        guard StoryExporter.introCover(mixed) == nil else { return "intro cover from missing file" }
+
+        // 사진 없는 카드: 예전처럼 어두운 바탕 (모서리)
+        let plain = StoryRenderer.titleCard(title: "2027.01", cutCount: 12)
+        guard let plainPixels = SelfTestPixels(plain), plainPixels.pixel(20, 20).r < 30 else { return "plain intro background" }
+        // 사진 배경 카드: 밝은 점검용 그림이 흐리게 · 어둡게 비친다 (완전 검정도, 원래 밝기도 아니다) + 제목 · 컷 수는 그대로
+        let cover = introSampleCover()
+        let card = StoryRenderer.titleCard(title: "2027.01", cutCount: 12, cover: cover, summary: "GYM · TOTAL 8H 20M")
+        guard let pixels = SelfTestPixels(card), pixels.width == 1080, pixels.height == 1920 else { return "cover intro size" }
+        let corner = pixels.pixel(20, 20)
+        guard corner.r > 40, corner.r < 190 else { return "cover intro background not dimmed photo: \(corner)" }
+        let titleTop = Int(1920 * 0.42)
+        var hasTitle = false
+        for y in stride(from: titleTop, to: titleTop + 200, by: 4) where !hasTitle {
+            for x in stride(from: 96, to: 600, by: 3) where pixels.pixel(x, y).r > 230 && pixels.pixel(x, y).b > 230 {
+                hasTitle = true
+                break
+            }
+        }
+        guard hasTitle else { return "cover intro title not drawn" }
+        exportIntroPreview(card)
+        return nil
+    }
+
+    /// 점검용 배경 그림 (사용자 기록 아님): 밝은 하늘색 → 주황 그라데이션 + 흰 원
+    private static func introSampleCover() -> UIImage {
+        let size = CGSize(width: 270, height: 360)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            let colors = [UIColor(red: 0.55, green: 0.78, blue: 0.95, alpha: 1).cgColor, UIColor(red: 0.98, green: 0.62, blue: 0.35, alpha: 1).cgColor]
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1]) {
+                ctx.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            }
+            UIColor.white.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 80, y: 90, width: 110, height: 110)).fill()
+        }
+    }
+
+    /// recap-intro.png: 사진 배경 인트로 카드 (screenshots 브랜치에서 눈으로 확인, CI 가 DAYCUT_EXPORT_DIR 를 줄 때만)
+    private static func exportIntroPreview(_ card: UIImage) {
+        guard let dir = ProcessInfo.processInfo.environment["DAYCUT_EXPORT_DIR"], !dir.isEmpty else { return }
+        let url = URL(fileURLWithPath: dir).appendingPathComponent("recap-intro.png")
+        do {
+            try card.pngData()?.write(to: url)
+            print("[selftest] exported \(url.lastPathComponent)")
+        } catch {
+            print("[selftest] export recap-intro failed: \(error)")
+        }
     }
 }
 #endif

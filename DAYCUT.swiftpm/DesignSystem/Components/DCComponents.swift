@@ -49,14 +49,20 @@ struct DCPrimaryButtonStyle: ButtonStyle {
 
 /// 테두리만 있는 보조 버튼
 struct DCSecondaryButtonStyle: ButtonStyle {
+    /// 버튼 높이 (주 버튼 옆에 나란히 둘 때는 `DCLayout.primaryButtonHeight`)
+    var height: CGFloat
     @Environment(\.isEnabled) private var isEnabled
+
+    init(height: CGFloat = 48) {
+        self.height = height
+    }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(DCFont.bodyStrong)
             .foregroundStyle(isEnabled ? DCColor.textPrimary : DCColor.textTertiary)
             .frame(maxWidth: .infinity)
-            .frame(height: 48)
+            .frame(height: height)
             .background(
                 RoundedRectangle(cornerRadius: DCRadius.button, style: .continuous)
                     .fill(DCColor.surface)
@@ -87,7 +93,30 @@ struct DCChip: View {
         .foregroundStyle(isSelected ? DCColor.onAccent : DCColor.textPrimary)
         .padding(.horizontal, DCSpacing.m)
         .padding(.vertical, DCSpacing.s)
+        // 1.4: 고르지 않은 칩은 테두리 없이 면만 (둥근 테두리 칩이 겹겹이 쌓여 보이지 않게)
         .background(Capsule().fill(isSelected ? DCColor.accent : DCColor.surface))
-        .overlay(Capsule().strokeBorder(isSelected ? Color.clear : DCColor.line, lineWidth: 1))
+    }
+}
+
+/// 미니멀 언더라인 탭 (1.4): 글자 + 고르면 아래 포인트 색 밑줄. 둥근 테두리 없이 가볍게.
+struct DCUnderlineTab: View {
+    let title: String
+    let isSelected: Bool
+    var compact = false
+
+    var body: some View {
+        VStack(spacing: DCSpacing.xs) {
+            Text(title)
+                .font(compact ? DCFont.caption : (isSelected ? DCFont.tabSelected : DCFont.tab))
+                .foregroundStyle(isSelected ? DCColor.textPrimary : DCColor.textTertiary)
+                .lineLimit(1)
+                .fixedSize()
+            Capsule()
+                .fill(isSelected ? DCColor.accentInk : Color.clear)
+                .frame(height: DCLayout.tabUnderline)
+        }
+        .padding(.horizontal, compact ? DCSpacing.xs : DCSpacing.s)
+        .padding(.top, DCSpacing.xs)
+        .contentShape(Rectangle())
     }
 }

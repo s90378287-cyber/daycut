@@ -2,16 +2,17 @@ import SwiftUI
 
 /// 스탬프 고르기 (여러 개 붙이기)
 ///
-/// - 탭(스티커 · 종목 · 날짜 · 한글 · ENGLISH) → 스탬프를 누를 때마다 캔버스에 하나씩 더 붙는다 (최대 `maxStamps`)
+/// - 탭 5개 한 줄(날짜 · 문구 · 운동 기록 · 메모 · 스티커, `StampEditorTab`) → 스탬프를 누를 때마다 캔버스에 하나씩 더 붙는다 (최대 `maxStamps`).
+///   문구 = ENGLISH + 한글 한 줄. 종목 그림 스티커는 탭에 없지만, 이미 붙인 것은 그대로 그리고 고르고 옮길 수 있다
 /// - 붙인 스탬프: 레이어 순서대로 번호 칩 (누르면 선택) · 맨 앞으로 · 삭제 · 모두 지우기
-/// - 선택한 스탬프: 문구 직접 쓰기(한글 · ENGLISH) · 색(8색 + 직접 고르기) · 빠른 위치(네 모서리) · 크기 · 회전 되돌리기
+/// - 선택한 스탬프: 문구 직접 쓰기(문구 탭의 한글 · ENGLISH 프리셋) · 색(8색 + 직접 고르기) · 빠른 위치(네 모서리) · 크기 · 회전 되돌리기
 /// - 상단 고정: 스탬프를 길게 누르거나 [상단 고정] → 그 탭 맨 앞에 (기기에 저장, 모든 컷 공통)
 /// - 프레임(맨 위 줄): 화면 전체 템플릿 3종(에디토리얼 · 스포츠 데이터 · 레트로 필름) 중 하나 또는 없음.
 ///   한 컷에 하나, 레이어 맨 앞(맨 아래 겹)에 둔다. 지금은 누구나 고를 수 있고, 결제가 없는 동안 PRO 같은 유료 표시는 하지 않는다 (`isPro` · `FeatureFlags.proStampLock` 은 나중 잠금용).
 struct StampControls: View {
     @Binding var stamps: [StampSelection]
     @Binding var selectedID: UUID?
-    @Binding var group: StampPreset.Group
+    @Binding var tab: StampEditorTab
     let context: StampContext
 
     /// 상단 고정한 스탬프 id (`StampPins` 형식)
@@ -38,21 +39,21 @@ struct StampControls: View {
             }
 
             section(L10n.s("스탬프 추가"), detail: addDetail) {
-                // 탭 7개(1.3 운동 기록 · 메모 추가): 한 줄에 들어가면 한 줄, 아니면 네 개씩 두 줄, 그래도 넓으면(좁은 화면 · 영어 · 큰 글자)
-                // 세 개씩 — 모든 탭이 늘 화면 안에 보인다 (UI 테스트는 세로로만 스크롤한다)
+                // 탭 5개 한 줄. 좁은 화면 · 큰 글자에서 넘치면 그 줄만 가로로 민다
                 ViewThatFits(in: .horizontal) {
-                    groupTabRows(perRow: StampPreset.Group.tabs.count)
-                    groupTabRows(perRow: 4)
-                    groupTabRows(perRow: 3)
+                    tabRow
+                    ScrollView(.horizontal) {
+                        tabRow
+                            .padding(.vertical, DCSpacing.xxs)
+                    }
+                    .scrollIndicators(.hidden)
                 }
 
-                if group == .sticker {
+                if tab == .sticker {
                     // 상단 고정(모든 묶음 공통) → 묶음 칩(기분 · 효과 · 데코) → 고른 묶음 (기존 그래픽 스티커가 앞)
                     stickerGrid(presets.filter { isPinned($0) }, title: L10n.s("고정"))
                     shelfPicker
                     stickerGrid(presets.filter { !isPinned($0) && $0.shelf == shelf }, title: nil)
-                } else if group == .sport {
-                    stickerGrid(presets, title: nil)
                 } else {
                     ScrollView(.horizontal) {
                         HStack(spacing: DCSpacing.s) {
@@ -76,50 +77,52 @@ struct StampControls: View {
                 }
             }
 
-            section(L10n.s("색"), detail: colorDetail) {
-                StampColorRow(ink: selected?.ink) { ink in
-                    updateSelected { $0.ink = ink }
+            // 1.4: 색 · 위치는 왼쪽 작은 제목 + 한 줄 컨트롤로 (큰 제목 · 여백 없이)
+            VStack(alignment: .leading, spacing: DCSpacing.m) {
+                inlineRow(L10n.s("색")) {
+                    StampColorRow(ink: selected?.ink) { ink in
+                        updateSelected { $0.ink = ink }
+                    }
                 }
-            }
-            .disabled(selected == nil)
-            .opacity(selected == nil ? 0.4 : 1)
+                .disabled(selected == nil)
+                .opacity(selected == nil ? 0.4 : 1)
+                if let colorDetail, selected != nil {
+                    Text(colorDetail)
+                        .font(DCFont.caption)
+                        .foregroundStyle(DCColor.textTertiary)
+                        .padding(.leading, Self.inlineTitleWidth + DCSpacing.s)
+                }
 
-            section(L10n.s("빠른 위치"), detail: selectedIsFrame ? L10n.s("프레임은 늘 화면 전체예요") : nil) {
-                HStack(spacing: DCSpacing.s) {
-                    ForEach(StampSelection.Position.allCases) { position in
-                        let isSelected = isAtCorner(position)
+                inlineRow(L10n.s("빠른 위치")) {
+                    HStack(spacing: DCSpacing.s) {
+                        positionSegment
                         Button {
-                            moveSelected(to: position)
+                            updateSelected {
+                                $0.scale = 1
+                                $0.rotation = 0
+                            }
                         } label: {
-                            Image(systemName: symbol(for: position))
-                                .font(DCFont.bodyStrong)
-                                .foregroundStyle(isSelected ? DCColor.onAccent : DCColor.textPrimary)
-                                .frame(width: 52, height: 40)
-                                .background(
-                                    RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous)
-                                        .fill(isSelected ? DCColor.accent : DCColor.surface)
-                                )
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(DCFont.caption)
+                                .foregroundStyle(DCColor.textSecondary)
+                                .frame(width: 36, height: 32)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(label(for: position))
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                        .accessibilityIdentifier("stamp.position.\(position.rawValue)")
+                        .accessibilityLabel(L10n.s("크기 · 회전 처음대로"))
+                        .accessibilityIdentifier("stamp.resetTransform")
+                        Spacer(minLength: 0)
                     }
-
-                    Button {
-                        updateSelected {
-                            $0.scale = 1
-                            $0.rotation = 0
-                        }
-                    } label: {
-                        DCChip(title: L10n.s("크기 · 회전 처음대로"), isSelected: false)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("stamp.resetTransform")
+                }
+                .disabled(selected == nil || selectedIsFrame)
+                .opacity(selected == nil || selectedIsFrame ? 0.4 : 1)
+                if selectedIsFrame {
+                    Text(L10n.s("프레임은 늘 화면 전체예요"))
+                        .font(DCFont.caption)
+                        .foregroundStyle(DCColor.textTertiary)
+                        .padding(.leading, Self.inlineTitleWidth + DCSpacing.s)
                 }
             }
-            .disabled(selected == nil || selectedIsFrame)
-            .opacity(selected == nil || selectedIsFrame ? 0.4 : 1)
         }
         .onChange(of: selectedID) { _, _ in
             // 캔버스에서 다른 스티커를 고르면 그 스티커의 묶음을 보여 준다
@@ -156,14 +159,14 @@ struct StampControls: View {
                 .scrollIndicators(.hidden)
             }
 
-            HStack(spacing: DCSpacing.s) {
+            HStack(spacing: DCSpacing.l) {
                 Button {
                     bringSelectedToFront()
                 } label: {
                     Label(L10n.s("맨 앞으로"), systemImage: "square.3.layers.3d.top.filled")
                         .font(DCFont.caption)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderless)
                 // 프레임은 늘 맨 아래 겹이라 앞으로 가져오지 않는다
                 .disabled(selected == nil || stamps.last?.id == selectedID || selectedIsFrame)
                 .accessibilityIdentifier("stamp.bringToFront")
@@ -174,7 +177,7 @@ struct StampControls: View {
                     Label(L10n.s("선택 삭제"), systemImage: "trash")
                         .font(DCFont.caption)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderless)
                 .disabled(selected == nil)
                 .accessibilityIdentifier("stamp.deleteSelected")
 
@@ -185,7 +188,7 @@ struct StampControls: View {
                     Text(L10n.s("모두 지우기"))
                         .font(DCFont.caption)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderless)
                 .disabled(stamps.isEmpty)
                 .accessibilityIdentifier("stamp.none")
             }
@@ -199,7 +202,7 @@ struct StampControls: View {
                 Label(pinned ? L10n.s("탭 상단 고정 해제") : L10n.s("탭 상단에 고정"), systemImage: pinned ? "pin.slash" : "pin")
                     .font(DCFont.caption)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderless)
             .tint(DCColor.textPrimary)
             .disabled(selectedPreset == nil)
             .accessibilityIdentifier("stamp.pinSelected")
@@ -334,26 +337,16 @@ struct StampControls: View {
         change(&stamps[index])
     }
 
-    private func groupTabRows(perRow: Int) -> some View {
-        let tabs = StampPreset.Group.tabs
-        let rows = stride(from: 0, to: tabs.count, by: max(perRow, 1)).map { Array(tabs[$0..<min($0 + max(perRow, 1), tabs.count)]) }
-        return VStack(alignment: .leading, spacing: DCSpacing.s) {
-            ForEach(rows, id: \.first) { row in
-                groupTabRow(row)
-            }
-        }
-    }
-
-    private func groupTabRow(_ items: [StampPreset.Group]) -> some View {
-        HStack(spacing: DCSpacing.s) {
-            ForEach(items) { item in
+    private var tabRow: some View {
+        HStack(spacing: DCSpacing.xs) {
+            ForEach(StampEditorTab.allCases) { item in
                 Button {
-                    group = item
+                    tab = item
                 } label: {
-                    DCChip(title: item.title, isSelected: group == item)
+                    DCUnderlineTab(title: item.title, isSelected: tab == item)
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(group == item ? .isSelected : [])
+                .accessibilityAddTraits(tab == item ? .isSelected : [])
                 .accessibilityIdentifier("stamp.group.\(item.rawValue)")
             }
         }
@@ -369,7 +362,7 @@ struct StampControls: View {
 
     /// 날짜 탭에서 날짜 스탬프를 고른 상태면 새로 붙이지 않고 그 스탬프를 누른 날짜 양식으로 바꾼다
     private var replacesSelectedDate: Bool {
-        group == .dateSport && selected.flatMap { StampPreset.preset(id: $0.presetID) }?.group == .dateSport
+        tab == .dateSport && selected.flatMap { StampPreset.preset(id: $0.presetID) }?.group == .dateSport
     }
 
     private var addDetail: String {
@@ -430,7 +423,7 @@ struct StampControls: View {
     // MARK: - 목록
 
     private var presets: [StampPreset] {
-        StampPreset.listed(in: group, selectedID: selected?.presetID, category: context.category, pinned: pinnedIDs)
+        tab.presets(selectedID: selected?.presetID, category: context.category, pinned: pinnedIDs)
     }
 
     /// 칩 그림용: 운동 기록 · 메모 스탬프에 값이 없으면 같은 양식을 흐린 자리표시로 그린다
@@ -525,7 +518,7 @@ struct StampControls: View {
                 Button {
                     shelf = item
                 } label: {
-                    DCChip(title: item.title, isSelected: shelf == item)
+                    DCUnderlineTab(title: item.title, isSelected: shelf == item, compact: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(shelf == item ? .isSelected : [])
@@ -565,6 +558,53 @@ struct StampControls: View {
             }
             content()
         }
+    }
+
+    /// 색 · 위치 줄 왼쪽 제목 폭
+    private static let inlineTitleWidth: CGFloat = 52
+
+    /// 왼쪽 작은 제목 + 오른쪽 컨트롤 한 줄
+    private func inlineRow<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(alignment: .center, spacing: DCSpacing.s) {
+            Text(title)
+                .font(DCFont.caption)
+                .foregroundStyle(DCColor.textSecondary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .frame(width: Self.inlineTitleWidth, alignment: .leading)
+            content()
+        }
+    }
+
+    /// 빠른 위치: 네 모서리 아이콘을 한 덩어리 세그먼트로 (고른 칸만 포인트 색)
+    private var positionSegment: some View {
+        HStack(spacing: 0) {
+            ForEach(StampSelection.Position.allCases) { position in
+                let isSelected = isAtCorner(position)
+                Button {
+                    moveSelected(to: position)
+                } label: {
+                    Image(systemName: symbol(for: position))
+                        .font(DCFont.caption.weight(.semibold))
+                        .foregroundStyle(isSelected ? DCColor.onAccent : DCColor.textPrimary)
+                        .frame(width: 40, height: 32)
+                        .background(
+                            RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous)
+                                .fill(isSelected ? DCColor.accent : Color.clear)
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label(for: position))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("stamp.position.\(position.rawValue)")
+            }
+        }
+        .padding(DCSpacing.xxs)
+        .background(
+            RoundedRectangle(cornerRadius: DCRadius.cell + 2, style: .continuous)
+                .fill(DCColor.surface)
+        )
     }
 
     private func symbol(for position: StampSelection.Position) -> String {

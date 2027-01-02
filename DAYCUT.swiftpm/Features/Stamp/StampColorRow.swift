@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// 선택한 스탬프의 색 고르기: 화이트 · 블랙 · 포인트 색 6개 칩 + 직접 고르기(색상 선택기).
+/// 선택한 스탬프의 색 고르기: 화이트 · 블랙 · 포인트 색 6개 + 직접 고르기(색상 선택기).
+/// 1.4: 이름 칩 대신 동그라미 한 줄 (고르면 바깥에 포인트 색 고리). 이름은 접근성 라벨로 읽어 준다.
 /// 색은 글자 · 종목 선 · 날짜 스티커 바탕 · 다이컷 테두리에 쓰인다 (그래픽 스티커 그림은 제 색 그대로).
 struct StampColorRow: View {
     /// 지금 고른 스탬프의 색 (고른 스탬프가 없으면 nil)
@@ -10,7 +11,7 @@ struct StampColorRow: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: DCSpacing.s) {
+            HStack(spacing: DCSpacing.m) {
                 ForEach(StampColorPreset.allCases) { preset in
                     let isSelected = ink == preset.ink
                     Button {
@@ -24,24 +25,24 @@ struct StampColorRow: View {
                     .accessibilityIdentifier(preset.accessibilityID)
                 }
 
-                // 직접 고르기: 시스템 색상 선택기 동그라미 + "직접"(고른 뒤에는 #RRGGBB)
+                // 직접 고르기: 시스템 색상 선택기 동그라미 (고른 뒤에는 옆에 #RRGGBB)
                 HStack(spacing: DCSpacing.xs) {
                     ColorPicker(L10n.s("색 직접 고르기"), selection: customColor, supportsOpacity: false)
                         .labelsHidden()
+                        .padding(DCSpacing.xxs)
+                        .overlay(Circle().strokeBorder(isCustom ? DCColor.accentInk : Color.clear, lineWidth: 2))
                         .accessibilityAddTraits(isCustom ? .isSelected : [])
                         .accessibilityIdentifier("stamp.color.custom")
-                    Text(isCustom ? (ink?.hex ?? L10n.s("직접")) : L10n.s("직접"))
-                        .font(DCFont.caption)
-                        .foregroundStyle(isCustom ? DCColor.onAccent : DCColor.textPrimary)
-                        .accessibilityIdentifier("stamp.color.customHex")
+                    if isCustom, let hex = ink?.hex {
+                        Text(hex)
+                            .font(DCFont.caption.monospacedDigit())
+                            .foregroundStyle(DCColor.textSecondary)
+                            .accessibilityIdentifier("stamp.color.customHex")
+                    }
                 }
-                .padding(.leading, DCSpacing.xs)
-                .padding(.trailing, DCSpacing.m)
-                .padding(.vertical, DCSpacing.xxs)
-                .background(Capsule().fill(isCustom ? DCColor.accent : DCColor.surface))
-                .overlay(Capsule().strokeBorder(isCustom ? Color.clear : DCColor.line, lineWidth: 1))
             }
             .padding(.vertical, DCSpacing.xxs)
+            .padding(.horizontal, DCSpacing.xxs)
         }
         .scrollIndicators(.hidden)
     }
@@ -66,20 +67,14 @@ struct StampColorRow: View {
         }
     }
 
-    /// 색 동그라미 + 이름 (선택되면 포인트 색 칩)
+    /// 색 동그라미 (선택되면 바깥 포인트 색 고리). 이름은 버튼의 접근성 라벨.
     private func swatch(title: String, color: Color, isSelected: Bool) -> some View {
-        HStack(spacing: DCSpacing.xs) {
-            Circle()
-                .fill(color)
-                .frame(width: 16, height: 16)
+        Circle()
+            .fill(color)
+            .frame(width: DCLayout.swatchSize, height: DCLayout.swatchSize)
             .overlay(Circle().strokeBorder(DCColor.line, lineWidth: 1))
-            Text(title)
-                .font(DCFont.caption)
-        }
-        .foregroundStyle(isSelected ? DCColor.onAccent : DCColor.textPrimary)
-        .padding(.horizontal, DCSpacing.m)
-        .padding(.vertical, DCSpacing.s)
-        .background(Capsule().fill(isSelected ? DCColor.accent : DCColor.surface))
-        .overlay(Capsule().strokeBorder(isSelected ? Color.clear : DCColor.line, lineWidth: 1))
+            .padding(3)
+            .overlay(Circle().strokeBorder(isSelected ? DCColor.accentInk : Color.clear, lineWidth: 2))
+            .contentShape(Circle())
     }
 }

@@ -63,7 +63,12 @@ struct MonthCalendarGrid: View {
     }
 }
 
-/// 캘린더 한 칸
+/// 캘린더 한 칸 (1.4)
+/// - 빈 칸: 테두리 없이 은은한 면(`cellSurface`) + 또렷한 날짜 숫자
+/// - 오늘: 포인트 색 얇은 테두리 + 포인트 색 숫자
+/// - 기록한 칸: 썸네일 위 왼쪽 위에 검정 → 투명 그라데이션(스크림)을 깔아 밝은 사진에서도 숫자가 읽힌다.
+///   영상 칸은 오른쪽 아래 재생 표시 뒤에도 얕은 스크림.
+/// - 아직 오지 않은 날: 면 없이 흐린 숫자만
 struct CalendarDayCell: View {
     let day: CutDay
     let thumbnailURL: URL?
@@ -71,48 +76,69 @@ struct CalendarDayCell: View {
     let isToday: Bool
     let isFuture: Bool
 
+    private var hasCut: Bool { thumbnailURL != nil }
+
     var body: some View {
         RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous)
-            .fill(isFuture ? Color.clear : DCColor.surface)
+            .fill(isFuture ? Color.clear : DCColor.cellSurface)
             .aspectRatio(DCLayout.calendarCellAspect, contentMode: .fit)
             .overlay {
                 if let thumbnailURL {
                     CutThumbnail(url: thumbnailURL)
                 }
             }
+            .overlay {
+                if hasCut {
+                    // 위쪽 약 40% 에만 얕게: 사진 대부분은 그대로 보인다
+                    LinearGradient(
+                        stops: [
+                            .init(color: DCColor.scrim, location: 0),
+                            .init(color: .clear, location: 0.4),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .topLeading) {
                 Text("\(day.day)")
                     .font(DCFont.dayNumber)
                     .foregroundStyle(numberColor)
-                    .shadow(color: thumbnailURL == nil ? .clear : .black.opacity(0.6), radius: 2)
-                    .padding(DCSpacing.xs)
+                    .padding(.horizontal, DCSpacing.xs + 1)
+                    .padding(.vertical, DCSpacing.xs)
             }
             .overlay(alignment: .bottomTrailing) {
                 if isVideo {
                     Image(systemName: "play.fill")
                         .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(DCColor.textPrimary)
-                        .shadow(color: .black.opacity(0.6), radius: 2)
+                        .foregroundStyle(Color.white)
                         .padding(DCSpacing.xs)
+                        .background(
+                            RadialGradient(
+                                colors: [DCColor.scrim, .clear],
+                                center: .bottomTrailing,
+                                startRadius: 0,
+                                endRadius: 22
+                            )
+                        )
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: isToday ? 2 : 1)
+                if isToday {
+                    RoundedRectangle(cornerRadius: DCRadius.cell, style: .continuous)
+                        .strokeBorder(DCColor.accentInk, lineWidth: DCLayout.todayStroke)
+                }
             }
             .contentShape(Rectangle())
     }
 
     private var numberColor: Color {
-        if isFuture { return DCColor.textTertiary }
-        if isToday && thumbnailURL == nil { return DCColor.accentInk }
-        return DCColor.textPrimary
-    }
-
-    private var borderColor: Color {
+        if hasCut { return Color.white }
         if isToday { return DCColor.accentInk }
-        return isFuture ? DCColor.line.opacity(0.5) : Color.clear
+        if isFuture { return DCColor.textTertiary }
+        return DCColor.textSecondary
     }
 }
 

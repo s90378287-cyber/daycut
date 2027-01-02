@@ -27,7 +27,7 @@ struct StampEditorView: View {
     /// 편집을 시작할 때의 메모 · 운동 데이터 (이것과 다르면 바뀐 내용이 있다)
     @State private var baselineExtras: CutExtras
     @State private var selectedID: UUID?
-    @State private var group: StampPreset.Group
+    @State private var tab: StampEditorTab
     @State private var player: TrimLoopPlayer?
     @State private var busyMessage: String?
     @State private var errorMessage: String?
@@ -62,7 +62,8 @@ struct StampEditorView: View {
         _extras = State(initialValue: initialExtras)
         _baselineExtras = State(initialValue: initialExtras.cleaned)
         _selectedID = State(initialValue: resolved.last?.id)
-        _group = State(initialValue: resolved.last.flatMap { StampPreset.preset(id: $0.presetID)?.group } ?? .english)
+        // 마지막 스탬프의 탭으로 시작 (종목 스티커 → 날짜 탭). 스탬프가 없거나 프레임뿐이면 문구 탭
+        _tab = State(initialValue: resolved.last.flatMap { StampPreset.preset(id: $0.presetID) }.flatMap { StampEditorTab(group: $0.group) } ?? .phrase)
     }
 
     var body: some View {
@@ -82,7 +83,7 @@ struct StampEditorView: View {
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: DCSpacing.l) {
-                            StampControls(stamps: $stamps, selectedID: $selectedID, group: $group, context: editingContext)
+                            StampControls(stamps: $stamps, selectedID: $selectedID, tab: $tab, context: editingContext)
                             StampEditorExtras(extras: $extras, day: context.day, referenceTime: context.time)
                         }
                         .padding(.horizontal, DCSpacing.screen)
@@ -194,7 +195,7 @@ struct StampEditorView: View {
 
     /// 캔버스 높이: 화면이 작으면 아래 고르기 칸이 보이도록 줄인다
     private func canvasHeight(available: CGFloat) -> CGFloat {
-        min(DCLayout.stampCanvasHeight, max(DCLayout.stampEditorMinCanvasHeight, available * DCLayout.stampEditorCanvasShare))
+        min(DCLayout.stampEditorMaxCanvasHeight, max(DCLayout.stampEditorMinCanvasHeight, available * DCLayout.stampEditorCanvasShare))
     }
 
     private var canvasMedia: StampCanvas.Media {
@@ -206,8 +207,19 @@ struct StampEditorView: View {
         }
     }
 
+    /// 아래 버튼 한 줄 (1.4): [9:16 바로 저장/공유] 아이콘 버튼 + [저장] — 두 줄로 쌓지 않아 미리보기 자리가 넓어진다
     private var bottomBar: some View {
-        VStack(spacing: DCSpacing.s) {
+        HStack(spacing: DCSpacing.s) {
+            Button {
+                Task { await share() }
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .buttonStyle(DCSecondaryButtonStyle(height: DCLayout.primaryButtonHeight))
+            .frame(width: DCLayout.primaryButtonHeight)
+            .accessibilityLabel(L10n.s("9:16 바로 저장/공유"))
+            .accessibilityIdentifier("stamp.share")
+
             Button {
                 Task { await save() }
             } label: {
@@ -215,14 +227,6 @@ struct StampEditorView: View {
             }
             .buttonStyle(DCPrimaryButtonStyle())
             .accessibilityIdentifier("stamp.save")
-
-            Button {
-                Task { await share() }
-            } label: {
-                Label(L10n.s("9:16 바로 저장/공유"), systemImage: "square.and.arrow.up")
-            }
-            .buttonStyle(DCSecondaryButtonStyle())
-            .accessibilityIdentifier("stamp.share")
         }
         .disabled(busyMessage != nil)
         .padding(.horizontal, DCSpacing.screen)

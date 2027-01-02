@@ -28,9 +28,6 @@ struct StampPreset: Identifiable, Hashable {
 
         var id: String { rawValue }
 
-        /// 편집기 탭 (프레임은 탭이 아니다)
-        static var tabs: [Group] { allCases.filter { $0 != .frame } }
-
         var title: String {
             switch self {
             case .sticker: return L10n.s("스티커")
