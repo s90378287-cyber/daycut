@@ -923,7 +923,9 @@ final class DaycutUITests: XCTestCase {
                 let below = frame.midY > box.midY
                 let distance = below ? frame.maxY - box.maxY : box.minY - frame.minY
                 // 크게 한 번에 끌거나, 가까우면 짧게 끌어 칸 안에 맞춘다
-                let span: CGFloat = distance > box.height * 0.5 ? 0.6 : 0.1
+                // 짧게 끌면(칸의 10% ≈ 22pt) 느린 러너에서 스크롤로 잡히지 않아 제자리일 때가 있다(PR #35 다섯 번째 CI C1 :200) →
+                // 가까워도 칸의 30%(≈ 68pt) 는 끈다. 대상(48pt 이하)이 들어갈 여유(칸 높이 - 대상)가 그보다 커서 넘쳐도 되돌아와 맞는다
+                let span: CGFloat = distance > box.height * 0.5 ? 0.6 : 0.3
                 // 끄는 자리도 보이는 부분 안에서 고른다 (막대 위에서 끌기 시작하지 않게).
                 // 가로는 오른쪽 끝에서 6pt — 내용 여백(16pt) 안쪽이라 버튼 · 타일 위가 아니다
                 let origin = controls.coordinate(withNormalizedOffset: .zero)
@@ -934,7 +936,7 @@ final class DaycutUITests: XCTestCase {
                 let start = origin.withOffset(CGVector(dx: left, dy: startY))
                 let end = origin.withOffset(CGVector(dx: left, dy: endY))
                 // 오래 누른 채 시작하지 않는다 (누르기로 읽히지 않게)
-                start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
                 usleep(600_000)
             }
             XCTAssertTrue(isReachable(),
